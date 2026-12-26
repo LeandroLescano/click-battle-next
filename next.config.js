@@ -1,6 +1,3 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires, no-undef
-const {withSentryConfig} = require("@sentry/nextjs");
-
 // eslint-disable-next-line @typescript-eslint/no-require-imports, no-undef
 const {getRobotsHeadersForVercelEnv} = require("./lib/seo/noindexHeaders.cjs");
 
@@ -60,7 +57,8 @@ const nextConfig = {
 };
 
 module.exports = sentryEnabled
-  ? withSentryConfig(nextConfig, {
+  ? // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+    require("@sentry/nextjs/config").withSentryConfig(nextConfig, {
       silent: true,
       telemetry: false,
       org: "leandro-lescano",
