@@ -21,12 +21,11 @@ export const applyState = (
   const gameMode = game.gameMode ?? DEFAULT_GAME_MODE;
 
   const roomTags = {
-    room_id: gameID,
     game_mode: gameMode,
     is_host: isHost ? "1" : "0"
   };
 
-  reportHostMetrics(listUsers.length, gameID, isHost, gameMode);
+  reportHostMetrics(listUsers.length, isHost, gameMode);
 
   if (!roomStats.name) {
     roomStats.id = gameID;

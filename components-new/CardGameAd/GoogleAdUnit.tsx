@@ -1,8 +1,7 @@
 "use client";
-import {usePathname, useSearchParams} from "next/navigation";
 import React, {ReactNode, useEffect, useRef} from "react";
 
-import {ADS_ENABLED, AdPlacement} from "lib/ads/placements";
+import {AdPlacement, getAvailableAdWidth} from "lib/ads/placements";
 import {trackAdLifecycle} from "lib/ads/tracking";
 
 type Props = {
@@ -18,18 +17,13 @@ declare global {
 
 const GoogleAdUnit = ({children, placement}: Props) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const searchKey = searchParams.toString();
+  const pushedRef = useRef(false);
 
   useEffect(() => {
-    if (!ADS_ENABLED) return;
-
     const container = containerRef.current;
     if (!container) return;
 
     let frame = 0;
-    let pushed = false;
     const trackedEvents = new Set<string>();
 
     const trackOnce = (
@@ -42,14 +36,15 @@ const GoogleAdUnit = ({children, placement}: Props) => {
     };
 
     const pushAd = () => {
-      if (pushed) return true;
+      if (pushedRef.current) return true;
 
       const slot = container.querySelector<HTMLElement>("ins.adsbygoogle");
-      if (!slot || slot.dataset.adStatus) return false;
+      if (!slot) return false;
+      if (slot.dataset.adStatus || slot.dataset.adsbygoogleStatus) return true;
 
       const containerWidth = container.getBoundingClientRect().width;
       const slotWidth = slot.getBoundingClientRect().width;
-      const availableWidth = Math.max(containerWidth, slotWidth);
+      const availableWidth = getAvailableAdWidth(containerWidth, slotWidth);
 
       if (availableWidth < placement.minWidth) {
         trackOnce("hidden_by_size", {availableWidth});
@@ -64,7 +59,7 @@ const GoogleAdUnit = ({children, placement}: Props) => {
         console.error(err);
       }
 
-      pushed = true;
+      pushedRef.current = true;
       return true;
     };
 
@@ -106,9 +101,7 @@ const GoogleAdUnit = ({children, placement}: Props) => {
       observer.disconnect();
       mutationObserver.disconnect();
     };
-  }, [pathname, placement, searchKey]);
-
-  if (!ADS_ENABLED) return null;
+  }, [placement]);
 
   return (
     <div

@@ -1,5 +1,4 @@
 import Swal from "sweetalert2";
-import withReactContent from "sweetalert2-react-content";
 
 export const loginWithGoogleAlert = () => {
   Swal.fire({
@@ -17,9 +16,3 @@ export const loadingAlert = (title: string) => {
   });
   Swal.showLoading();
 };
-
-export const ReactSwal = withReactContent(
-  Swal.mixin({
-    heightAuto: false
-  })
-);

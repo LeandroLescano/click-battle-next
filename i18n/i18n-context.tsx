@@ -5,10 +5,10 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import React, {useEffect, useState} from "react";
 import {I18nextProvider as Provider, initReactI18next} from "react-i18next";
 
-import {getOptions} from "./settings";
 import enTranslation from "./locales/en/translation.json";
 import esTranslation from "./locales/es/translation.json";
 import prTranslation from "./locales/pr/translation.json";
+import {getOptions} from "./settings";
 
 const resources = {
   en: {translation: enTranslation},
@@ -50,6 +50,16 @@ export function I18nProvider({children, language}: I18nProviderProps) {
       void instance.changeLanguage(language);
     }
   }, [instance, language]);
+
+  useEffect(() => {
+    const syncLanguage = (selected: string) => {
+      document.documentElement.lang = selected === "pr" ? "pt" : selected;
+    };
+    instance.on("languageChanged", syncLanguage);
+    return () => {
+      instance.off("languageChanged", syncLanguage);
+    };
+  }, [instance]);
 
   return <Provider i18n={instance}>{children}</Provider>;
 }

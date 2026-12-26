@@ -1,7 +1,8 @@
 import React, {useState} from "react";
 import {useTranslation} from "react-i18next";
 
-import {Button, ProfileModal} from "components-new";
+import {Button} from "components-new/Button";
+import {ProfileModal} from "components-new/ProfileModal";
 import {useAuth} from "contexts/AuthContext";
 
 import {BrandTitle} from "./BrandTitle";
@@ -19,13 +20,13 @@ export const Header = () => {
         <Button
           onClick={signOut}
           variant="outlined"
-          className="px-4 py-0.5 uppercase text-xs md:text-2xl md:min-w-36 w-full md:w-fit"
+          className="min-h-8 px-4 py-0.5 uppercase text-sm md:text-2xl md:min-w-36 w-full md:w-fit"
         >
           {t("Log out")}
         </Button>
         <Button
           variant="outlined"
-          className="px-4 py-0.5 uppercase text-xs md:text-2xl md:min-w-36 w-full md:w-fit bg-primary-300"
+          className="min-h-8 px-4 py-0.5 uppercase text-sm md:text-2xl md:min-w-36 w-full md:w-fit bg-primary-300 !text-white"
           onClick={() => setShowProfileModal(true)}
         >
           {t("Profile")}

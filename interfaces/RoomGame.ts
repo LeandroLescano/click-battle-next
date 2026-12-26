@@ -1,6 +1,7 @@
+import {GameUser} from "@leandrolescano/click-battle-core";
+
 import {Game} from "./Game";
 import {RoomStats} from "./RoomStats";
-import {GameUser} from "@leandrolescano/click-battle-core";
 
 export interface RoomGameMetrics {
   snapshotSizeBytes: number;
@@ -27,6 +28,7 @@ export interface JoinAction {
 
 export interface UseRoomGameReturn {
   currentGame: Game;
+  serverTimeOffset: number;
   localUser: GameUser;
   isHost: boolean;
   roomStats: React.MutableRefObject<RoomStats>;

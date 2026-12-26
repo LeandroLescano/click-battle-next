@@ -1,16 +1,19 @@
-import {Dialog, DialogBackdrop, DialogPanel} from "@headlessui/react";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle
+} from "@headlessui/react";
 import {GameUser} from "@leandrolescano/click-battle-core";
 import {Timestamp} from "firebase/firestore";
 import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
 
-import {
-  Button,
-  LanguageDropdown,
-  Input,
-  ThemeSelector,
-  Switch
-} from "components-new";
+import {Button} from "components-new/Button";
+import {Input} from "components-new/Input";
+import {LanguageDropdown} from "components-new/LanguageDropdown";
+import {Switch} from "components-new/Switch";
+import {ThemeSelector} from "components-new/ThemeSelector";
 import {useAuth} from "contexts/AuthContext";
 import {isUsernameAvailable, updateUser} from "services/user";
 
@@ -19,7 +22,7 @@ import {ProfileModalProps} from "./types";
 export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
   const [localData, setLocalData] = useState<Partial<GameUser>>();
   const [usernameError, setUsernameError] = useState<
-    undefined | "length" | "available"
+    undefined | "length" | "available" | "save"
   >();
   const [loading, setLoading] = useState(false);
 
@@ -27,64 +30,44 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
   const {gameUser, user, updateGameUser} = useAuth();
 
   const onSave = async () => {
-    setLoading(true);
-    if (gameUser?.key) {
-      if (
-        localData?.username &&
-        localData.username.trim().length >= 3 &&
-        localData.username.trim().length <= 25
-      ) {
-        const dataToUpdate: Partial<GameUser> = {};
-
-        if (localData.username !== gameUser.username) {
-          if (await isUsernameAvailable(localData.username)) {
-            dataToUpdate.username = localData.username;
-          } else {
-            setUsernameError("available");
-            setLoading(false);
-            return;
-          }
-        }
-
-        if (
-          localData.userPreferences?.allowEmailContact !==
-          gameUser.userPreferences?.allowEmailContact
-        ) {
-          dataToUpdate.userPreferences = {
-            allowEmailContact:
-              localData?.userPreferences?.allowEmailContact || false,
-            lastFeedbackRequest: Timestamp.now()
-          };
-        }
-        updateUser(gameUser.key, dataToUpdate);
-        updateGameUser(dataToUpdate);
-        handleOnClose();
-      } else {
-        setUsernameError("length");
-      }
-    } else {
-      if (
-        localData?.username &&
-        localData.username.trim().length >= 3 &&
-        localData.username.trim().length <= 25
-      ) {
-        const dataToUpdate: Partial<GameUser> = {};
-
-        if (localData.username !== gameUser?.username) {
-          if (await isUsernameAvailable(localData.username)) {
-            dataToUpdate.username = localData.username;
-            localStorage.setItem("user", localData.username);
-            updateGameUser(dataToUpdate);
-            handleOnClose();
-          } else {
-            setUsernameError("available");
-          }
-        }
-      } else {
-        setUsernameError("length");
-      }
+    if (loading || !gameUser) return;
+    const username = localData?.username?.trim() ?? "";
+    if (username.length < 3 || username.length > 25) {
+      setUsernameError("length");
+      return;
     }
-    setLoading(false);
+    setLoading(true);
+    try {
+      const changes: Partial<GameUser> = {};
+      if (username !== gameUser.username) {
+        if (!(await isUsernameAvailable(username))) {
+          setUsernameError("available");
+          return;
+        }
+        changes.username = username;
+      }
+      if (
+        gameUser.key &&
+        localData?.userPreferences?.allowEmailContact !==
+          gameUser.userPreferences?.allowEmailContact
+      ) {
+        changes.userPreferences = {
+          allowEmailContact:
+            localData?.userPreferences?.allowEmailContact ?? false,
+          lastFeedbackRequest: Timestamp.now()
+        };
+      }
+      if (Object.keys(changes).length > 0) {
+        if (gameUser.key) await updateUser(gameUser.key, changes);
+        if (changes.username) localStorage.setItem("user", changes.username);
+        updateGameUser(changes);
+      }
+      handleOnClose();
+    } catch {
+      setUsernameError("save");
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleOnClose = () => {
@@ -98,6 +81,7 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
 
   useEffect(() => {
     setLocalData(gameUser);
+    setUsernameError(undefined);
   }, [show]);
 
   return (
@@ -107,20 +91,23 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
       onClose={handleOnClose}
     >
       <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex w-screen items-center justify-center dark:text-white">
-        <DialogPanel className="flex items-center content-center rounded-md mx-3 sm:mx-0 px-7 py-16 md:px-16 bg-primary-50 dark:bg-primary-600">
-          <div className="px-4 flex flex-col gap-3 md:gap-6">
-            <h2 className="text-3xl md:text-5xl text-center font-extrabold text-primary-700 dark:text-primary-200">
+      <div className="fixed inset-0 flex items-start justify-center overflow-y-auto overscroll-contain p-3 dark:text-white">
+        <DialogPanel className="my-auto min-w-0 w-full max-w-lg rounded-md px-4 py-7 sm:p-10 bg-primary-50 dark:bg-primary-600">
+          <div className="min-w-0 flex flex-col gap-3 md:gap-6">
+            <DialogTitle
+              as="h2"
+              className="text-3xl md:text-5xl text-center font-extrabold text-primary-700 dark:text-primary-200"
+            >
               {t("Profile")}
-            </h2>
+            </DialogTitle>
             <Input
               label={t("Username")}
               labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
               type="text"
-              className="h-9 md:h-12 text-xs md:text-lg min-w-80"
+              className="h-9 md:h-12 text-xs md:text-lg min-w-0"
               containerClassName="flex-1"
               data-label="Username"
-              value={localData?.username}
+              value={localData?.username ?? ""}
               description={
                 usernameError === "available"
                   ? t("Username not available")
@@ -135,11 +122,11 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
                 label="Email"
                 labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
                 type="text"
-                className="h-9 md:h-12 text-xs md:text-lg min-w-80 dark:text-slate-400"
+                className="h-9 md:h-12 text-xs md:text-lg min-w-0 dark:text-slate-400"
                 containerClassName="flex-1"
                 data-label="Email"
                 disabled
-                value={localData?.email}
+                value={localData?.email ?? ""}
               />
             )}
             <div className="flex gap-3 md:gap-6 mt-2">
@@ -161,8 +148,11 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
                 }
               />
             )}
+            {usernameError === "save" && (
+              <p role="alert">{t("Could not save your changes. Try again.")}</p>
+            )}
             <Button
-              className="p-1 md:p-2 text-primary-500 text-sm md:text-2xl font-semibold w-full mt-2"
+              className="min-h-10 p-1 md:p-2 text-primary-500 text-sm md:text-2xl font-semibold w-full mt-2"
               onClick={onSave}
               loading={loading}
               loadingText={t("Saving...")}

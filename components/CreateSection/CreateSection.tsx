@@ -2,7 +2,6 @@ import {
   GameUser,
   normalizeRoomCreation
 } from "@leandrolescano/click-battle-core";
-import {getAnalytics, logEvent} from "firebase/analytics";
 import {
   child,
   get,
@@ -12,9 +11,8 @@ import {
   serverTimestamp,
   set
 } from "firebase/database";
-import lottie from "lottie-web";
 import {useRouter} from "next/navigation";
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useState} from "react";
 import {Spinner} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
@@ -22,8 +20,8 @@ import Swal from "sweetalert2";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {Game, Room} from "interfaces";
-import logoAnim from "lotties/logo-animated.json";
 import {AVAILABLE_TIMES, DEFAULT_VALUES} from "resources/constants";
+import {trackEvent} from "services/analytics";
 import {sha256} from "services/encode";
 import {range} from "utils/numbers";
 
@@ -37,7 +35,6 @@ const CreateSection = () => {
   const [config, setConfig] = useState({
     maxUsers: 10
   });
-  const logoContainer = useRef<HTMLDivElement>(null);
   const db = getDatabase();
   const router = useRouter();
   const {t} = useTranslation();
@@ -59,10 +56,6 @@ const CreateSection = () => {
           clicks: 0,
           rol: "owner"
         };
-
-        if (gameUser.maxScores) {
-          userToPush.maxScores = gameUser.maxScores;
-        }
 
         const hashedPassword = room.password
           ? await sha256(room.password)
@@ -92,7 +85,7 @@ const CreateSection = () => {
           roomName: normalizedRoom.roomName,
           status: normalizedRoom.status,
           listUsers: [],
-          ownerUser: {...gameUser, key: user?.uid},
+          ownerUser: {username: gameUser.username, key: user?.uid},
           created: normalizedRoom.created,
           settings: normalizedRoom.settings
         };
@@ -106,7 +99,7 @@ const CreateSection = () => {
         await set(childNewGame, userToPush);
 
         if (objRoom.key) {
-          logEvent(getAnalytics(), "create_room", {
+          trackEvent("create_room", {
             action: "create_room",
             withCustomName: !!room.name,
             withPassword: !!room.password,
@@ -145,15 +138,6 @@ const CreateSection = () => {
           sessionStorage.setItem("config", JSON.stringify(defaultConfig));
         }
       });
-      if (logoContainer?.current?.innerHTML === "") {
-        lottie.loadAnimation({
-          container: logoContainer.current!,
-          animationData: logoAnim,
-          renderer: "svg",
-          loop: true,
-          autoplay: true
-        });
-      }
     }
   }, [gameUser?.username]);
 

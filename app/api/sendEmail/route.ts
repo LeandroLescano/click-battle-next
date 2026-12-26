@@ -1,59 +1,37 @@
-// Next.js API route support: https://nextjs.org/docs/api-routes/introduction
-import {NextRequest, NextResponse} from "next/server";
+import {getAuth} from "firebase-admin/auth";
 import {createTransport} from "nodemailer";
-import SendmailTransport from "nodemailer/lib/sendmail-transport";
 
 import {EmailTemplate} from "components/EmailTemplate";
+import {handleFeedback} from "lib/feedback";
+import {customInitApp} from "lib/firebase-admin-config";
 
-export async function POST(req: NextRequest) {
-  const {author, message} = await req.json();
-
-  return await new Promise<void>((resolve, reject) => {
-    if (author?.length === 0 || message?.length === 0) {
-      return NextResponse.json(
-        {
-          status: "failure",
-          data: "No author or message provided"
-        },
-        {status: 401}
-      );
-      reject();
-    }
-
-    const transporter = createTransport({
-      service: "gmail",
-      auth: {
-        user: process.env.REACT_APP_EMAIL,
-        pass: process.env.REACT_APP_PASSWORD
+export async function POST(request: Request) {
+  return handleFeedback(request, {
+    verify: async (token) => {
+      customInitApp();
+      return getAuth().verifyIdToken(token);
+    },
+    deliver: async ({author, message}) => {
+      if (
+        process.env.NODE_ENV === "development" ||
+        process.env.FIREBASE_AUTH_EMULATOR_HOST
+      ) {
+        throw new Error("Email delivery is disabled in Firebase emulators");
       }
-    });
-
-    const htmlText = EmailTemplate({author, message});
-
-    const mailOptions = {
-      from: process.env.REACT_APP_EMAIL,
-      to: "leandrolescano11@gmail.com",
-      subject: `Click Battle - New message from ${author}`,
-      html: htmlText
-    };
-
-    return transporter.sendMail(
-      mailOptions,
-      (err: Error | null, info: SendmailTransport.SentMessageInfo) => {
-        if (err) {
-          console.error(err.message);
-          reject(err);
-        } else {
-          console.log({info});
-          resolve();
+      const transporter = createTransport({
+        service: "gmail",
+        auth: {
+          user: process.env.REACT_APP_EMAIL,
+          pass: process.env.REACT_APP_PASSWORD
         }
-      }
-    );
-  })
-    .then(() => {
-      return NextResponse.json({status: "sucess"}, {status: 200});
-    })
-    .catch((e) => {
-      return NextResponse.json({status: "failure", message: e}, {status: 500});
-    });
+      });
+
+      await transporter.sendMail({
+        from: process.env.REACT_APP_EMAIL,
+        to: "leandrolescano11@gmail.com",
+        subject: `Click Battle - New message from ${author}`,
+        html: EmailTemplate({author, message})
+      });
+    }
+  });
 }

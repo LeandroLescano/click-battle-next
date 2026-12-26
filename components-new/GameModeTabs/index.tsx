@@ -2,6 +2,7 @@ import type {GameMode} from "@leandrolescano/click-battle-core";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
+import {moveModeFocus} from "components-new/gameModeKeyboard";
 import {HOME_MODE_SELECTION} from "lib/game/gameModes";
 
 type GameModeTabsProps = {
@@ -26,6 +27,8 @@ export const GameModeTabs = ({
 
         return (
           <button
+            id={`ranking-tab-${mode.gameMode}`}
+            aria-controls="ranking-results"
             aria-selected={selected}
             className={`-mb-[2px] min-w-max flex-1 rounded-t-xl border border-b-0 px-4 py-2.5 text-sm font-extrabold uppercase transition-[background-color,border-color,color,box-shadow] duration-150 ease-out motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 md:px-6 md:py-3 md:text-lg ${
               selected
@@ -33,6 +36,8 @@ export const GameModeTabs = ({
                 : "border-transparent bg-transparent text-primary-600 hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:text-primary-200 dark:hover:border-primary-200 dark:hover:bg-primary-600 dark:hover:text-primary-50"
             }`}
             key={mode.gameMode}
+            onKeyDown={moveModeFocus}
+            tabIndex={selected ? 0 : -1}
             onClick={() => onSelect(mode.gameMode)}
             role="tab"
             type="button"

@@ -1,8 +1,8 @@
-import React from "react";
 import {Dialog, DialogBackdrop, DialogPanel} from "@headlessui/react";
+import React from "react";
 import {useTranslation} from "react-i18next";
 
-import {Button} from "components-new";
+import {Button} from "components-new/Button";
 import {Prohibited} from "icons/Prohibited";
 import {Warning} from "icons/Warning";
 

@@ -5,6 +5,7 @@ export interface RoomStats {
   name: string;
   created: Date;
   removed: Date;
+  hasRecordedExit?: boolean;
   closedReason?: "host-left" | "unknown";
   durationSeconds?: number;
   firstGameStartedAt?: Date;
@@ -20,6 +21,7 @@ export interface RoomStats {
 }
 
 export interface GamePlayed {
+  roundId?: string;
   numberOfUsers: number;
   maxClicks: number;
   timer: number;

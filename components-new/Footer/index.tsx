@@ -1,14 +1,12 @@
-import React, {memo, useCallback, useState} from "react";
 import Link from "next/link";
+import React, {memo, useCallback, useState} from "react";
 import {useTranslation} from "react-i18next";
 
+import {AllowContactModal} from "components-new/AllowContactModal";
+import {ContactModal} from "components-new/ContactModal";
+import {FeedbackModal} from "components-new/FeedbackModal";
+import {LoginModal} from "components-new/LoginModal";
 import {useAuth} from "contexts/AuthContext";
-import {
-  LoginModal,
-  FeedbackModal,
-  ContactModal,
-  AllowContactModal
-} from "components-new";
 import {useTheme} from "contexts/ThemeContext";
 
 export const Footer = memo(() => {
@@ -36,7 +34,7 @@ export const Footer = memo(() => {
 
   return (
     <>
-      <footer className="safe-area-bottom mt-auto flex flex-row text-sm md:text-2xl font-semibold text-primary-700 dark:text-primary-100 justify-center md:justify-between w-full items-center md:pb-2">
+      <footer className="safe-area-bottom mt-auto flex flex-col sm:flex-row flex-wrap gap-2 text-sm md:text-2xl font-semibold text-primary-700 dark:text-primary-100 justify-center md:justify-between w-full items-center md:pb-2">
         <div className="mx-auto md:mx-0 md:pt-2 w-32 md:w-auto">
           <a
             href="https://cafecito.app/leanlescano"
@@ -51,31 +49,36 @@ export const Footer = memo(() => {
           </a>
         </div>
         {user && !user.isAnonymous ? (
-          <div className="flex gap-2 mx-auto md:mx-0 my-2 uppercase">
-            <a className="cursor-pointer" onClick={handleFeedback}>
+          <div className="flex flex-wrap justify-center gap-2 mx-auto md:mx-0 my-2 uppercase">
+            <button
+              type="button"
+              className="uppercase"
+              onClick={handleFeedback}
+            >
               Feedback
-            </a>
-            <span> | </span>
-            <a
-              className="cursor-pointer"
+            </button>
+            <span aria-hidden="true"> | </span>
+            <button
+              type="button"
+              className="uppercase"
               onClick={() => setShowContactModal(true)}
             >
               {t("Contact")}
-            </a>
-            <span> | </span>
+            </button>
+            <span aria-hidden="true"> | </span>
             <Link href="/how-to-play">{t("How to play")}</Link>
-            <span> | </span>
+            <span aria-hidden="true"> | </span>
             <Link href="/ranking">{t("Ranking")}</Link>
           </div>
         ) : (
-          <div className="flex justify-end self-center gap-2 w-full pb-sm-2 pb-0 uppercase">
+          <div className="flex flex-wrap justify-center md:justify-end self-center gap-2 uppercase">
             <Link href="/how-to-play">{t("How to play")}</Link>
-            <span> | </span>
+            <span aria-hidden="true"> | </span>
             <Link href="/ranking">{t("Ranking")}</Link>
-            <span> | </span>
-            <span onClick={toggleModal} className="cursor-pointer">
+            <span aria-hidden="true"> | </span>
+            <button type="button" className="uppercase" onClick={toggleModal}>
               {t("Save my data")}
-            </span>
+            </button>
           </div>
         )}
       </footer>

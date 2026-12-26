@@ -1,4 +1,3 @@
-import {getAnalytics, logEvent} from "firebase/analytics";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import React, {useEffect, useState} from "react";
@@ -14,6 +13,8 @@ import withReactContent from "sweetalert2-react-content";
 
 import {useAuth} from "contexts/AuthContext";
 import {languages} from "i18n/settings";
+import {trackEvent} from "services/analytics";
+import {sendFeedback} from "services/sendFeedback";
 import {updateUser} from "services/user";
 import {loadingAlert, loginWithGoogleAlert} from "utils/alerts";
 import {timeout} from "utils/timeout";
@@ -79,32 +80,19 @@ export const Footer = () => {
   const sendEmail = async (message: string) => {
     if (user?.email) {
       loadingAlert(t("Sending email..."));
-      fetch("/api/sendEmail", {
-        method: "POST",
-        body: JSON.stringify({
-          message: message,
-          author: user?.email
-        })
-      }).then(
-        ({status}) => {
-          const isSuccess = status === 200;
-          ReactSwal.fire({
-            icon: isSuccess ? "success" : "error",
-            title: isSuccess
-              ? t("Thanks for your time!")
-              : t("Oops, we have a problem sending your feedback"),
-            toast: true,
-            position: "bottom",
-            timerProgressBar: true,
-            timer: 2500,
-            showConfirmButton: false,
-            showCloseButton: true
-          });
-        },
-        (e) => {
-          console.error(e);
-        }
-      );
+      const isSuccess = await sendFeedback(user, message).catch(() => false);
+      ReactSwal.fire({
+        icon: isSuccess ? "success" : "error",
+        title: isSuccess
+          ? t("Thanks for your time!")
+          : t("Oops, we have a problem sending your feedback"),
+        toast: true,
+        position: "bottom",
+        timerProgressBar: true,
+        timer: 2500,
+        showConfirmButton: false,
+        showCloseButton: true
+      });
     } else {
       Swal.fire({
         title: "Error",
@@ -116,7 +104,7 @@ export const Footer = () => {
 
   const sendRating = async () => {
     loadingAlert(t("Sending feedback..."));
-    const key = sessionStorage.getItem("userKey");
+    const key = gameUser?.key;
     if (key) {
       await updateUser(key, {rating: rating});
     }
@@ -171,7 +159,7 @@ export const Footer = () => {
   const toggleModal = () => setShowModal((prev) => !prev);
 
   const handleSwitchNewStyle = () => {
-    logEvent(getAnalytics(), "switch_to_new_style");
+    trackEvent("switch_to_new_style");
     router.replace("/");
   };
 

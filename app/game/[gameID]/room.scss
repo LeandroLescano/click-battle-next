@@ -1,0 +1,217 @@
+.room-stage {
+  min-height: 36rem;
+  min-width: 0;
+}
+
+.room-stage > header,
+.game-room-title,
+.room-invite {
+  flex-shrink: 0;
+}
+
+// Flipper adds one wrapper. Only the score rows should scroll.
+.room-leaderboard > :last-child:not(.opponents-container) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.room-stage #result-container > div:first-child {
+  min-height: 0;
+}
+
+@media (max-width: 767px) {
+  .room-stage {
+    gap: 0.625rem;
+    min-height: 32rem;
+  }
+  .room-stage:has(.reaction-battle-root) {
+    min-height: 39rem;
+  }
+  .room-stage .reaction-battle-main {
+    flex-shrink: 0;
+    gap: 0.5rem;
+  }
+  .room-stage .room-leaderboard {
+    gap: 0.5rem;
+  }
+  .room-leaderboard h2 + div {
+    margin-top: 0.25rem;
+  }
+  .classic-arena > :first-child {
+    flex-shrink: 0;
+  }
+  .classic-arena h2 {
+    margin-block: 0.25rem;
+  }
+  .classic-arena p {
+    margin-bottom: 0.5rem;
+  }
+}
+
+@media (min-width: 768px) and (max-height: 720px) {
+  .room-stage {
+    gap: 0.5rem;
+    min-height: 32rem;
+  }
+  .room-stage .game-room-title {
+    font-size: 2.5rem;
+    margin-bottom: 0;
+  }
+  .room-stage .classic-arena h2 {
+    font-size: 2.125rem;
+    margin-block: 0.625rem;
+  }
+  .classic-arena p {
+    font-size: 1.5rem;
+    line-height: 1.15;
+    margin-bottom: 0.75rem;
+  }
+  .room-stage #result {
+    font-size: 4.25rem;
+  }
+  .room-stage #result-container h2 {
+    font-size: 2.125rem;
+  }
+  .room-stage #result-container > div:last-child {
+    margin-top: 0.5rem;
+  }
+  .room-stage #result-container .button {
+    font-size: 1.5rem;
+    padding: 0.625rem;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 568px) {
+  main > .room-shell {
+    padding: 0.375rem max(1rem, env(safe-area-inset-right))
+      max(0.5rem, env(safe-area-inset-bottom))
+      max(1rem, env(safe-area-inset-left));
+  }
+  .room-shell .room-stage {
+    min-height: 22rem;
+    gap: 0.375rem;
+  }
+  .room-stage .game-room-title {
+    font-size: 1.625rem;
+    line-height: 1;
+    margin: 0;
+  }
+  .room-stage > header .button,
+  .room-stage .room-invite {
+    font-size: 1.125rem;
+    min-height: 2rem;
+    padding: 0.125rem 0.75rem;
+  }
+  .room-stage .language-menu {
+    height: 2rem;
+    font-size: 1rem;
+  }
+  .room-stage .language-menu .flag-img {
+    width: 1.25rem;
+    height: 0.875rem;
+  }
+  .room-stage .classic-arena,
+  .room-stage .reaction-battle-root > div {
+    flex-direction: row;
+    gap: 0.75rem;
+  }
+  .room-stage .classic-arena > div,
+  .room-stage .reaction-battle-root > div > div {
+    min-width: 0;
+    width: 50%;
+    padding: 0;
+    flex-shrink: 1;
+  }
+  .room-stage .classic-arena h2,
+  .room-stage .room-leaderboard h2 {
+    font-size: 1.5rem;
+    line-height: 1;
+    margin-block: 0.25rem;
+  }
+  .room-stage .classic-arena p {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+  .room-stage .classic-arena .button {
+    padding: 0.375rem;
+    font-size: 1.5rem;
+  }
+  .room-stage .room-leaderboard {
+    gap: 0.25rem;
+  }
+  .room-stage .room-leaderboard h2 + div {
+    margin-top: 0;
+  }
+  .room-stage .opponents-container .opponent-row,
+  .room-stage .opponents-container > div:last-child > div {
+    min-height: 4rem;
+    padding: 0.25rem 0.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .room-stage .reaction-battle-main {
+    gap: 0.5rem;
+  }
+  .room-stage .reaction-battle-arena {
+    gap: 0.375rem;
+    padding: 0.5rem;
+  }
+  .room-stage .reaction-battle-phase-step {
+    font-size: 0.625rem;
+    padding: 0.25rem;
+  }
+  .room-stage .reaction-battle-phase-track {
+    min-height: 1.375rem;
+  }
+  .room-stage .reaction-battle-cue {
+    min-height: 4.375rem;
+    gap: 0.125rem;
+    line-height: 1.1;
+  }
+  .room-stage .reaction-battle-cue h2 {
+    font-size: 1.5rem;
+    line-height: 1;
+    overflow-wrap: anywhere;
+  }
+  .room-stage .reaction-battle-cue p {
+    line-height: 1.1;
+  }
+  .room-stage .reaction-battle-hit-zone {
+    height: 3.875rem;
+    min-height: 3.875rem;
+  }
+  .room-stage .reaction-battle-hit-zone .button {
+    font-size: 1.25rem;
+    padding: 0.25rem;
+  }
+  .room-stage #result-container {
+    gap: 0.5rem;
+  }
+  .room-stage #result-container > div {
+    gap: 0.25rem;
+  }
+  .room-stage #result-container p {
+    font-size: 1.125rem;
+    line-height: 1.1;
+  }
+  .room-stage #result {
+    font-size: 2.375rem;
+  }
+  .room-stage #result-container h2 {
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+  .room-stage #result-container > div:last-child:has(.button) {
+    flex-direction: row;
+    margin: 0;
+    width: min(100%, 30rem);
+  }
+  .room-stage #result-container .button {
+    font-size: 1.25rem;
+    padding: 0.375rem;
+  }
+  .room-stage .result-list > div {
+    font-size: 1.125rem;
+    padding: 0.25rem 0.75rem;
+  }
+}

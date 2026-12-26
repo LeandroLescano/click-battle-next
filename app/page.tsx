@@ -2,6 +2,7 @@ import type {Metadata} from "next";
 import Link from "next/link";
 import {Suspense} from "react";
 
+import {AdsenseScript} from "components-new/CardGameAd/AdsenseScript";
 import {Loading} from "components-new/Loading";
 import {getServerTranslations} from "i18n/server";
 import {createRouteMetadata} from "lib/seo/metadata";
@@ -17,6 +18,7 @@ export default async function Home() {
 
   return (
     <>
+      <AdsenseScript />
       <Suspense
         fallback={
           <>

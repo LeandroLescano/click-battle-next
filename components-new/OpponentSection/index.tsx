@@ -1,7 +1,7 @@
 import {GameUser} from "@leandrolescano/click-battle-core";
 import {getDatabase, ref, update} from "firebase/database";
 import {useParams} from "next/navigation";
-import React, {useEffect, useMemo, useState} from "react";
+import React, {useMemo} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -11,18 +11,11 @@ import {useGame} from "contexts/GameContext";
 import "./styles.scss";
 
 interface OpponentSectionProps {
-  localUsername: string;
+  localUserKey: string;
   maxUsers: number;
 }
 
-function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
-  const [countPositions, setCountPositions] = useState<{
-    list: GameUser[];
-    count: number;
-  }>({
-    list: [],
-    count: 0
-  });
+function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
   const {t} = useTranslation();
   const {game, isHost} = useGame();
   const db = getDatabase();
@@ -32,55 +25,40 @@ function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
     () => [...game.listUsers].sort((a, b) => (b.clicks || 0) - (a.clicks || 0)),
     [game.listUsers]
   );
-  const latestUsersByKey = useMemo(
-    () =>
-      new Map(
-        game.listUsers.map((user, index) => [getUserKey(user, index), user])
-      ),
-    [game.listUsers]
-  );
-
-  useEffect(() => {
-    if (!checkOrderArray(countPositions.list, sortedUsers)) {
-      setCountPositions((prev) => ({
-        list: sortedUsers,
-        count: prev.count + 1
-      }));
-    }
-  }, [countPositions.list, sortedUsers]);
 
   const kickUser = (userKey: string | null) => {
     if (userKey) {
       const userRef = ref(db, `games/${gameID}/listUsers/${userKey}`);
-      update(userRef, {kickOut: true}).then(() => {
-        Swal.fire({
-          title: "The user has been kicked.",
-          icon: "success",
-          toast: true,
-          showConfirmButton: false,
-          position: "bottom-end",
-          timer: 2500
+      update(userRef, {kickOut: true})
+        .then(() => {
+          Swal.fire({
+            title: t("The player was removed."),
+            icon: "success",
+            toast: true,
+            showConfirmButton: false,
+            position: "bottom-end",
+            timer: 2500
+          });
+        })
+        .catch(() => {
+          void Swal.fire({
+            icon: "error",
+            title: t("Could not remove the player. Try again.")
+          });
         });
-      });
     }
   };
 
-  const orderedUsers = countPositions.list.length
-    ? countPositions.list
-    : sortedUsers;
-
-  const leaderboardRows = orderedUsers.map((orderedUser, index) => {
-    const rowKey = getUserKey(orderedUser, index);
-    const user = latestUsersByKey.get(rowKey) ?? orderedUser;
-
+  const leaderboardRows = sortedUsers.map((user, index) => {
+    const rowKey = getUserKey(user, index);
     return {
       key: rowKey,
       primary: user.username,
       secondary: game.ownerUser?.key === user.key ? t("Host") : undefined,
       value: String(user.clicks || 0),
-      highlighted: localUsername === user.username,
+      highlighted: localUserKey === user.key,
       action:
-        isHost && localUsername !== user.username
+        isHost && user.key && game.ownerUser.key !== user.key
           ? {
               label: t("Kick"),
               onClick: () => {
@@ -98,7 +76,7 @@ function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
         leftLabel={t("Name")}
         rightLabel={t("Clicks")}
         rows={leaderboardRows}
-        flipKey={countPositions.count}
+        flipKey={leaderboardRows.map((row) => row.key).join("|")}
       />
     </div>
   );
@@ -106,15 +84,5 @@ function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
 
 const getUserKey = (user: GameUser, index: number) =>
   user.key || user.username || `user-${index}`;
-
-const checkOrderArray = (arr1: GameUser[], arr2: GameUser[]) => {
-  if (arr1.length !== arr2.length) return false;
-  for (let index = 0; index < arr1.length; index++) {
-    if (getUserKey(arr1[index], index) !== getUserKey(arr2[index], index)) {
-      return false;
-    }
-  }
-  return true;
-};
 
 export default OpponentSection;

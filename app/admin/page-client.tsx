@@ -357,12 +357,13 @@ const AdminClientPage = () => {
       ? allGames.reduce((acc, game) => acc + game.numberOfUsers, 0) /
         allGames.length
       : 0;
+  const closedRooms = rooms.filter((room) => room.hasRecordedExit);
   const avgRoomDurationMinutes =
-    rooms.length > 0
-      ? rooms.reduce(
+    closedRooms.length > 0
+      ? closedRooms.reduce(
           (acc, room) => acc + minutesBetween(room.created, room.removed),
           0
-        ) / rooms.length
+        ) / closedRooms.length
       : 0;
   const avgFastestReactionMs =
     reactionGamesWithFastest.length > 0
@@ -411,7 +412,7 @@ const AdminClientPage = () => {
     };
 
     datasets.push({
-      label: "Rooms Created",
+      label: "Saved rooms",
       data: roomsCreated,
       borderColor: "blue",
       backgroundColor: (ctx) => gradientFilter(ctx, "rgba(0, 76, 255, 0.58)"),
@@ -714,7 +715,8 @@ const AdminClientPage = () => {
                 Room analytics
               </h1>
               <p className="mt-2 text-base text-primary-500/80 dark:text-primary-100/70 md:text-xl">
-                Closed room history, game mix, and live room count.
+                Saved room history, game mix, and live room count. Durations
+                include only recorded exits.
               </p>
             </div>
 
@@ -785,7 +787,7 @@ const AdminClientPage = () => {
           <StatCard
             helper={`${todayRooms.length} created today`}
             icon={faDoorClosed}
-            label="Rooms in range"
+            label="Saved rooms"
             tone="green"
             value={rooms.length}
           />
@@ -801,9 +803,13 @@ const AdminClientPage = () => {
           <StatCard
             helper={`${formatMetric(avgPlayersPerGame)} avg players/game`}
             icon={faChartLine}
-            label="Avg duration"
+            label="Avg closed duration"
             tone="violet"
-            value={`${formatMetric(avgRoomDurationMinutes)}m`}
+            value={
+              closedRooms.length
+                ? `${formatMetric(avgRoomDurationMinutes)}m`
+                : "—"
+            }
           />
           <StatCard
             helper={`${reactionGames.length} reaction games`}
@@ -977,7 +983,7 @@ const AdminClientPage = () => {
                     Created
                   </th>
                   <th className="w-[10%] px-4 py-3" scope="col">
-                    Deleted
+                    Closed
                   </th>
                   <th className="w-[8%] px-3 py-3 text-right" scope="col">
                     Duration
@@ -1040,10 +1046,16 @@ const AdminClientPage = () => {
                         <TimestampCell date={room.created} />
                       </td>
                       <td className="px-4 py-3">
-                        <TimestampCell date={room.removed} />
+                        {room.hasRecordedExit ? (
+                          <TimestampCell date={room.removed} />
+                        ) : (
+                          "Unconfirmed"
+                        )}
                       </td>
                       <td className="px-3 py-3 text-right tabular-nums">
-                        {minutesBetween(room.created, room.removed)} min
+                        {room.hasRecordedExit
+                          ? `${minutesBetween(room.created, room.removed)} min`
+                          : "—"}
                       </td>
                       <td className="px-3 py-3 text-center">
                         {room.withPassword ? "Yes" : "No"}

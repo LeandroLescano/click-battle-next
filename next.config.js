@@ -20,19 +20,21 @@ const nextConfig = {
     messagingSenderId: process.env.MESSAGING_SENDER_ID,
     appId: process.env.APP_ID,
     measurementId: process.env.MEASUREMENT_ID,
-    REACT_APP_EMAIL: process.env.REACT_APP_EMAIL,
-    REACT_APP_PASSWORD: process.env.REACT_APP_PASSWORD,
-    SENTRY_AUTH_TOKEN: process.env.SENTRY_AUTH_TOKEN,
     SENTRY_ENABLED: process.env.SENTRY_ENABLED,
-    PRIVATE_KEY: process.env.PRIVATE_KEY,
-    CLIENT_EMAIL: process.env.CLIENT_EMAIL,
     NEXT_PUBLIC_ADSENSE_PUBLISHER_ID:
       process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID,
     NEXT_PUBLIC_ADS_ENABLED: process.env.NEXT_PUBLIC_ADS_ENABLED,
+    NEXT_PUBLIC_DEPLOYMENT_ENV: process.env.VERCEL_ENV ?? "local",
     SENTRY_DSN: process.env.SENTRY_DSN
   },
   async headers() {
-    return getRobotsHeadersForVercelEnv(process.env.VERCEL_ENV);
+    return [
+      ...getRobotsHeadersForVercelEnv(process.env.VERCEL_ENV),
+      ...["/game/:path*", "/legacy/game/:path*"].map((source) => ({
+        source,
+        headers: [{key: "Referrer-Policy", value: "no-referrer"}]
+      }))
+    ];
   },
   webpack(config) {
     config.ignoreWarnings = [

@@ -1,4 +1,4 @@
-import React, {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
 
 import {languages} from "i18n/settings";
@@ -6,84 +6,128 @@ import ChevronDown from "icons/ChevronDown";
 
 import "./styles.scss";
 
+const names: Record<string, string> = {
+  en: "English",
+  es: "Español",
+  pr: "Português"
+};
+
 export const LanguageDropdown = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
-  const {i18n} = useTranslation();
-
-  const toggleDropdown = () => setIsOpen(!isOpen);
-
-  const handleOnChange = (lang: string) => {
-    void i18n.changeLanguage(lang);
-    setIsOpen(false);
+  const {t, i18n} = useTranslation();
+  const current = i18n.resolvedLanguage || i18n.language;
+  const [active, setActive] = useState<number | null>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const container = useRef<HTMLDivElement>(null);
+  const options = useRef<(HTMLButtonElement | null)[]>([]);
+  const open = active !== null;
+  const close = () => {
+    setActive(null);
+    trigger.current?.focus();
   };
 
   useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
+    if (active !== null) options.current[active]?.focus();
+  }, [active]);
+  useEffect(() => {
+    if (!open) return;
+    const dismiss = (event: PointerEvent) => {
+      if (!container.current?.contains(event.target as Node)) setActive(null);
     };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, [open]);
 
   return (
-    <div className="relative inline-block w-fit md:min-w-28" ref={dropdownRef}>
+    <div
+      ref={container}
+      className="relative inline-block w-fit md:min-w-28"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setActive(null);
+      }}
+      onKeyDown={(event) => {
+        const count = languages.length;
+        switch (event.key) {
+          case "ArrowDown":
+            setActive(active === null ? 0 : (active + 1) % count);
+            break;
+          case "ArrowUp":
+            setActive(
+              active === null ? count - 1 : (active + count - 1) % count
+            );
+            break;
+          case "Home":
+            if (!open) return;
+            setActive(0);
+            break;
+          case "End":
+            if (!open) return;
+            setActive(count - 1);
+            break;
+          case "Tab":
+            if (open) close();
+            return;
+          case "Escape":
+            if (!open) return;
+            close();
+            break;
+          default:
+            return;
+        }
+        event.stopPropagation();
+        event.preventDefault();
+      }}
+    >
       <button
         type="button"
-        className="language-menu inline-flex justify-between items-center w-full h-9 md:h-12 rounded-md shadow-sm uppercase text-xs md:text-2xl leading-none font-bold bg-white dark:bg-primary-400 dark:text-white"
+        ref={trigger}
+        onClick={() => setActive(open ? null : 0)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? "language-options" : undefined}
+        className="language-menu inline-flex justify-between items-center w-full h-9 md:h-12 rounded-md shadow-sm uppercase text-xs md:text-2xl leading-none font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
         id="language-menu"
-        aria-haspopup="true"
-        aria-expanded={isOpen}
-        onClick={toggleDropdown}
+        aria-label={`${t("Language")}, ${names[current]}`}
       >
         <span className="flex items-center gap-3">
-          <img
-            src={`/flags/${i18n.language}.svg`}
-            alt={`${i18n.language} flag`}
-            className="flag-img"
-          />
-          {i18n.language}
+          <img src={`/flags/${current}.svg`} alt="" className="flag-img" />
+          {current === "pr" ? "pt" : current}
         </span>
         <ChevronDown />
       </button>
-
-      {isOpen && (
+      {open && (
         <div
-          className="origin-top-right absolute right-0 mt-2 w-24 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 divide-y divide-gray-100 focus:outline-none z-50"
           role="menu"
-          aria-orientation="vertical"
+          id="language-options"
           aria-labelledby="language-menu"
+          className="absolute right-0 top-full mt-2 z-[1100] w-36 rounded-md bg-white py-1 shadow-lg ring-1 ring-black/10"
         >
-          <div className="py-1" role="none">
-            {languages.map((language) => (
-              <button
-                key={language}
-                className={`${
-                  i18n.language === language
-                    ? "bg-gray-100 text-gray-900"
-                    : "text-gray-700"
-                } group flex items-center w-full px-4 py-2 text-sm hover:bg-gray-100 hover:text-gray-900`}
-                role="menuitem"
-                onClick={() => handleOnChange(language)}
-              >
-                <img
-                  src={`/flags/${language}.svg`}
-                  alt={`${language} flag`}
-                  className="w-5 h-4 mr-3 object-cover"
-                />
-                {language}
-              </button>
-            ))}
-          </div>
+          {languages.map((language, index) => (
+            <button
+              key={language}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              ref={(element) => {
+                options.current[index] = element;
+              }}
+              aria-label={names[language]}
+              lang={language === "pr" ? "pt" : language}
+              className={`${
+                current === language ? "font-bold" : ""
+              } flex min-h-10 items-center w-full px-4 py-2 text-base text-gray-700 focus:bg-primary-100 hover:bg-primary-100`}
+              onClick={() => {
+                close();
+                void i18n.changeLanguage(language);
+              }}
+            >
+              <img
+                src={`/flags/${language}.svg`}
+                alt=""
+                className="w-5 h-4 mr-3 object-cover"
+              />
+              {names[language]}
+            </button>
+          ))}
         </div>
       )}
     </div>

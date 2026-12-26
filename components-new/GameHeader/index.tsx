@@ -1,7 +1,8 @@
 import React from "react";
 import {useTranslation} from "react-i18next";
 
-import {Button, LanguageDropdown} from "components-new";
+import {Button} from "components-new/Button";
+import {LanguageDropdown} from "components-new/LanguageDropdown";
 import {useGame} from "contexts/GameContext";
 import {Gear} from "icons/Gear";
 import {LeftArrow} from "icons/LeftArrow";

@@ -3,7 +3,6 @@ import {
   GameUser,
   normalizeRoomCreation
 } from "@leandrolescano/click-battle-core";
-import {getAnalytics, logEvent} from "firebase/analytics";
 import {
   get,
   getDatabase,
@@ -13,7 +12,7 @@ import {
   set
 } from "firebase/database";
 import {useRouter} from "next/navigation";
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -26,8 +25,8 @@ import {useGame} from "contexts/GameContext";
 import {Game, Room} from "interfaces";
 import {DEFAULT_GAME_MODE, isReactionMode} from "lib/game/gameModes";
 import {buildInitialHostLease, createHostSessionId} from "lib/game/hostLease";
-import logoAnim from "lotties/logo-animated.json";
 import {AVAILABLE_TIMES, DEFAULT_VALUES} from "resources/constants";
+import {trackEvent} from "services/analytics";
 import {sha256} from "services/encode";
 import {range} from "utils/numbers";
 
@@ -45,7 +44,6 @@ export const CreateSection = () => {
   const [config, setConfig] = useState({
     maxUsers: 10
   });
-  const logoContainer = useRef<HTMLDivElement>(null);
   const db = getDatabase();
   const router = useRouter();
   const {t} = useTranslation();
@@ -73,6 +71,7 @@ export const CreateSection = () => {
 
   //Function for create room
   const handleCreate = async () => {
+    if (creating) return;
     try {
       if (gameUser && room) {
         setCreating(true);
@@ -85,10 +84,6 @@ export const CreateSection = () => {
           clicks: 0,
           rol: "owner"
         };
-
-        if (gameUser.maxScores) {
-          userToPush.maxScores = gameUser.maxScores;
-        }
 
         const hashedPassword = room.password
           ? await sha256(room.password)
@@ -120,7 +115,7 @@ export const CreateSection = () => {
           roomName: normalizedRoom.roomName,
           status: normalizedRoom.status,
           listUsers: [],
-          ownerUser: {...gameUser, key: user?.uid},
+          ownerUser: {username: gameUser.username, key: user?.uid},
           created: normalizedRoom.created,
           settings: normalizedRoom.settings,
           gameMode: normalizedRoom.gameMode,
@@ -143,7 +138,7 @@ export const CreateSection = () => {
 
           sessionStorage.setItem(getStoredHostSessionKey(roomId), sessionId);
 
-          logEvent(getAnalytics(), "create_room", {
+          trackEvent("create_room", {
             action: "create_room",
             withCustomName: !!room.name,
             withPassword: !!room.password,
@@ -163,14 +158,17 @@ export const CreateSection = () => {
         } else {
           Swal.fire({
             icon: "error",
-            title: "Ups! We couldn't create the room, please try again.",
+            title: t("Ups! We couldn't create the room, please try again."),
             timer: 3000,
             heightAuto: false
           });
         }
       }
-    } catch (error) {
-      console.error(error);
+    } catch {
+      void Swal.fire({
+        icon: "error",
+        title: t("Ups! We couldn't create the room, please try again.")
+      });
     } finally {
       setCreating(false);
     }
@@ -178,7 +176,6 @@ export const CreateSection = () => {
 
   useEffect(() => {
     let disposed = false;
-    let animation: {destroy: () => void} | undefined;
 
     if (gameUser?.username) {
       get(ref(db, "config")).then((snapshot) => {
@@ -188,33 +185,10 @@ export const CreateSection = () => {
           sessionStorage.setItem("config", JSON.stringify(defaultConfig));
         }
       });
-
-      void import("lottie-web").then(({default: lottie}) => {
-        if (
-          disposed ||
-          !logoContainer.current ||
-          logoContainer.current.innerHTML !== ""
-        ) {
-          return;
-        }
-
-        animation = lottie.loadAnimation({
-          container: logoContainer.current,
-          animationData: logoAnim,
-          renderer: "svg",
-          loop: true,
-          autoplay: true
-        });
-
-        if (disposed) {
-          animation.destroy();
-        }
-      });
     }
 
     return () => {
       disposed = true;
-      animation?.destroy();
     };
   }, [gameUser?.username]);
 

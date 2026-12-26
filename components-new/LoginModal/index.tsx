@@ -1,17 +1,23 @@
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle
+} from "@headlessui/react";
+import {clsx} from "clsx";
 import React, {ChangeEvent, useCallback, useState} from "react";
-import {Dialog, DialogBackdrop, DialogPanel} from "@headlessui/react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
-import clsx from "clsx";
 import {twMerge} from "tailwind-merge";
 
-import {Button, Input} from "components-new";
+import {Button} from "components-new/Button";
+import {Input} from "components-new/Input";
 import {AuthProviders, useAuth} from "contexts/AuthContext";
 import {isUsernameAvailable} from "services/user";
-
-import {LoginModalProps} from "./types";
-import SocialButton from "./components/SocialButton";
 import {timeout} from "utils/timeout";
+
+import SocialButton from "./components/SocialButton";
+import {LoginModalProps} from "./types";
 
 export const LoginModal = ({
   allowAnonymous = true,
@@ -20,6 +26,7 @@ export const LoginModal = ({
 }: LoginModalProps) => {
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loginError, setLoginError] = useState(false);
   const [incorrectLength, setIncorrectLength] = useState(false);
 
   const {
@@ -31,16 +38,29 @@ export const LoginModal = ({
   } = useAuth();
   const {t} = useTranslation();
 
-  const handleLogin = (provider: AuthProviders = "google") => {
-    signInWithProvider(provider);
+  const handleLogin = async (provider: AuthProviders = "google") => {
+    if (loading) return;
+    setLoginError(false);
+    setLoading(true);
+    try {
+      await signInWithProvider(provider);
+    } catch {
+      setLoginError(true);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleOnClose = useCallback((_?: boolean) => {
-    onClose?.();
-  }, []);
+  const handleOnClose = useCallback(
+    (_?: boolean) => {
+      onClose?.();
+    },
+    [onClose]
+  );
 
   const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
     if (e.target.value.length <= 25) {
+      setLoginError(false);
       setName(e.target.value);
     }
   };
@@ -49,30 +69,43 @@ export const LoginModal = ({
     e?: React.MouseEvent<HTMLButtonElement, MouseEvent>
   ) => {
     e?.preventDefault();
+    if (loading) return;
+    setLoginError(false);
     const trimmedName = name.trim();
 
     if (trimmedName.length >= 3 && trimmedName.length <= 25) {
       setLoading(true);
+      try {
+        if (!user) {
+          await signInAnonymously();
+        }
 
-      if (!user) {
-        await signInAnonymously();
+        if (await isUsernameAvailable(trimmedName)) {
+          const saved = await createUsername(
+            trimmedName,
+            user?.isAnonymous ?? true
+          );
+          if (!saved) {
+            setLoginError(true);
+            return;
+          }
+          setName("");
+        } else {
+          Swal.fire({
+            title: t("Username not available"),
+            icon: "error",
+            toast: true,
+            position: "bottom-right",
+            timer: 2000,
+            timerProgressBar: true,
+            showConfirmButton: false
+          });
+        }
+      } catch {
+        setLoginError(true);
+      } finally {
+        setLoading(false);
       }
-
-      if (await isUsernameAvailable(trimmedName)) {
-        createUsername(trimmedName, user?.isAnonymous ?? true);
-        setName("");
-      } else {
-        Swal.fire({
-          title: t("Username not available"),
-          icon: "error",
-          toast: true,
-          position: "bottom-right",
-          timer: 2000,
-          timerProgressBar: true,
-          showConfirmButton: false
-        });
-      }
-      setLoading(false);
     } else {
       setIncorrectLength(true);
       await timeout(1000).then(() => setIncorrectLength(false));
@@ -84,14 +117,14 @@ export const LoginModal = ({
       open={
         allowAnonymous
           ? !user || (user.isAnonymous && !gameUser?.username)
-          : !!(show && user && user?.isAnonymous)
+          : Boolean(show && (!user || user.isAnonymous))
       }
       onClose={handleOnClose}
       className="relative z-10 focus:outline-none"
     >
       <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex w-screen items-center justify-center dark:text-white">
-        <DialogPanel className="mx-3 sm:mx-0 flex items-center content-center min-h-64 rounded-md px-4 py-7 sm:p-16 bg-primary-50 dark:bg-primary-600">
+      <div className="fixed inset-0 flex items-start justify-center overflow-y-auto overscroll-contain dark:text-white">
+        <DialogPanel className="my-auto min-w-0 mx-3 sm:mx-0 flex items-center content-center min-h-64 rounded-md px-4 py-7 sm:p-16 bg-primary-50 dark:bg-primary-600">
           <div
             className={twMerge(
               clsx(
@@ -104,14 +137,15 @@ export const LoginModal = ({
             )}
           >
             <div className="gap-4 flex flex-col justify-between flex-1">
-              <h2
+              <DialogTitle
+                as="h2"
                 className={twMerge(
                   "text-2xl font-bold",
                   !allowAnonymous ? "text-center" : "text-center md:text-start"
                 )}
               >
                 {t("Login with")}
-              </h2>
+              </DialogTitle>
               <div
                 className={twMerge(
                   clsx(
@@ -123,14 +157,17 @@ export const LoginModal = ({
                 )}
               >
                 <SocialButton
+                  disabled={loading}
                   variant="google"
                   onClick={() => handleLogin("google")}
                 />
                 <SocialButton
+                  disabled={loading}
                   variant="github"
                   onClick={() => handleLogin("github")}
                 />
                 <SocialButton
+                  disabled={loading}
                   variant="twitter-new"
                   onClick={() => handleLogin("twitter")}
                 />
@@ -161,6 +198,9 @@ export const LoginModal = ({
                 </h2>
                 <Input
                   type="text"
+                  label={t("Username")}
+                  labelClassName="sr-only"
+                  disabled={loading}
                   data-label="username"
                   value={name}
                   onChange={handleChange}
@@ -169,6 +209,11 @@ export const LoginModal = ({
                   description={t("Username must be 3-25 characters")}
                   onKeyUp={(e) => e.key === "Enter" && handleCreateUsername()}
                 />
+                {loginError && (
+                  <p role="alert" className="mt-2 text-sm font-medium">
+                    {t("Couldn't sign in. Please try again.")}
+                  </p>
+                )}
                 <Button
                   className="py-2 px-3 mb-3 mt-5 w-full"
                   onClick={handleCreateUsername}
@@ -179,9 +224,17 @@ export const LoginModal = ({
                 </Button>
               </div>
             ) : (
-              <Button className="w-full text-2xl py-2" onClick={handleOnClose}>
-                {t("Cancel")}
-              </Button>
+              <>
+                {loginError && (
+                  <p role="alert">{t("Couldn't sign in. Please try again.")}</p>
+                )}
+                <Button
+                  className="w-full text-2xl py-2"
+                  onClick={handleOnClose}
+                >
+                  {t("Cancel")}
+                </Button>
+              </>
             )}
           </div>
         </DialogPanel>

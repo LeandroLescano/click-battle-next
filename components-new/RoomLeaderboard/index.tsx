@@ -47,7 +47,7 @@ export const RoomLeaderboard = ({
           {row.secondary && (
             <p
               className={`mt-1 text-xs md:text-sm ${
-                row.highlighted ? "text-primary-100/80" : "text-primary-400"
+                row.highlighted ? "text-white" : "text-primary-400"
               }`}
             >
               {row.secondary}
@@ -111,7 +111,12 @@ export const RoomLeaderboard = ({
   };
 
   const rowsContent = (
-    <div className="opponents-container flex min-h-0 flex-row overflow-y-auto pl-1 pr-1 pt-1">
+    <div
+      role="region"
+      tabIndex={0}
+      aria-label={title}
+      className="opponents-container flex min-h-0 flex-row overflow-y-auto pl-1 pr-1 pt-1"
+    >
       <div className="w-5/6 pr-3">{rows.map(renderPrimaryRow)}</div>
 
       <div className="w-1/6 text-center">{rows.map(renderValueRow)}</div>
@@ -119,11 +124,11 @@ export const RoomLeaderboard = ({
   );
 
   return (
-    <div className="w-full flex flex-col min-h-0 gap-4">
+    <div className="room-leaderboard w-full flex flex-col min-h-0 gap-4">
       <div>
-        <h3 className="text-2xl md:text-4xl font-bold text-primary-500 dark:text-primary-100">
+        <h2 className="text-2xl md:text-4xl font-bold text-primary-500 dark:text-primary-100">
           {title}
-        </h3>
+        </h2>
         <div className="mt-4 flex flex-row text-sm md:text-lg text-primary-400 dark:text-primary-200">
           <div className="w-5/6">
             <p>{leftLabel}</p>

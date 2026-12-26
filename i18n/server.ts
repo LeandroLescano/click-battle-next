@@ -22,16 +22,13 @@ const initServerI18next = async (language: string, ns: string | string[]) => {
   return i18nInstance;
 };
 
-acceptLanguage.languages(languages);
+acceptLanguage.languages([...languages, "pt"]);
 
 const cookieName = "i18next";
 
 export async function detectLanguage() {
   const cookies = await getCookies();
   const headers = await getHeaders();
-
-  // here we can read the session data
-  // const session = await getSession();
 
   let language;
   if (!language && cookies.has(cookieName)) {
@@ -43,7 +40,8 @@ export async function detectLanguage() {
   if (!language) {
     language = fallbackLng;
   }
-  return language;
+  // Keep existing Portuguese cookies and the internal translation key.
+  return language === "pt" ? "pr" : language;
 }
 
 export const getServerTranslations = cache(

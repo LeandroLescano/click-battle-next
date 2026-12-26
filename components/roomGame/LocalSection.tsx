@@ -1,5 +1,4 @@
 import {Game, GameUser} from "@leandrolescano/click-battle-core";
-import {getAnalytics, logEvent} from "firebase/analytics";
 import {getDatabase, ref, update} from "firebase/database";
 import {useRouter} from "next/navigation";
 import React, {useRef, useState} from "react";
@@ -7,6 +6,7 @@ import {useTranslation} from "react-i18next";
 
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
+import {trackEvent} from "services/analytics";
 
 interface LocalSectionProps {
   idGame: string;
@@ -35,10 +35,9 @@ function LocalSection({
   // function for start game
   const handleStart = () => {
     const refGame = ref(db, `games/${idGame}`);
-    logEvent(getAnalytics(), "start_game", {
+    trackEvent("start_game", {
       action: "start_game",
-      users: game.listUsers.length,
-      date: new Date()
+      users: game.listUsers.length
     });
     const updated: Partial<Game> = {status: "countdown"};
     update(refGame, updated);
@@ -52,10 +51,9 @@ function LocalSection({
       suspicionOfHackCounter.current++;
       if (suspicionOfHackCounter.current >= 5) {
         setDisableUI(true);
-        logEvent(getAnalytics(), "kicked_suspicion_hack", {
+        trackEvent("kicked_suspicion_hack", {
           action: "kicked_suspicion_hack",
-          clickInterval: now - lastClickTime,
-          date: new Date()
+          clickInterval: now - lastClickTime
         });
         router.push("/legacy?suspicionOfHack=true");
         return;

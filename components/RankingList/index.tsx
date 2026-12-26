@@ -1,12 +1,12 @@
 "use client";
 
-import {getAnalytics, logEvent} from "firebase/analytics";
 import React, {useEffect, useState} from "react";
 import {Toast, ToastContainer} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 
 import {ModalLogin} from "components/ModalLogin";
 import {useAuth} from "contexts/AuthContext";
+import {trackEvent} from "services/analytics";
 
 import {RankingListProps} from "./types";
 
@@ -44,8 +44,8 @@ export const RankingList = ({users}: RankingListProps) => {
       setUsersList((prev) => [
         ...prev,
         {
-          ...gameUser,
-          maxScores: gameUser.maxScores!,
+          username: gameUser.username,
+          mode: "classic-speed" as const,
           cps,
           time,
           key: user.uid
@@ -58,7 +58,7 @@ export const RankingList = ({users}: RankingListProps) => {
         ...gameUser.maxScores!.map((score) => score.clicks / score.time)
       );
 
-      let position = usersList
+      let position = [...usersList]
         .sort((a, b) => b.cps - a.cps)
         .findIndex((u) => u.cps <= cps);
 
@@ -72,7 +72,7 @@ export const RankingList = ({users}: RankingListProps) => {
 
   const toggleModal = () => {
     setShowModal((prev) => !prev);
-    logEvent(getAnalytics(), "toggle_modal_from_motivation", {
+    trackEvent("toggle_modal_from_motivation", {
       action: "toggle_modal_from_motivation",
       possiblePos
     });
@@ -80,7 +80,7 @@ export const RankingList = ({users}: RankingListProps) => {
 
   return (
     <>
-      {usersList
+      {[...usersList]
         .sort((a, b) => b.cps - a.cps)
         .map((user, i) => {
           const Component = RankComponent[i + 1] || RankComponent.default;

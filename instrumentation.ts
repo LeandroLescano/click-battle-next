@@ -1,5 +1,7 @@
 import type {Instrumentation} from "next";
 
+import {privacyFilters} from "./observability/privacy";
+
 const sentryEnabled = process.env.SENTRY_ENABLED === "true";
 let sentryImport: Promise<typeof import("@sentry/nextjs")> | null = null;
 
@@ -19,6 +21,7 @@ export async function register() {
   }
 
   Sentry.init({
+    ...privacyFilters,
     dsn: process.env.SENTRY_DSN,
     tracesSampleRate: 0.5,
     profilesSampleRate: 0.3,

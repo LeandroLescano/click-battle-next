@@ -1,15 +1,15 @@
-import {Settings} from "components";
 import {DEFAULT_VALUES} from "resources/constants";
 
-interface ValidateRoomSettingsProps {
-  settings: Settings;
-  maxUsers: number;
-}
-
-export const adjustRoomSettings = ({
-  settings,
+export const adjustRoomSettings = <
+  T extends {timer: number; maxUsers: number}
+>({
+  settings: draft,
   maxUsers
-}: ValidateRoomSettingsProps): Settings => {
+}: {
+  settings: T;
+  maxUsers: number;
+}): T => {
+  const settings = {...draft};
   if (settings.timer) {
     if (settings.timer < DEFAULT_VALUES.MIN_TIMER)
       settings.timer = DEFAULT_VALUES.MIN_TIMER;

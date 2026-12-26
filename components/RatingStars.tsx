@@ -56,7 +56,7 @@ const RatingStars = ({
         ) : null}
       </div>
       <div className="stars-container">
-        {[...Array(cant)].map((val, i) => {
+        {[...Array(cant)].map((_, i) => {
           return (
             <Star
               key={i}

@@ -1,6 +1,5 @@
-import {getAnalytics, logEvent} from "firebase/analytics";
-
 import {breadcrumb, metricCounter} from "observability/sentry";
+import {trackEvent} from "services/analytics";
 
 import {AdPlacement} from "./placements";
 
@@ -24,6 +23,7 @@ export const trackAdLifecycle = (
   if (typeof window === "undefined") return;
 
   const eventData = {
+    adEvent: event,
     adPlacement: placement.id,
     adFormat: placement.format,
     ...data
@@ -36,9 +36,5 @@ export const trackAdLifecycle = (
     ad_format: placement.format
   });
 
-  try {
-    logEvent(getAnalytics(), "ad_slot_lifecycle", eventData);
-  } catch {
-    // Analytics can be unavailable in test/dev contexts; ads should not care.
-  }
+  trackEvent("ad_slot_lifecycle", eventData);
 };

@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import {useTranslation} from "react-i18next";
 
-import {Button} from "components-new/Button";
+import {ButtonLink} from "components-new/Button/ButtonLink";
 import {LanguageDropdown} from "components-new/LanguageDropdown";
 import {LeftArrow} from "icons/LeftArrow";
 
@@ -37,15 +36,14 @@ export const PlayOnlineGuide = () => {
     <main className="min-h-dvh px-5 py-6 text-primary-700 md:px-8 md:py-8">
       <div className="relative mx-auto flex w-full max-w-[96rem] flex-col gap-6">
         <div className="flex items-center justify-between gap-4">
-          <Link href="/" passHref>
-            <Button
-              variant="outlined"
-              className="flex items-center gap-1 px-2.5 py-0.5 text-sm md:gap-2 md:px-5 md:py-1 md:text-2xl"
-            >
-              <LeftArrow />
-              {t("Go Back!")}
-            </Button>
-          </Link>
+          <ButtonLink
+            href="/"
+            variant="outlined"
+            className="inline-flex min-h-9 items-center gap-1 px-2.5 py-0.5 text-sm md:gap-2 md:px-5 md:py-1 md:text-2xl"
+          >
+            <LeftArrow />
+            {t("Go Back!")}
+          </ButtonLink>
           <LanguageDropdown />
         </div>
 
@@ -63,27 +61,26 @@ export const PlayOnlineGuide = () => {
               )}
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
-              <Link href="/" passHref>
-                <Button className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl">
-                  {t("Open lobby")}
-                </Button>
-              </Link>
-              <Link href="/ranking" passHref>
-                <Button
-                  variant="outlined"
-                  className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
-                >
-                  {t("View ranking")}
-                </Button>
-              </Link>
-              <Link href="/click-speed-test" passHref>
-                <Button
-                  variant="outlined"
-                  className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
-                >
-                  {t("Try the Click Speed Test")}
-                </Button>
-              </Link>
+              <ButtonLink
+                href="/"
+                className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
+              >
+                {t("Open lobby")}
+              </ButtonLink>
+              <ButtonLink
+                href="/ranking"
+                variant="outlined"
+                className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
+              >
+                {t("View ranking")}
+              </ButtonLink>
+              <ButtonLink
+                href="/click-speed-test"
+                variant="outlined"
+                className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
+              >
+                {t("Try the Click Speed Test")}
+              </ButtonLink>
             </div>
           </div>
 

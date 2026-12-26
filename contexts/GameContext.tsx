@@ -12,6 +12,7 @@ import React, {
 import {useTranslation} from "react-i18next";
 
 import {FinalResults, Game} from "interfaces";
+import {readDisplay, saveDisplay} from "lib/game/classicDisplay";
 import {getSuffixPosition} from "utils/string";
 
 interface GameContextState {
@@ -24,7 +25,7 @@ interface GameContextState {
   hasEnteredPassword?: boolean;
   finalResults?: FinalResults;
   setIsHost: (isHost: boolean) => void;
-  calculatePosition: VoidFunction;
+  calculatePosition: (restoreOnly?: boolean) => FinalResults;
   resetContext: VoidFunction;
   setHasEnteredPassword: (hasEnteredPassword: boolean) => void;
 }
@@ -61,7 +62,11 @@ const GameContext = createContext<GameContextState>({
   resetGame: () => {},
   setLocalUser: () => {},
   setIsHost: () => {},
-  calculatePosition: () => {},
+  calculatePosition: () => ({
+    localPosition: 0,
+    localPositionSuffix: "",
+    results: []
+  }),
   resetContext: () => {},
   setHasEnteredPassword: () => {}
 });
@@ -92,38 +97,46 @@ function useGameProvider(): GameContextState {
   const {t} = useTranslation();
 
   useEffect(() => {
-    const storedGame = sessionStorage.getItem("game");
-    if (storedGame) {
-      setGame(JSON.parse(storedGame));
-    }
-  }, []);
+    if (game.status === "countdown" || game.status === "lobby")
+      setFinalResults(undefined);
+  }, [game.status]);
 
-  useEffect(() => {
-    sessionStorage.setItem("game", JSON.stringify(game));
-  }, [game]);
-
-  const calculatePosition = useCallback(() => {
-    const position =
-      [...game.listUsers]
-        .sort((a, b) => (b.clicks || 0) - (a.clicks || 0))
-        .findIndex((user) => user.key === localUser.key) + 1;
-
-    setFinalResults({
-      localPosition: position,
-      localPositionSuffix: getSuffixPosition(position, t),
-      results: game.listUsers
-    });
-  }, [game.listUsers, localUser.key, t]);
+  const calculatePosition = useCallback(
+    (restoreOnly = false) => {
+      const round = [game.key, game.startTime, localUser.key].join(":");
+      const stored = restoreOnly ? readDisplay(round) : undefined;
+      // The server snapshot order breaks ties, even when all scores are zero.
+      const results: GameUser[] =
+        stored?.results ??
+        [...game.listUsers].sort(
+          (left, right) => (right.clicks ?? 0) - (left.clicks ?? 0)
+        );
+      const localPosition =
+        stored?.localPosition ??
+        results.findIndex((user) => user.key === localUser.key) + 1;
+      const standings = {
+        localPosition,
+        localPositionSuffix: getSuffixPosition(localPosition, t),
+        results
+      };
+      if (!restoreOnly && localPosition > 0) saveDisplay(round, standings);
+      setFinalResults(standings);
+      return standings;
+    },
+    [game.key, game.startTime, game.listUsers, localUser.key, t]
+  );
 
   const setPartialGame = useCallback((partialGame: Partial<Game>) => {
     setGame((prev) => ({...prev, ...partialGame}));
   }, []);
 
   const resetGame = useCallback(() => {
+    setHasEnteredPassword(false);
     setGame(initialGame);
   }, []);
 
   const resetContext = useCallback(() => {
+    setHasEnteredPassword(false);
     setGame(initialGame);
     setFinalResults(undefined);
     setLocalUser({username: "", clicks: 0});

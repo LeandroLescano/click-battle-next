@@ -1,12 +1,11 @@
 "use client";
 
 import classNames from "clsx";
-import {getAnalytics, logEvent} from "firebase/analytics";
-import React, {useEffect, useMemo, useState} from "react";
+import React, {useMemo, useState} from "react";
 import {useTranslation} from "react-i18next";
 
-import {LoginModal} from "components-new";
 import {Card} from "components-new/Card";
+import {LoginModal} from "components-new/LoginModal";
 import type {RankingMode} from "components-new/Ranking/types";
 import {useAuth} from "contexts/AuthContext";
 import {
@@ -14,6 +13,7 @@ import {
   type PublicRankingEntry,
   type PublicReactionRankingEntry
 } from "lib/ranking/publicRanking";
+import {trackEvent} from "services/analytics";
 
 import {RankingListProps} from "./types";
 import "./styles.scss";
@@ -45,96 +45,76 @@ const sortEntries = (entries: PublicRankingEntry[], mode: RankingMode) => {
 };
 
 export const RankingList = ({mode, users}: RankingListProps) => {
-  const [usersList, setUsersList] = useState(users);
-  const [possiblePos, setPossiblePos] = useState<number>();
   const [showModal, setShowModal] = useState(false);
   const {gameUser, loading, user} = useAuth();
   const {t} = useTranslation();
-
-  useEffect(() => {
-    setUsersList(users);
-  }, [users]);
-
-  useEffect(() => {
-    if (mode !== "classic-speed") {
-      setPossiblePos(undefined);
-      return;
-    }
-
-    const hasMaxScores = gameUser?.maxScores && gameUser.maxScores.length > 0;
-    const hasCurrentUserInEntries = usersList.some(
-      (entry) => entry.username === gameUser?.username
+  const {sortedEntries, possiblePos} = useMemo(() => {
+    const sorted = sortEntries(users, mode);
+    if (mode !== "classic-speed" || !user || !gameUser?.maxScores?.length)
+      return {sortedEntries: sorted};
+    const scores = gameUser.maxScores.filter(
+      (score) => score.time > 0 && Number.isFinite(score.clicks / score.time)
     );
-
-    if (user && !user.isAnonymous && hasMaxScores && !hasCurrentUserInEntries) {
-      const cps = Math.max(
-        ...gameUser.maxScores!.map((score) => score.clicks / score.time)
+    if (!scores.length) return {sortedEntries: sorted};
+    const best = scores.reduce((a, b) =>
+      a.clicks / a.time >= b.clicks / b.time ? a : b
+    );
+    const cps = best.clicks / best.time;
+    if (user.isAnonymous) {
+      const index = sorted.findIndex(
+        (entry) => entry.mode === "classic-speed" && entry.cps <= cps
       );
-      const time =
-        gameUser.maxScores!.find((ms) => ms.clicks / ms.time === cps)?.time ||
-        10;
-
-      setUsersList((prev) => [
-        ...prev,
-        toPublicClassicRankingEntry({
-          key: user.uid,
-          username: gameUser.username,
-          cps,
-          time
-        })
-      ]);
+      return {
+        sortedEntries: sorted,
+        possiblePos: index < 0 ? sorted.length + 1 : index + 1
+      };
     }
-
-    if (user?.isAnonymous && hasMaxScores) {
-      const cps = Math.max(
-        ...gameUser.maxScores!.map((score) => score.clicks / score.time)
-      );
-
-      let position = sortEntries(usersList, mode).findIndex((entry) => {
-        if (entry.mode !== "classic-speed") return false;
-        return entry.cps <= cps;
-      });
-
-      position = position !== -1 ? position + 1 : usersList.length + 1;
-
-      setPossiblePos(position);
-    }
-  }, [gameUser, mode, user, usersList]);
-
-  const sortedEntries = useMemo(
-    () => sortEntries(usersList, mode),
-    [mode, usersList]
-  );
+    if (sorted.some((entry) => entry.username === gameUser.username))
+      return {sortedEntries: sorted};
+    const ownEntry = toPublicClassicRankingEntry({
+      key: user.uid,
+      username: gameUser.username,
+      cps,
+      time: best.time
+    });
+    return {sortedEntries: sortEntries([...sorted, ownEntry], mode)};
+  }, [gameUser, mode, user, users]);
 
   const toggleModal = () => {
     setShowModal((prev) => !prev);
-    logEvent(getAnalytics(), "toggle_modal_from_motivation", {
+    trackEvent("toggle_modal_from_motivation", {
       action: "toggle_modal_from_motivation",
-      mode,
+      gameMode: mode,
       possiblePos
     });
   };
 
   const emptyCopy =
     mode === "reaction"
-      ? t("No reaction winners yet")
+      ? t(
+          "No public Reaction Battle results yet. You can see round results in your room."
+        )
       : t("No classic scores yet");
 
-  const promoCopy =
-    mode === "reaction"
-      ? t("Win a reaction round and your best finish can land here.")
-      : t("You want to be here?");
+  const promoCopy = t("You want to be here?");
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden">
-      <div className="click-master-list flex min-h-0 flex-1 flex-col gap-6 overflow-auto pt-1 xl:max-w-[57rem]">
+      <div
+        tabIndex={0}
+        role="region"
+        aria-label={
+          mode === "reaction" ? t("Fastest reactions") : t("Click masters")
+        }
+        className="click-master-list flex min-h-0 flex-1 flex-col gap-6 overflow-auto pt-1 xl:max-w-[57rem]"
+      >
         {sortedEntries.length === 0 ? (
           <Card className="mx-auto flex w-full max-w-4xl items-center justify-center p-8 text-center text-base font-bold text-primary-500 md:p-12 md:text-3xl">
             {emptyCopy}
           </Card>
         ) : (
           sortedEntries.map((entry, i) => {
-            const ownClasses = "text-primary-50 bg-primary-300";
+            const ownClasses = "!text-primary-700 !bg-primary-200";
             const isCurrentUser = gameUser?.username === entry.username;
             const scoreLabel =
               entry.mode === "reaction"
@@ -176,9 +156,9 @@ export const RankingList = ({mode, users}: RankingListProps) => {
           })
         )}
       </div>
-      {!showModal && !loading && (!user || user.isAnonymous) && (
-        <Card className="mx-auto w-fit max-w-full px-5 py-4 text-sm text-primary-400 md:py-6 md:text-3xl">
-          {mode === "classic-speed" && possiblePos ? (
+      {mode === "classic-speed" && !loading && (!user || user.isAnonymous) && (
+        <Card className="mx-auto w-fit max-w-full px-5 py-4 text-sm text-primary-600 md:py-6 md:text-3xl">
+          {possiblePos ? (
             <div className="flex flex-col items-center gap-2 px-4 text-center md:flex-row md:gap-8 md:text-left">
               <span>
                 {t(
@@ -186,22 +166,24 @@ export const RankingList = ({mode, users}: RankingListProps) => {
                   {position: possiblePos}
                 )}
               </span>
-              <span
-                className="cursor-pointer font-bold underline"
+              <button
+                type="button"
+                className="min-h-8 font-bold underline"
                 onClick={toggleModal}
               >
                 {t("Sign up")}
-              </span>
+              </button>
             </div>
           ) : (
             <>
               {promoCopy}{" "}
-              <span
-                className="cursor-pointer font-bold underline"
+              <button
+                type="button"
+                className="min-h-8 font-bold underline"
                 onClick={toggleModal}
               >
                 {t("Sign up")}
-              </span>{" "}
+              </button>{" "}
               {t("and play!")}
             </>
           )}

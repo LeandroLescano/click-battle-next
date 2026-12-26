@@ -5,10 +5,12 @@ import dynamic from "next/dynamic";
 import {ReactNode, useState} from "react";
 import {useTranslation} from "react-i18next";
 
-import {Button, Loading, SettingsSidebar} from "components-new";
+import {Button} from "components-new/Button";
 import {GameHeader} from "components-new/GameHeader";
+import {Loading} from "components-new/Loading";
 import {LoginModalProps} from "components-new/LoginModal/types";
 import {RoomInvitePrompt} from "components-new/RoomInvitePrompt";
+import {SettingsSidebar} from "components-new/SettingsSidebar";
 import {useAuth} from "contexts/AuthContext";
 import useGameTimer from "hooks/gameTimer";
 import {useRoomGame} from "hooks/useRoomGame";
@@ -16,6 +18,10 @@ import {Game} from "interfaces";
 import {RoomStats} from "interfaces/RoomStats";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {getReactionRound, getReactionWinner} from "lib/game/reactionBattle";
+
+// Load arena geometry with the route, before a guest can see the first signal.
+import "components-new/ReactionBattle/styles.scss";
+import "./room.scss";
 
 const OpponentSection = dynamic(
   () => import("../../../components-new/OpponentSection")
@@ -49,7 +55,9 @@ type ModeViewContext = {
 };
 
 type ModeView = {
-  renderContent: (context: ModeViewContext) => ReactNode;
+  renderContent: (
+    context: ModeViewContext & {remainingTime: number}
+  ) => ReactNode;
   shouldShowRoomTitle: (game: Game) => boolean;
   usesClassicTimer: boolean;
   getShouldCelebrate: (context: ModeViewContext) => boolean | undefined;
@@ -60,12 +68,16 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
     usesClassicTimer: true,
     shouldShowRoomTitle: (game) => game.status !== "ended",
     getShouldCelebrate: () => undefined,
-    renderContent: ({currentGame, localUser}) =>
+    renderContent: ({currentGame, localUser, remainingTime}) =>
       currentGame.status !== "ended" ? (
-        <div className="flex min-w-0 flex-1 flex-col-reverse md:flex-row gap-4 md:gap-0 justify-end md:justify-start h-full min-h-0">
-          <LocalSection idGame={currentGame.key || ""} localUser={localUser} />
+        <div className="classic-arena flex min-w-0 flex-1 flex-col-reverse md:flex-row gap-4 md:gap-0 justify-end md:justify-start h-full min-h-0">
+          <LocalSection
+            remainingTime={remainingTime}
+            idGame={currentGame.key || ""}
+            localUser={localUser}
+          />
           <OpponentSection
-            localUsername={localUser?.username || ""}
+            localUserKey={localUser?.key || ""}
             maxUsers={currentGame.settings.maxUsers}
           />
         </div>
@@ -116,6 +128,7 @@ const RoomGameClientPage = () => {
     localUser,
     isHost,
     roomStats,
+    serverTimeOffset,
     handleBackNavigation,
     handleInvite
   } = useRoomGame();
@@ -126,7 +139,8 @@ const RoomGameClientPage = () => {
     roomStats
   });
 
-  const {countdown} = useGameTimer({
+  const {countdown, remainingTime} = useGameTimer({
+    serverTimeOffset,
     disabled: !modeView.usesClassicTimer,
     roomStats
   });
@@ -139,8 +153,12 @@ const RoomGameClientPage = () => {
 
   return (
     <main>
-      <div className="dark:text-primary-200 h-dvh flex flex-col overflow-hidden relative">
-        {authLoading || !currentGame ? (
+      <div className="room-shell dark:text-primary-200 h-dvh flex flex-col overflow-y-auto relative">
+        {authLoading ? (
+          <Loading />
+        ) : !isAuthenticated ? (
+          <LoginModal />
+        ) : !currentGame?.key || !localUser.key ? (
           <Loading />
         ) : (
           <>
@@ -186,30 +204,33 @@ const RoomGameClientPage = () => {
                 currentGame.listUsers.length < 2
               }
             />
-            <div onClick={closeSideBar} className="flex flex-col gap-4 h-full">
+            <div
+              onClick={closeSideBar}
+              className="room-stage flex flex-col gap-4 h-full shrink-0"
+            >
               <GameHeader
                 onOpenSettings={() => setShowSideBar(true)}
                 onBack={handleBackNavigation}
               />
               {modeView.shouldShowRoomTitle(currentGame) ? (
-                <h1 className="game-room-title text-2xl md:text-6xl text-center md:text-start font-bold mb-2 text-primary-400 dark:text-primary-100">
+                <h1 className="game-room-title truncate text-2xl md:text-6xl text-center md:text-start font-bold mb-2 text-primary-400 dark:text-primary-100">
                   {currentGame?.roomName || ""}
                 </h1>
               ) : null}
               {modeView.renderContent({
+                remainingTime,
                 currentGame,
                 localUser,
                 roomStats
               })}
               <Button
                 variant="outlined"
-                className="text-xl md:text-2xl py-0.5 px-3 md:py-1 md:px-6 self-center md:self-end z-10"
+                className="room-invite text-xl md:text-2xl py-0.5 px-3 md:py-1 md:px-6 self-center md:self-end z-10"
                 onClick={handleInvite}
               >
                 {t("Invite friends")}
               </Button>
             </div>
-            {!isAuthenticated && <LoginModal />}
           </>
         )}
       </div>

@@ -3,6 +3,7 @@
 import React, {useEffect} from "react";
 import {Modal} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
+import Swal from "sweetalert2";
 
 import {AuthProviders, useAuth} from "contexts/AuthContext";
 import {useIsMobile} from "hooks/mobile";
@@ -22,7 +23,13 @@ export const ModalLogin = ({
   const {t} = useTranslation();
 
   const handleLogin = (provider: AuthProviders = "google") => {
-    signInWithProvider(provider);
+    void signInWithProvider(provider).catch(() =>
+      Swal.fire({
+        title: t("Couldn't sign in. Please try again."),
+        icon: "error",
+        heightAuto: false
+      })
+    );
   };
 
   useEffect(() => {

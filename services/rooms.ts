@@ -7,13 +7,14 @@ import {
   getDocs,
   query,
   orderBy,
-  setDoc,
+  runTransaction,
   where
 } from "firebase/firestore";
 
-import {RoomStats} from "interfaces/RoomStats";
+import {RoomStats, GamePlayed} from "interfaces/RoomStats";
 import {getRoomStatsDateRange} from "lib/game/adminDateRange";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
+import {getUnsavedRounds} from "lib/game/roomHistory";
 
 const PATH = "rooms";
 
@@ -80,45 +81,77 @@ const getStatsGamesPlayed = (
     }));
 };
 
-const getRoomStatsDocumentData = (roomStats: RoomStats) => {
-  const {id: _id, gamesPlayed, ...roomData} = roomStats;
-  const startedDates = getValidDates(gamesPlayed.map((game) => game.startedAt));
-  const finishedDates = getValidDates(
-    gamesPlayed.map((game) => game.finishedAt)
-  );
-  const durationSeconds = Math.max(
-    0,
-    Math.round((roomData.removed.getTime() - roomData.created.getTime()) / 1000)
-  );
-  const firstGameStartedAt = getFirstDate(startedDates);
-  const lastGameFinishedAt = getLastDate(finishedDates);
-
-  return {
-    ...roomData,
-    durationSeconds,
-    hadAnyGame: gamesPlayed.length > 0,
-    ...(firstGameStartedAt ? {firstGameStartedAt} : {}),
-    ...(lastGameFinishedAt ? {lastGameFinishedAt} : {}),
-    roundsPlayed: gamesPlayed.length,
-    ...(gamesPlayed.length > 0 ? {gamesPlayed: arrayUnion(...gamesPlayed)} : {})
-  };
-};
-
-export const addRoomStats = async (roomStats: RoomStats) => {
+// New rooms checkpoint completed rounds, then record an actual host exit
+// separately. An interrupted tab is not a measured room close.
+const persistRoomStats = async (stats: RoomStats, closing: boolean) => {
   const db = getFirestore();
-
-  if (!roomStats.id) {
-    await addDoc(collection(db, PATH), roomStats);
+  const {
+    id,
+    gamesPlayed,
+    created,
+    removed,
+    closedReason,
+    hasRecordedExit: _exit,
+    ...room
+  } = stats;
+  if (!id) {
+    if (closing) await addDoc(collection(db, PATH), stats);
     return;
   }
 
-  await setDoc(
-    doc(db, PATH, roomStats.id),
-    getRoomStatsDocumentData(roomStats),
-    {
-      merge: true
-    }
-  );
+  const target = doc(db, PATH, id);
+  const pending = [...gamesPlayed];
+  await runTransaction(db, async (transaction) => {
+    const existing = (await transaction.get(target)).data();
+    const previous = getStatsGamesPlayed(existing?.gamesPlayed, room.gameMode);
+    const additions = getUnsavedRounds(previous, pending);
+    if (!closing && !additions.length) return;
+    const rounds = [...previous, ...additions];
+    const firstGameStartedAt = getFirstDate(
+      getValidDates(rounds.map((game) => game.startedAt))
+    );
+    const lastGameFinishedAt = getLastDate(
+      getValidDates(rounds.map((game) => game.finishedAt))
+    );
+    const start = toStatsDate(existing?.created, created);
+
+    transaction.set(
+      target,
+      {
+        ...room,
+        created: start,
+        maxUsersConnected: Math.max(
+          existing?.maxUsersConnected ?? 0,
+          room.maxUsersConnected
+        ),
+        hadAnyGame: rounds.length > 0,
+        roundsPlayed: rounds.length,
+        ...(firstGameStartedAt ? {firstGameStartedAt} : {}),
+        ...(lastGameFinishedAt ? {lastGameFinishedAt} : {}),
+        ...(additions.length ? {gamesPlayed: arrayUnion(...additions)} : {}),
+        ...(closing
+          ? {
+              removed,
+              closedReason: closedReason ?? "unknown",
+              durationSeconds: Math.max(
+                0,
+                Math.round((removed.getTime() - start.getTime()) / 1000)
+              )
+            }
+          : {})
+      },
+      {merge: true}
+    );
+  });
+};
+
+export const addRoomStats = (stats: RoomStats) => persistRoomStats(stats, true);
+
+export const recordCompletedRound = (stats: RoomStats, game: GamePlayed) => {
+  stats.gamesPlayed.push(game);
+  // Don't block a rematch on Firestore. A later round or exit retries all
+  // pending rounds, with the transaction deduplicating by room + round id.
+  if (stats.id) void persistRoomStats(stats, false).catch(console.error);
 };
 
 export const getRoomStats = async (
@@ -161,14 +194,15 @@ export const getRoomStats = async (
           : undefined,
         gamesPlayed,
         gameMode,
-        hadAnyGame: roomData.hadAnyGame ?? gamesPlayed.length > 0,
+        hasRecordedExit: roomData.removed != null,
+        hadAnyGame: gamesPlayed.length > 0,
         lastGameFinishedAt: roomData.lastGameFinishedAt
           ? toStatsDate(roomData.lastGameFinishedAt)
           : undefined,
         maxUsersConfigured:
           roomData.maxUsersConfigured ?? roomData.maxUsersConnected,
         removed,
-        roundsPlayed: roomData.roundsPlayed ?? gamesPlayed.length,
+        roundsPlayed: gamesPlayed.length,
         id: room.id
       } as RoomStats);
     });

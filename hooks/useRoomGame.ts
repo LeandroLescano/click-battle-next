@@ -15,10 +15,11 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
-import {requestPassword} from "components";
+import {requestPassword} from "components/Alerts";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
-import {useIsMobileDevice, useNewPlayerAlert} from "hooks";
+import {useIsMobileDevice} from "hooks/mobileDevice";
+import {useNewPlayerAlert} from "hooks/newPlayerAlert";
 import {Game} from "interfaces";
 import {UseRoomGameReturn} from "interfaces/RoomGame";
 import {RoomStats} from "interfaces/RoomStats";
@@ -33,11 +34,13 @@ import {
   renewHostLease
 } from "lib/game/hostLease";
 import {assessRoomLifecycle} from "lib/game/hostPresence";
+import {readInvitationPassword} from "lib/game/invitation";
 import {
   estimateServerNow,
   useServerTimeOffset
 } from "lib/game/serverTimeOffset";
 import {breadcrumb, metricCounter, withSpan} from "observability/sentry";
+import {trackEvent} from "services/analytics";
 import {addRoomStats} from "services/rooms";
 import {handleInvite as handleInviteUtil} from "utils/invite";
 
@@ -92,6 +95,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
     withPassword: false
   });
   const flagEnter = useRef(false);
+  const readyRoomRef = useRef<string | null>(null);
   const hostHeartbeatIntervalRef = useRef<number | null>(null);
   const hostSessionIdRef = useRef<string>("");
   const staleHostRemovalTimeoutRef = useRef<number | null>(null);
@@ -153,7 +157,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
 
     const userPath = `games/${currentGame.key}/listUsers/${gUser.uid}`;
 
-    if (gameUser?.username === currentGame.ownerUser.username) {
+    if (gUser.uid === currentGame.ownerUser.key) {
       const sessionId = getOrCreateHostSessionId(currentGame.key, gUser.uid);
       const signalRef = ref(
         db,
@@ -186,13 +190,23 @@ export const useRoomGame = (): UseRoomGameReturn => {
     };
   }, [
     currentGame.key,
-    currentGame.ownerUser.username,
+    currentGame.ownerUser.key,
     db,
-    gameUser?.username,
     gUser?.uid,
     getOrCreateHostSessionId,
     isAuthenticated
   ]);
+
+  // A query change (e.g. scrubbing the invitation from the address bar)
+  // can resubscribe to the same room. Resetting the game on every resubscribe
+  // clears its key, which makes the presence cleanup remove the new player.
+  useEffect(() => {
+    return () => {
+      flagEnter.current = false;
+      joiningRoomRef.current = null;
+      resetContext();
+    };
+  }, [gameID, resetContext]);
 
   useEffect(() => {
     if (!isAuthenticated || !gameID) return;
@@ -201,6 +215,15 @@ export const useRoomGame = (): UseRoomGameReturn => {
     let latestSignalRaw: DisconnectSignalMap = null;
     let unsubscribeRoom: Unsubscribe | undefined;
     let unsubscribeSignals: Unsubscribe | undefined;
+    // The room and disconnect listeners both deliver initial snapshots.
+    // Subsequent lease updates must also leave a guest's input intact.
+    let prompt: {password: string; element: HTMLElement | null} | undefined;
+    const dismissPasswordPrompt = () => {
+      const previous = prompt;
+      prompt = undefined;
+      if (previous?.element && Swal.getPopup() === previous.element)
+        Swal.close();
+    };
 
     const getServerNow = () => estimateServerNow(serverTimeOffsetRef.current);
 
@@ -324,12 +347,13 @@ export const useRoomGame = (): UseRoomGameReturn => {
 
       withSpan("onValue_snapshot", () => {
         if (!raw) {
+          dismissPasswordPrompt();
           stopHostHeartbeat();
           router.replace("/");
           return;
         }
 
-        const {parsed} = processSnapshot(raw, gameID, gUser?.uid, gameID);
+        const {parsed} = processSnapshot(raw, gameID, gUser?.uid);
 
         if (!parsed) {
           stopHostHeartbeat();
@@ -388,28 +412,47 @@ export const useRoomGame = (): UseRoomGameReturn => {
           if (dbLocalUser) setLocalUser(dbLocalUser);
           setIsHost(parsedIsHost);
           if (newUserJoined) setNewUser(true);
+          if (
+            parsedIsHost &&
+            listUsers.length >= 2 &&
+            readyRoomRef.current !== gameID
+          ) {
+            readyRoomRef.current = gameID;
+            trackEvent("room_ready", {
+              gameMode: nextGame.gameMode ?? DEFAULT_GAME_MODE,
+              users: listUsers.length
+            });
+          }
 
           const action = determineJoinAction(
             parsed,
             hasEnteredPassword || false,
             flagEnter.current,
-            query.get("pwd"),
-            gameID
+            readInvitationPassword(query, window.location.hash, getServerNow())
           );
 
+          if (!action.showPasswordPrompt) dismissPasswordPrompt();
           if (action.redirect) {
             router.push(action.redirect);
             return;
           }
 
           if (action.showPasswordPrompt) {
-            requestPassword(game.settings.password!, t).then((val) => {
+            const password = game.settings.password;
+            if (!password || prompt?.password === password) return;
+            dismissPasswordPrompt();
+            const result = requestPassword(password, t);
+            const current = {password, element: Swal.getPopup()};
+            prompt = current;
+            void result.then((val) => {
+              // Ignore a prompt replaced by a new password or a different room.
+              if (prompt !== current) return;
+              prompt = undefined;
               if (val.isConfirmed) {
                 flagEnter.current = true;
                 setHasEnteredPassword(true);
                 router.replace(`/game/${gameID}`);
                 metricCounter("room_join_attempts", undefined, {
-                  room_id: gameID,
                   is_host: "0"
                 });
                 addNewUserToDB(game);
@@ -428,22 +471,22 @@ export const useRoomGame = (): UseRoomGameReturn => {
               );
             }
 
-            if (query.get("pwd")) {
+            if (
+              query.has("pwd") ||
+              query.has("invite") ||
+              window.location.hash.startsWith("#pwd=")
+            ) {
               router.replace(`/game/${gameID}`);
             }
             addNewUserToDB(game);
           }
         } catch (err) {
-          breadcrumb("error", "snapshot_processing_error", {
-            gameID,
-            error: err
-          });
+          breadcrumb("error", "snapshot_processing_error");
 
           throw err;
         } finally {
           reportApplyStateTime(
             performance.now() - startApply,
-            gameID,
             parsedIsHost,
             game.gameMode ?? DEFAULT_GAME_MODE
           );
@@ -459,10 +502,9 @@ export const useRoomGame = (): UseRoomGameReturn => {
       unsubscribeSignals = onValue(
         ref(db, `roomHostDisconnects/${gameID}`),
         (snapshot: DataSnapshot) => {
-          applyRoomSnapshot(
-            latestRoomRaw,
-            snapshot.val() as DisconnectSignalMap
-          );
+          latestSignalRaw = snapshot.val() as DisconnectSignalMap;
+          // A disconnect snapshot can arrive before the room was read.
+          if (latestRoomRaw) applyRoomSnapshot(latestRoomRaw, latestSignalRaw);
         }
       );
     } catch (err) {
@@ -480,11 +522,11 @@ export const useRoomGame = (): UseRoomGameReturn => {
 
     return () => {
       clearStaleHostRemoval();
+      dismissPasswordPrompt();
       stopHostHeartbeat();
       breadcrumb("lifecycle", "unsubscribe_onValue");
       unsubscribeRoom?.();
       unsubscribeSignals?.();
-      resetContext();
     };
   }, [
     db,
@@ -493,7 +535,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
     hasEnteredPassword,
     isAuthenticated,
     query,
-    resetContext,
     router,
     setGame,
     setHasEnteredPassword,
@@ -518,6 +559,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
       }
 
       joiningRoomRef.current = joinKey;
+      const viaInvite = query.has("invite");
       const refUser = ref(db, `games/${game.key}/listUsers/${gUser.uid}`);
       void set(refUser, {
         clicks: 0,
@@ -525,7 +567,17 @@ export const useRoomGame = (): UseRoomGameReturn => {
         username: gameUser?.username,
         enterDate: Timestamp.now()
       })
-        .catch(console.error)
+        .then(() => {
+          trackEvent("room_joined", {
+            viaInvite,
+            gameMode: game.gameMode ?? DEFAULT_GAME_MODE,
+            withPassword: Boolean(game.settings.password)
+          });
+        })
+        .catch(() => {
+          flagEnter.current = false;
+          router.replace("/?joinFailed=true");
+        })
         .finally(() => {
           joiningRoomRef.current = null;
         });
@@ -552,8 +604,9 @@ export const useRoomGame = (): UseRoomGameReturn => {
       return;
     }
 
-    const localIsHost =
-      isHost || gameUser?.username === latestGameRef.current.ownerUser.username;
+    const localIsHost = Boolean(
+      gUser?.uid && gUser.uid === latestGameRef.current.ownerUser.key
+    );
     const roomPath = localIsHost
       ? `games/${gameKey}`
       : gUser?.uid
@@ -611,10 +664,8 @@ export const useRoomGame = (): UseRoomGameReturn => {
   }, [
     currentGame.key,
     db,
-    gameUser?.username,
     gUser?.uid,
     getOrCreateHostSessionId,
-    isHost,
     router,
     stopHostHeartbeat
   ]);
@@ -628,6 +679,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
     localUser,
     isHost,
     roomStats,
+    serverTimeOffset,
     isRoomFull: currentGame.listUsers.length >= currentGame.settings.maxUsers,
     kickedOut: false,
     needsPassword: !!currentGame.settings.password && !hasEnteredPassword,

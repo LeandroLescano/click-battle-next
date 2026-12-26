@@ -1,31 +1,52 @@
 import {AdblockDetector} from "adblock-detector";
-import React from "react";
+import {useEffect, useState} from "react";
 
 import {Card} from "components-new/Card";
-import {useWindowSize} from "hooks";
 import {
   AD_LABEL,
   AD_PLACEMENTS,
-  ADS_ENABLED,
+  adsEnabledForHost,
+  AdPlacement,
   ADSENSE_PUBLISHER_ID
 } from "lib/ads/placements";
 
 import GoogleAdUnit from "./GoogleAdUnit";
 
-export const CardGameAd = () => {
-  const {width} = useWindowSize();
-  const adbDetector = new AdblockDetector();
-  const placement =
-    width > 768
-      ? AD_PLACEMENTS.homeRoomsDesktop
-      : AD_PLACEMENTS.homeRoomsMobile;
+type AdCardProps = {
+  desktop: AdPlacement;
+  mobile?: AdPlacement;
+  desktopMinWidth?: number;
+  className: string;
+};
 
-  const userHasAdblock = adbDetector.detect() ?? true;
+export const AdCard = ({
+  desktop,
+  mobile,
+  desktopMinWidth = 805,
+  className
+}: AdCardProps) => {
+  const [placement, setPlacement] = useState<AdPlacement | null>(null);
 
-  if (!ADS_ENABLED || userHasAdblock) return <></>;
+  // Select once per mount. Room updates, query strings and resizing should
+  // neither refresh a live ad nor change the attributes of a filled slot.
+  useEffect(() => {
+    if (!adsEnabledForHost(window.location.host)) return;
+    if (new AdblockDetector().detect() !== false) return;
+    const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
+    if (wide.matches || mobile) {
+      setPlacement(wide.matches ? desktop : mobile ?? null);
+      return;
+    }
+    // A desktop-only card must not emit impressions or diagnostics while hidden.
+    const show = () => setPlacement(desktop);
+    wide.addEventListener("change", show, {once: true});
+    return () => wide.removeEventListener("change", show);
+  }, [desktop, mobile, desktopMinWidth]);
+
+  if (!placement) return null;
 
   return (
-    <Card className="relative flex min-h-[96px] w-full items-center justify-center overflow-hidden border-primary-300/70 bg-primary-100 p-0 pt-4 md:min-h-[124px] md:w-64">
+    <Card className={className}>
       <span className="absolute left-2 top-1 text-[9px] font-bold uppercase leading-none text-primary-600 md:text-[10px]">
         {AD_LABEL}
       </span>
@@ -56,3 +77,11 @@ export const CardGameAd = () => {
     </Card>
   );
 };
+
+export const CardGameAd = () => (
+  <AdCard
+    desktop={AD_PLACEMENTS.homeRoomsDesktop}
+    mobile={AD_PLACEMENTS.homeRoomsMobile}
+    className="relative flex min-h-[96px] w-full items-center justify-center overflow-hidden border-primary-300/70 bg-primary-100 p-0 pt-4 md:min-h-[124px] md:w-64"
+  />
+);

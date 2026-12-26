@@ -1,8 +1,6 @@
 "use client";
 
 import {GameUser} from "@leandrolescano/click-battle-core";
-import {AdblockDetector} from "adblock-detector";
-import {getAnalytics, logEvent} from "firebase/analytics";
 import {
   getDatabase,
   remove,
@@ -23,24 +21,10 @@ import {
 import {useTranslation} from "react-i18next";
 
 import {Button} from "components-new/Button";
-import {Card} from "components-new/Card";
-import GoogleAdUnit from "components-new/CardGameAd/GoogleAdUnit";
 import {RoomLeaderboard} from "components-new/RoomLeaderboard";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
-import {useWindowSize} from "hooks";
-import {
-  ReactionInputType,
-  ReactionResult,
-  ReactionSession,
-  RoomStats
-} from "interfaces";
-import {
-  AD_LABEL,
-  AD_PLACEMENTS,
-  ADS_ENABLED,
-  ADSENSE_PUBLISHER_ID
-} from "lib/ads/placements";
+import {ReactionInputType, ReactionResult, RoomStats} from "interfaces";
 import {
   DEFAULT_REACTION_SYNC_BUFFER_MS,
   MAX_REACTION_DELAY_MS,
@@ -58,9 +42,9 @@ import {
   useServerTimeOffset
 } from "lib/game/serverTimeOffset";
 import {metricCounter} from "observability/sentry";
+import {trackEvent} from "services/analytics";
+import {recordCompletedRound} from "services/rooms";
 import {getSuffixPosition} from "utils/string";
-
-import "./styles.scss";
 
 type ReactionBattleProps = {
   idGame: string;
@@ -101,7 +85,6 @@ const ReactionBattle = ({
   const {t} = useTranslation();
   const {user, gameUser} = useAuth();
   const {game: currentGame, isHost, setGame} = useGame();
-  const {height, width} = useWindowSize();
   const session = getReactionRound(
     currentGame as unknown as Record<string, unknown>
   );
@@ -126,20 +109,12 @@ const ReactionBattle = ({
   const activeRoundId = session?.roundId ?? null;
   const signalReached = Boolean(signalAt && estimatedNow >= signalAt);
   const isWaitingForOpponent = currentGame.listUsers.length < 2;
-  const userHasAdblock = useMemo(() => {
-    const adbDetector = new AdblockDetector();
-    return adbDetector.detect() ?? true;
-  }, []);
-  const reactionAdPlacement = AD_PLACEMENTS.reactionActionDesktop;
-  const showReactionAd =
-    ADS_ENABLED && !userHasAdblock && width >= 1024 && height >= 820;
   const telemetryTags = useMemo(
     () => ({
-      room_id: idGame,
       game_mode: "reaction",
       is_host: isHost ? "1" : "0"
     }),
-    [idGame, isHost]
+    [isHost]
   );
 
   const participantResults = useMemo(
@@ -228,8 +203,7 @@ const ReactionBattle = ({
     );
     const fastestReactionMs = winner?.reactionMs ?? null;
 
-    logEvent(getAnalytics(), "game_finish", {
-      date: new Date(),
+    trackEvent("game_finish", {
       falseStarts: falseStarts.length,
       fastestReactionMs,
       gameMode: "reaction",
@@ -253,6 +227,7 @@ const ReactionBattle = ({
         ? new Date(startedAtMs)
         : undefined;
     const gamePlayed = {
+      roundId: activeRoundId ?? `reaction:${signalAt}`,
       clickInputs: finalResults.filter((result) => result.inputType === "click")
         .length,
       durationSeconds: reactionWindowMs / 1000,
@@ -276,8 +251,11 @@ const ReactionBattle = ({
       ...(winner?.username ? {winnerUsername: winner.username} : {})
     };
 
-    roomStats?.current.gamesPlayed.push(gamePlayed);
+    if (roomStats) recordCompletedRound(roomStats.current, gamePlayed);
   }, [
+    activeRoundId,
+    session?.syncBufferMs,
+    session?.signalDelayMs,
     currentGame.listUsers,
     isHost,
     reactionWindowMs,
@@ -290,7 +268,7 @@ const ReactionBattle = ({
 
   const logReactionInput = useCallback(
     (result: ReactionResult) => {
-      logEvent(getAnalytics(), "reaction_input", {
+      trackEvent("reaction_input", {
         gameMode: "reaction",
         inputType: result.inputType,
         reactionMs: result.reactionMs ?? null,
@@ -512,15 +490,6 @@ const ReactionBattle = ({
     setLocalSignalVisible(false);
     recordedRoundStatsSignalAtRef.current = null;
 
-    logEvent(getAnalytics(), "start_game", {
-      action: "start_game",
-      date: new Date(),
-      gameMode: "reaction",
-      reactionWindowMs,
-      users: currentGame.listUsers.length
-    });
-    metricCounter("game_started", undefined, telemetryTags);
-
     const roundId = `reaction-${Date.now()}-${Math.random()
       .toString(36)
       .slice(2, 10)}`;
@@ -559,9 +528,18 @@ const ReactionBattle = ({
         ).catch(() => undefined);
       }
       setTransitionError(t("Unable to start the round. Try again."));
+      return;
     } finally {
       setPendingTransition(null);
     }
+    trackEvent("start_game", {
+      action: "start_game",
+      gameMode: "reaction",
+      isRematch: Boolean(activeRoundId),
+      reactionWindowMs,
+      users: currentGame.listUsers.length
+    });
+    metricCounter("game_started", undefined, telemetryTags);
   };
 
   const handleReturnToLobby = async () => {
@@ -593,9 +571,14 @@ const ReactionBattle = ({
   };
 
   const handleKickUser = async (playerKey: string) => {
-    await update(ref(db, `games/${idGame}/listUsers/${playerKey}`), {
-      kickOut: true
-    });
+    setTransitionError(null);
+    try {
+      await update(ref(db, `games/${idGame}/listUsers/${playerKey}`), {
+        kickOut: true
+      });
+    } catch {
+      setTransitionError(t("Could not remove the player. Try again."));
+    }
   };
 
   const persistResult = useCallback(
@@ -1163,26 +1146,6 @@ const ReactionBattle = ({
                 )}
               </div>
             </div>
-
-            {showReactionAd && (
-              <Card className="reaction-battle-ad relative mx-auto mt-auto hidden w-[384px] max-w-full overflow-hidden border-primary-300/70 bg-primary-100 p-0 pt-5 lg:flex">
-                <span className="absolute left-2 top-1 text-[10px] font-bold uppercase leading-none text-primary-600">
-                  {AD_LABEL}
-                </span>
-                <GoogleAdUnit placement={reactionAdPlacement}>
-                  <ins
-                    className="adsbygoogle"
-                    style={{
-                      display: "inline-block",
-                      width: reactionAdPlacement.width,
-                      height: reactionAdPlacement.height
-                    }}
-                    data-ad-client={ADSENSE_PUBLISHER_ID}
-                    data-ad-slot={reactionAdPlacement.slot}
-                  ></ins>
-                </GoogleAdUnit>
-              </Card>
-            )}
           </div>
         </div>
 

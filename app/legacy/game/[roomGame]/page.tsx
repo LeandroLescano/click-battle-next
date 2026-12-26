@@ -12,7 +12,6 @@ import {IconProp} from "@fortawesome/fontawesome-svg-core";
 import {faArrowLeft} from "@fortawesome/free-solid-svg-icons";
 import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {GameUser} from "@leandrolescano/click-battle-core";
-import lottie from "lottie-web";
 import dynamic from "next/dynamic";
 import {useParams, useRouter, useSearchParams} from "next/navigation";
 import React, {useEffect, useRef, useState} from "react";
@@ -28,9 +27,11 @@ import {
 import {ModalLoginProps} from "components/ModalLogin/types";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
-import {useIsMobileDevice, useNewPlayerAlert} from "hooks";
 import useGameTimer from "hooks/gameTimer";
+import {useIsMobileDevice} from "hooks/mobileDevice";
+import {useNewPlayerAlert} from "hooks/newPlayerAlert";
 import {Game, RoomStats} from "interfaces";
+import {modernRoomPath, readInvitationPassword} from "lib/game/invitation";
 import celebrationAnim from "lotties/celebrationAnim.json";
 import {addRoomStats} from "services/rooms";
 import {handleInvite} from "utils/invite";
@@ -91,17 +92,22 @@ function RoomGame() {
   const {t} = useTranslation();
   const {remainingTime, countdown} = useGameTimer({
     roomStats,
-    onFinish: () => loadCelebrationAnimation()
+    onFinish: () => void loadCelebrationAnimation()
   });
 
   let unsubscribe: Unsubscribe;
 
   // useEffect for remove user or remove room if host disconnects
   useEffect(() => {
-    if (isAuthenticated && gUser?.uid) {
+    if (
+      isAuthenticated &&
+      gUser?.uid &&
+      currentGame.key === roomID &&
+      !currentGame.hostLease
+    ) {
       const gamePath = `games/${currentGame.key}`;
 
-      if (gameUser?.username === currentGame.ownerUser.username) {
+      if (gUser.uid === currentGame.ownerUser.key) {
         onDisconnect(ref(db, gamePath))
           .remove()
           .catch((e) => console.error(e));
@@ -132,7 +138,15 @@ function RoomGame() {
         };
       }
     }
-  }, [isAuthenticated, gUser?.uid]);
+  }, [
+    isAuthenticated,
+    gUser?.uid,
+    currentGame.key,
+    currentGame.ownerUser.key,
+    Boolean(currentGame.hostLease),
+    roomID,
+    db
+  ]);
 
   // useEffect for update all data in local state
   useEffect(() => {
@@ -142,107 +156,101 @@ function RoomGame() {
 
         unsubscribe = onValue(refGame, (snapshot) => {
           const game: Game | null = snapshot.val();
-          try {
-            if (game && game.settings) {
-              game.key = snapshot.key;
-              if (game.listUsers) {
-                game.listUsers = Object.entries(game.listUsers).map((u) => ({
-                  key: u[0],
-                  ...u[1]
-                }));
-              }
+          if (game && game.settings) {
+            if (game.gameMode === "reaction" || game.hostLease) {
+              router.replace(modernRoomPath(roomID, window.location));
+              return;
+            }
+            game.key = snapshot.key;
+            if (game.listUsers) {
+              game.listUsers = Object.entries(game.listUsers).map((u) => ({
+                ...u[1],
+                key: u[0]
+              }));
+            }
 
-              setCurrentGame({...game, startTime: game.startTime ?? undefined});
+            setCurrentGame({...game, startTime: game.startTime ?? undefined});
 
-              if (!roomStats.current.name) {
-                roomStats.current.name = game.roomName;
-                roomStats.current.owner = game.ownerUser.username;
-                roomStats.current.withPassword = !!game.settings.password;
-                roomStats.current.created = new Date(
-                  game.created as unknown as number
-                );
-              }
+            if (!roomStats.current.name) {
+              roomStats.current.id = roomID;
+              roomStats.current.name = game.roomName;
+              roomStats.current.owner = game.ownerUser.username;
+              roomStats.current.withPassword = !!game.settings.password;
+              roomStats.current.created = new Date(
+                game.created as unknown as number
+              );
+            }
 
-              const listUsersToPush: GameUser[] = [];
-              let listUsersDB: GameUser[] = game.listUsers;
-              if (!listUsersDB) {
-                listUsersDB = [];
-              }
-              listUsersDB.forEach((val) => {
-                if (!val.kickOut) {
-                  const objUser: GameUser = {...val};
+            const listUsersToPush: GameUser[] = [];
+            let listUsersDB: GameUser[] = game.listUsers;
+            if (!listUsersDB) {
+              listUsersDB = [];
+            }
+            listUsersDB.forEach((val) => {
+              if (!val.kickOut) {
+                const objUser: GameUser = {...val};
 
-                  if (val.key === gUser?.uid) {
-                    if (objUser.clicks !== localUserRef.current?.clicks) {
-                      localUserRef.current = objUser;
-                      setLocalUser(objUser);
-                    }
-                  }
-                  listUsersToPush.push(objUser);
-                } else if (val.key === gUser?.uid) {
-                  router.push("/legacy?kickedOut=true");
-                }
-              });
-
-              if (listUsersToPush.length > currentGame.listUsers.length) {
-                setNewUser(true);
-              }
-
-              setGame({listUsers: listUsersToPush});
-
-              if (game.ownerUser?.key === gUser?.uid) {
-                setIsHost(true);
-              } else if (gUser?.uid) {
-                if (
-                  listUsersToPush.filter(
-                    (u) => u.username !== gameUser?.username
-                  ).length === game.settings.maxUsers
-                ) {
-                  router.push("/legacy?fullRoom=true");
-                  return;
-                }
-
-                if (game.settings.password && !flagEnter.current) {
-                  flagEnter.current = true;
+                if (val.key === gUser?.uid) {
                   if (
-                    !query.get("pwd") ||
-                    query.get("pwd") !== game.settings.password
+                    objUser.key !== localUserRef.current?.key ||
+                    objUser.clicks !== localUserRef.current?.clicks
                   ) {
-                    requestPassword(game.settings.password, t).then((val) => {
-                      if (val.isConfirmed) {
-                        clearPath(roomID);
-                        addNewUserToDB(game);
-                      } else {
-                        router.push("/legacy");
-                        return;
-                      }
-                    });
-                  } else {
-                    clearPath(roomID);
-                    addNewUserToDB(game);
+                    localUserRef.current = objUser;
+                    setLocalUser(objUser);
                   }
                 }
+                listUsersToPush.push(objUser);
+              } else if (val.key === gUser?.uid) {
+                router.push("/legacy?kickedOut=true");
+              }
+            });
 
-                //Add user to DB
-                if (!flagEnter.current) {
-                  flagEnter.current = true;
+            if (listUsersToPush.length > currentGame.listUsers.length) {
+              setNewUser(true);
+            }
+
+            setGame({listUsers: listUsersToPush});
+
+            if (game.ownerUser?.key === gUser?.uid) {
+              setIsHost(true);
+            } else if (gUser?.uid) {
+              if (
+                listUsersToPush.filter((u) => u.key !== gUser.uid).length ===
+                game.settings.maxUsers
+              ) {
+                router.push("/legacy?fullRoom=true");
+                return;
+              }
+
+              if (game.settings.password && !flagEnter.current) {
+                flagEnter.current = true;
+                if (
+                  readInvitationPassword(query, window.location.hash) !==
+                  game.settings.password
+                ) {
+                  requestPassword(game.settings.password, t).then((val) => {
+                    if (val.isConfirmed) {
+                      clearPath(roomID);
+                      addNewUserToDB(game);
+                    } else {
+                      router.push("/legacy");
+                      return;
+                    }
+                  });
+                } else {
+                  clearPath(roomID);
                   addNewUserToDB(game);
                 }
               }
-            } else {
-              router.replace("/legacy");
+
+              //Add user to DB
+              if (!flagEnter.current) {
+                flagEnter.current = true;
+                addNewUserToDB(game);
+              }
             }
-          } catch (error) {
-            console.log(
-              JSON.stringify({
-                game,
-                roomStats,
-                username: gameUser?.username,
-                listUsers: currentGame.listUsers,
-                isLocal: isHost
-              })
-            );
-            throw error;
+          } else {
+            router.replace("/legacy");
           }
         });
       } catch {
@@ -269,10 +277,22 @@ function RoomGame() {
     }
   }, [currentGame.listUsers]);
 
-  const loadCelebrationAnimation = () => {
-    if (celebrationContainer?.current?.innerHTML === "") {
-      lottie.loadAnimation({
-        container: celebrationContainer.current!,
+  const celebration = useRef<{destroy: () => void}>();
+  const preparing = currentGame.status === "countdown";
+  useEffect(
+    () => () => {
+      celebration.current?.destroy();
+      celebration.current = undefined;
+    },
+    [preparing]
+  );
+  const loadCelebrationAnimation = async () => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const {default: lottie} = await import("lottie-web");
+    const container = celebrationContainer.current;
+    if (container && !container.childElementCount) {
+      celebration.current = lottie.loadAnimation({
+        container,
         animationData: celebrationAnim
       });
     }
@@ -359,7 +379,7 @@ function RoomGame() {
                   <div className="row mb-3 w-100 g-4">
                     <div className="col-md-6 text-center opponents-container">
                       <OpponentSection
-                        localUsername={gameUser?.username || ""}
+                        localUserKey={gUser?.uid || ""}
                         maxUsers={currentGame.settings.maxUsers}
                       />
                     </div>

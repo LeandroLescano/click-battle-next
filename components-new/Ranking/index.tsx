@@ -1,11 +1,9 @@
 "use client";
 
-import moment from "moment";
-import Link from "next/link";
 import React, {useMemo, useState} from "react";
 import {useTranslation} from "react-i18next";
 
-import {Button} from "components-new/Button";
+import {ButtonLink} from "components-new/Button/ButtonLink";
 import {GameModeTabs} from "components-new/GameModeTabs";
 import {LanguageDropdown} from "components-new/LanguageDropdown";
 import {LeftArrow} from "icons/LeftArrow";
@@ -13,6 +11,7 @@ import {LeftArrow} from "icons/LeftArrow";
 import {RankingAd} from "./components/RankingAd";
 import {RankingList} from "./components/RankingList";
 import {RankingMode, RankingProps} from "./types";
+import {UpdatedAt} from "./UpdatedAt";
 
 export const Ranking = ({lastUpdate, rankings}: RankingProps) => {
   const {t} = useTranslation();
@@ -33,18 +32,17 @@ export const Ranking = ({lastUpdate, rankings}: RankingProps) => {
   }, [selectedMode, t]);
 
   return (
-    <main className="h-dvh overflow-hidden px-5 py-6 md:px-8 md:py-8">
-      <div className="relative mx-auto flex h-[calc(100dvh-3rem)] w-full max-w-[96rem] flex-col gap-5 overflow-hidden">
+    <main className="min-h-dvh px-5 py-6 md:px-8 md:py-8">
+      <section className="relative mx-auto flex h-[calc(100dvh-3rem)] min-h-[34rem] w-full max-w-[96rem] flex-col gap-5 md:h-[calc(100dvh-4rem)] md:min-h-[44rem]">
         <div className="flex items-center justify-between gap-4">
-          <Link href="/" passHref>
-            <Button
-              variant="outlined"
-              className="flex items-center gap-1 px-2.5 py-0.5 text-sm md:gap-2 md:px-5 md:py-1 md:text-2xl"
-            >
-              <LeftArrow />
-              {t("Go Back!")}
-            </Button>
-          </Link>
+          <ButtonLink
+            href="/"
+            variant="outlined"
+            className="inline-flex min-h-9 items-center gap-1 px-2.5 py-0.5 text-sm md:gap-2 md:px-5 md:py-1 md:text-2xl"
+          >
+            <LeftArrow />
+            {t("Go Back!")}
+          </ButtonLink>
           <LanguageDropdown />
         </div>
 
@@ -53,8 +51,7 @@ export const Ranking = ({lastUpdate, rankings}: RankingProps) => {
             {activeMeta.title}
           </h1>
           <p className="text-lg font-semibold text-primary-600 dark:text-primary-100 md:text-3xl">
-            {t("Last update")}:{" "}
-            {moment(lastUpdate).format("DD/MM/YYYY HH:mm:ss")}
+            {t("Last update")}: <UpdatedAt date={lastUpdate} />
           </p>
           <p className="max-w-[42rem] text-sm font-semibold text-primary-600 dark:text-primary-100 md:text-xl">
             {t("See who leads Classic Speed and Reaction Battle right now.")}
@@ -68,18 +65,24 @@ export const Ranking = ({lastUpdate, rankings}: RankingProps) => {
           />
         </div>
 
-        <section className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden">
+        <section
+          id="ranking-results"
+          role="tabpanel"
+          aria-labelledby={`ranking-tab-${selectedMode}`}
+          tabIndex={0}
+          className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden"
+        >
           <div className="mx-auto flex min-h-0 w-full max-w-[58rem] flex-1 flex-col overflow-hidden">
             <RankingList mode={selectedMode} users={activeEntries} />
           </div>
         </section>
 
-        <div className="pointer-events-none absolute bottom-0 right-0 hidden min-[1440px]:block">
+        <div className="pointer-events-none absolute bottom-0 right-0 hidden 2xl:block">
           <div className="pointer-events-auto">
             <RankingAd />
           </div>
         </div>
-      </div>
+      </section>
     </main>
   );
 };

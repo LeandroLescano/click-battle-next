@@ -235,19 +235,3 @@ export const assessRoomLifecycle = (
     state: "unknown"
   };
 };
-
-export const getHostDisconnectRemovalDelay = (
-  hostDisconnectedAt?: unknown,
-  now = Date.now()
-) => {
-  if (!isFiniteTimestamp(hostDisconnectedAt)) {
-    return null;
-  }
-
-  return Math.max(0, HOST_DISCONNECT_GRACE_MS - (now - hostDisconnectedAt));
-};
-
-export const isHostDisconnectStale = (
-  hostDisconnectedAt?: unknown,
-  now = Date.now()
-) => getHostDisconnectRemovalDelay(hostDisconnectedAt, now) === 0;

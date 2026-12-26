@@ -1,9 +1,11 @@
-import {GameUser} from "@leandrolescano/click-battle-core";
+import {GameUser, MaxScore} from "@leandrolescano/click-battle-core";
+import type {User} from "firebase/auth";
 import {
   addDoc,
   collection,
   doc,
-  getDoc,
+  runTransaction,
+  Timestamp,
   getDocs,
   getFirestore,
   query,
@@ -11,23 +13,11 @@ import {
   where
 } from "firebase/firestore";
 
+import {mergeMaxScores} from "lib/game/compatMaxScores";
+
 const PATH = "users";
 
-export const getUser = async (key: string): Promise<GameUser | null> => {
-  const userDoc = doc(getFirestore(), PATH, key);
-  return await getDoc(userDoc).then((snapshot) =>
-    snapshot.exists()
-      ? {
-          ...(snapshot.data() as GameUser),
-          key: snapshot.id
-        }
-      : null
-  );
-};
-
-export const getUserByEmail = async (
-  email: string
-): Promise<GameUser | null> => {
+const getUserByEmail = async (email: string): Promise<GameUser | null> => {
   const usersCollection = collection(getFirestore(), PATH);
   const q = query(usersCollection, where("email", "==", email));
 
@@ -52,28 +42,77 @@ export const isUsernameAvailable = async (
   });
 };
 
-export const getUsers = async (): Promise<GameUser[]> => {
-  const usersCollection = collection(getFirestore(), PATH);
-  const gameUsers: GameUser[] = [];
-
-  await getDocs(usersCollection).then((snapshot) => {
-    snapshot.forEach((child) => {
-      gameUsers.push({
-        ...(child.data() as Exclude<GameUser, "key">),
-        key: child.id
-      });
-    });
+// Read the latest scores in the transaction so simultaneous saves cannot
+// replace a record set in another tab. Never store undefined in a profile.
+export const saveScoreChanges = async (
+  key: string,
+  scores: MaxScore[],
+  points: {earned: number} | {guest: number},
+  session?: Pick<GameUser, "providers" | "lastLogin">
+): Promise<GameUser> => {
+  const db = getFirestore();
+  const target = doc(db, PATH, key);
+  return runTransaction(db, async (transaction) => {
+    const snapshot = await transaction.get(target);
+    if (!snapshot.exists()) throw new Error("Profile no longer exists");
+    const account = snapshot.data() as GameUser;
+    const existingPoints = account.points ?? 0;
+    const changes = {
+      ...session,
+      maxScores: mergeMaxScores(account.maxScores, scores),
+      points:
+        "earned" in points
+          ? existingPoints + points.earned
+          : Math.max(existingPoints, points.guest)
+    };
+    transaction.update(target, changes);
+    return {...account, ...changes, key};
   });
-
-  return gameUsers;
 };
 
-export const addUser = async (user: GameUser): Promise<string | null> => {
-  const usersCollection = collection(getFirestore(), PATH);
-  const generatedKey = (await addDoc(usersCollection, user)).id;
-
-  return generatedKey;
-};
+export async function loadAccount(identity: User, login?: {guest?: GameUser}) {
+  const {email, providerData} = identity;
+  if (!email) throw new Error("An email address is required");
+  const existing = await getUserByEmail(email);
+  const now = Timestamp.now();
+  const providers = providerData.map(({providerId}) => providerId);
+  if (existing?.key) {
+    if (!login) {
+      void updateUser(existing.key, {lastSession: now}).catch(() => {
+        /* Optional activity timestamp. */
+      });
+      return {profile: existing, created: false};
+    }
+    const {guest} = login;
+    const changes = {providers, lastLogin: now};
+    if (guest?.maxScores?.length || guest?.points) {
+      const profile = await saveScoreChanges(
+        existing.key,
+        guest.maxScores ?? [],
+        {guest: guest.points ?? 0},
+        changes
+      );
+      return {profile, created: false};
+    }
+    await updateUser(existing.key, changes);
+    return {profile: {...existing, ...changes}, created: false};
+  }
+  // A passive session restore must never recreate a deleted profile.
+  if (!login) throw new Error("Profile not found");
+  const {guest} = login;
+  const profile: GameUser = {
+    email,
+    providers,
+    created: now,
+    updated: now,
+    lastLogin: now,
+    username: guest?.username ?? "",
+    points: guest?.points ?? 0,
+    maxScores: mergeMaxScores(guest?.maxScores)
+  };
+  const key = (await addDoc(collection(getFirestore(), PATH), profile)).id;
+  return {profile: {...profile, key}, created: true};
+}
 
 export const updateUser = async (key: string, user: Partial<GameUser>) => {
   const userDoc = doc(getFirestore(), PATH, key);

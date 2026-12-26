@@ -18,8 +18,9 @@ function CelebrationResult({celebrationContainer, timer, localUser}: Props) {
       className={`position-absolute ${
         timer && timer > 0
           ? "d-none"
-          : game.listUsers.sort((a, b) => (b.clicks || 0) - (a.clicks || 0))[0]
-              ?.username === localUser?.username
+          : [...game.listUsers].sort(
+              (a, b) => (b.clicks || 0) - (a.clicks || 0)
+            )[0]?.key === localUser?.key
           ? "d-block"
           : "d-none"
       } `}

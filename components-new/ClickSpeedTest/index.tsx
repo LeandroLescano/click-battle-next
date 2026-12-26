@@ -1,6 +1,5 @@
 "use client";
 
-import {getAnalytics, logEvent} from "firebase/analytics";
 import Link from "next/link";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -13,6 +12,7 @@ import {
   buildClickSpeedTestResult,
   CLICK_SPEED_TEST_DURATION_SECONDS
 } from "lib/click-speed-test/session.cjs";
+import {trackEvent} from "services/analytics";
 
 import "./styles.scss";
 
@@ -34,7 +34,7 @@ export const ClickSpeedTest = () => {
   const finishedRef = useRef(false);
 
   useEffect(() => {
-    logEvent(getAnalytics(), "click_speed_test_view", {
+    trackEvent("click_speed_test_view", {
       duration_seconds: CLICK_SPEED_TEST_DURATION_SECONDS
     });
   }, []);
@@ -46,7 +46,7 @@ export const ClickSpeedTest = () => {
     const result = buildClickSpeedTestResult(clicksRef.current);
     setRemainingMs(0);
     setPhase("locked");
-    logEvent(getAnalytics(), "click_speed_test_complete", result);
+    trackEvent("click_speed_test_complete", result);
   }, []);
 
   useEffect(() => {
@@ -83,7 +83,7 @@ export const ClickSpeedTest = () => {
       deadlineRef.current = Date.now() + DURATION_MS;
       setCountdown(0);
       setPhase("running");
-      logEvent(getAnalytics(), "click_speed_test_start", {
+      trackEvent("click_speed_test_start", {
         duration_seconds: CLICK_SPEED_TEST_DURATION_SECONDS
       });
     };
@@ -242,14 +242,10 @@ export const ClickSpeedTest = () => {
                         href="/?entry_point=click_speed_test"
                         className="cst-challenge"
                         onClick={() =>
-                          logEvent(
-                            getAnalytics(),
-                            "click_speed_test_challenge_click",
-                            {
-                              clicks: result.clicks,
-                              clicks_per_second: result.clicksPerSecond
-                            }
-                          )
+                          trackEvent("click_speed_test_challenge_click", {
+                            clicks: result.clicks,
+                            clicks_per_second: result.clicksPerSecond
+                          })
                         }
                       >
                         {t("Challenge a friend")}

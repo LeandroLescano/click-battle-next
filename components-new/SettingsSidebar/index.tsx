@@ -1,6 +1,6 @@
 import {getDatabase, ref, update} from "@firebase/database";
 import {clsx} from "clsx";
-import React, {useEffect, useRef, useState} from "react";
+import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -34,18 +34,22 @@ export const SettingsSidebar = ({
   showSideBar,
   handleSideBar
 }: SettingsSidebarProps) => {
-  const [settings, setSettings] = useState(options);
-  const [deletePassword, setDeletePassword] = useState(false);
+  const [settings, setSettings] = useState<Settings>({
+    ...options,
+    password: ""
+  });
+  const [saving, setSaving] = useState(false);
   const [config, setConfig] = useState({
     maxUsers: 10
   });
-  const inputPassword = useRef<HTMLInputElement>(null);
   const db = getDatabase();
   const {t} = useTranslation();
   const showTimerField = !isReactionMode(settings.gameMode);
 
   useEffect(() => {
+    if (showSideBar) return;
     setSettings({
+      password: "",
       maxUsers: options.maxUsers,
       gameMode: options.gameMode,
       roomName: options.roomName,
@@ -55,55 +59,43 @@ export const SettingsSidebar = ({
     if (config) {
       setConfig(JSON.parse(config));
     }
-  }, [options]);
+  }, [
+    idGame,
+    showSideBar,
+    options.maxUsers,
+    options.timer,
+    options.roomName,
+    options.gameMode
+  ]);
 
-  const handleUpdateSettings = () => {
-    const updateSettings = settings;
-    if (deletePassword) {
-      updateSettings.password = null;
-      updateDatabase(updateSettings);
-    } else if (updateSettings.password) {
-      sha256(updateSettings.password).then((hash) => {
-        updateSettings.password = hash;
-        updateDatabase(updateSettings);
-      });
-    } else {
-      const {password: _, ...updateSettingsWithoutPwd} = updateSettings;
-      updateDatabase(updateSettingsWithoutPwd);
-    }
-    if (inputPassword.current) {
-      inputPassword.current.value = "";
-    }
-    setDeletePassword(false);
-  };
-
-  const handleDeletePassword = () => {
-    const updateSettings = settings;
-    updateSettings.password = null;
-    updateDatabase(updateSettings);
-  };
-
-  const updateDatabase = async (localSettings: Settings) => {
+  const saveSettings = async (removePassword = false) => {
+    if (saving) return;
+    setSaving(true);
     try {
-      const adjustedSettings = adjustRoomSettings({
-        settings: localSettings,
-        maxUsers: config.maxUsers
-      });
-      localSettings = {...localSettings, ...adjustedSettings};
-
-      await update(ref(db, `games/${idGame}`), {
-        roomName: localSettings.roomName,
-        "settings/maxUsers": localSettings.maxUsers,
-        "settings/password": localSettings.password || null,
-        "settings/timer": localSettings.timer,
-        ...(canChangeGameMode && localSettings.gameMode !== options.gameMode
-          ? {
-              gameMode: localSettings.gameMode,
-              modeSettings: getWebModeSettings(localSettings.gameMode)
-            }
-          : {})
-      });
-
+      const room = ref(db, `games/${idGame}`);
+      if (removePassword) {
+        // Deletion must not also commit unsaved timer, name or mode edits.
+        await update(room, {"settings/password": null});
+      } else {
+        const {roomName, maxUsers, timer, gameMode} = adjustRoomSettings({
+          settings,
+          maxUsers: config.maxUsers
+        });
+        // Omitting a path preserves it in RTDB. A blank password is not a deletion.
+        const password = settings.password
+          ? await sha256(settings.password)
+          : undefined;
+        await update(room, {
+          roomName: roomName ?? "",
+          "settings/maxUsers": maxUsers,
+          "settings/timer": timer,
+          ...(password ? {"settings/password": password} : {}),
+          ...(canChangeGameMode && gameMode !== options.gameMode
+            ? {gameMode, modeSettings: getWebModeSettings(gameMode)}
+            : {})
+        });
+      }
+      setSettings((current) => ({...current, password: ""}));
       Toast.fire({
         title: t("Settings updated"),
         icon: "success"
@@ -114,19 +106,35 @@ export const SettingsSidebar = ({
         title: t("There was an error"),
         icon: "error"
       });
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
-    <aside className={clsx("sidebar", {active: showSideBar})}>
-      <div className="px-10 py-12 md:px-20 md:pt-24 min-w-96 md:min-w-[470px]">
+    <aside
+      aria-label={t("Settings")}
+      inert={!showSideBar}
+      className={clsx("sidebar", {active: showSideBar})}
+    >
+      <div className="min-w-0 w-full p-4 sm:px-10 sm:py-8 md:py-10">
         <div className="flex justify-between items-center mb-3 md:mb-6">
           <h2 className="font-extrabold text-primary-300 text-2xl md:text-5xl">
             {t("Settings")}
           </h2>
-          <Cross className="size-8" onClick={() => handleSideBar(false)} />
+          <button
+            type="button"
+            aria-label={t("Close settings")}
+            className="p-1.5"
+            onClick={() => handleSideBar(false)}
+          >
+            <Cross className="size-8" />
+          </button>
         </div>
-        <div className="flex flex-col justify-between gap-2 md:gap-4">
+        <fieldset
+          disabled={saving}
+          className="flex min-w-0 flex-col justify-between gap-2 md:gap-4"
+        >
           <Input
             label={t("Room name")}
             labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
@@ -146,6 +154,8 @@ export const SettingsSidebar = ({
               }
               labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
               type="password"
+              value={settings.password ?? ""}
+              autoComplete="new-password"
               className="h-9 md:h-12 text-xs md:text-lg mb-2"
               containerClassName="flex-1"
               data-label="Password"
@@ -155,12 +165,13 @@ export const SettingsSidebar = ({
               placeholder={t("Password")}
             />
             {options.password && (
-              <label
+              <button
+                type="button"
                 className="underline cursor-pointer"
-                onClick={handleDeletePassword}
+                onClick={() => saveSettings(true)}
               >
                 {t("Delete password")}
-              </label>
+              </button>
             )}
           </div>
           {canChangeGameMode && (
@@ -208,11 +219,12 @@ export const SettingsSidebar = ({
           )}
           <Button
             className="w-full py-2 px-3 md:py-4 md:px-5 text-base md:text-3xl mt-4"
-            onClick={handleUpdateSettings}
+            onClick={() => saveSettings()}
+            loading={saving}
           >
             {t("Save settings")}
           </Button>
-        </div>
+        </fieldset>
       </div>
     </aside>
   );

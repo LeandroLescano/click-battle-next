@@ -44,14 +44,14 @@ function ResultSection({localUser, currentGame}: ResultSectionProps) {
         <h1 id="result" className="no-select">
           {t("Result position", {position: finalResults?.localPosition})}
         </h1>
-        {game.listUsers
-          .sort((a, b) => ((a.clicks || 0) < (b.clicks || 0) ? 1 : -1))
+        {[...game.listUsers]
+          .sort((a, b) => (b.clicks || 0) - (a.clicks || 0))
           .map((user, i) => {
             return (
               <p
                 key={i}
                 className={`row-user ${
-                  user.username === localUser.username ? "local-row" : ""
+                  user.key === localUser.key ? "local-row" : ""
                 }`}
               >
                 {i === 0 && (

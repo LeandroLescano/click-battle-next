@@ -2,6 +2,7 @@ import type {GameMode} from "@leandrolescano/click-battle-core";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
+import {moveModeFocus} from "components-new/gameModeKeyboard";
 import {HOME_MODE_SELECTION} from "lib/game/gameModes";
 
 type GameModeSelectionProps = {
@@ -27,7 +28,7 @@ export const GameModeSelection = ({
           {t(compact ? "Game mode" : "Choose your battle")}
         </h3>
         {!compact && (
-          <span className="text-xs font-semibold text-primary-500 dark:text-primary-300 md:text-sm">
+          <span className="text-xs font-semibold text-primary-500 dark:text-primary-100 md:text-sm">
             {t("Pick a mode, then set up your room.")}
           </span>
         )}
@@ -54,6 +55,8 @@ export const GameModeSelection = ({
               }`}
               data-testid={`home-mode-${mode.gameMode}`}
               key={mode.gameMode}
+              onKeyDown={moveModeFocus}
+              tabIndex={selected ? 0 : -1}
               onClick={() => onSelect(mode.gameMode)}
               role="radio"
               type="button"

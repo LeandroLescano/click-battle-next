@@ -8,13 +8,11 @@ export const determineJoinAction = (
   parsed: ParsedGameSnapshot,
   hasEnteredPassword: boolean,
   flagEnter: boolean,
-  urlPassword: string | null,
-  gameID: string
+  urlPassword: string | null
 ): JoinAction => {
   const {game, listUsers, isHost, isRoomFull, requiresPassword} = parsed;
 
   const roomTags = {
-    room_id: gameID,
     game_mode: game.gameMode ?? DEFAULT_GAME_MODE,
     is_host: isHost ? "1" : "0"
   };

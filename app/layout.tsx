@@ -1,5 +1,5 @@
 import {getApp, getApps, initializeApp} from "firebase/app";
-import type {Metadata} from "next";
+import type {Metadata, Viewport} from "next";
 import localFont from "next/font/local";
 import React, {ReactNode, Suspense} from "react";
 
@@ -10,7 +10,6 @@ import {GameProvider} from "contexts/GameContext";
 import {ThemeProvider} from "contexts/ThemeContext";
 import {I18nProvider} from "i18n/i18n-context";
 import {detectLanguage} from "i18n/server";
-import {ADS_ENABLED, ADSENSE_PUBLISHER_ID} from "lib/ads/placements";
 import {createRootMetadata} from "lib/seo/metadata";
 import {firebaseConfig} from "resources/config";
 
@@ -26,16 +25,22 @@ type Props = {
   children: ReactNode;
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover"
+};
+
 export async function generateMetadata(): Promise<Metadata> {
   return createRootMetadata();
 }
 
 const tinyFont = localFont({
-  src: "../public/fonts/Tiny5-Regular.ttf",
+  src: "../public/fonts/Tiny5-Regular.woff2",
   variable: "--font-tiny5"
 });
 const handjetFont = localFont({
-  src: "../public/fonts/Handjet.ttf",
+  src: "../public/fonts/Handjet.woff2",
   variable: "--font-handjet"
 });
 
@@ -45,22 +50,11 @@ export default async function Layout({children}: Props) {
   return (
     <I18nProvider language={lng}>
       <html
-        lang={lng}
-        dir={lng}
+        lang={lng === "pr" ? "pt" : lng}
+        dir="ltr"
         className={`${tinyFont.variable} ${handjetFont.className}`}
       >
         <head>
-          {ADS_ENABLED ? (
-            <script
-              async
-              src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`}
-              crossOrigin="anonymous"
-            />
-          ) : null}
-          <meta
-            name="viewport"
-            content="width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover"
-          />
           <script
             dangerouslySetInnerHTML={{
               __html: `!function(t){function e(){var e=this||self;e.globalThis=e,delete t.prototype._T_}"object"!=typeof globalThis&&(this?e():(t.defineProperty(t.prototype,"_T_",{configurable:!0,get:e}),_T_))}(Object);`

@@ -1,7 +1,8 @@
 "use client";
-import moment from "moment";
 import React, {useEffect, useState} from "react";
 import {ProgressBar} from "react-bootstrap";
+
+import {UpdatedAt} from "components-new/Ranking/UpdatedAt";
 
 interface UpdatedTimeProps {
   text: string;
@@ -12,19 +13,18 @@ const UpdatedTime = ({text, date}: UpdatedTimeProps) => {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    const intervalId = setInterval(() => {
-      const newTime =
-        3600 - moment().diff(moment(date).add(1, "hour"), "seconds") * -1;
-      setProgress(newTime);
-    }, 1000);
-
-    return () => clearInterval(intervalId);
-  }, [progress]);
+    const updatedAt = new Date(date).getTime();
+    const tick = () =>
+      setProgress(Math.min(3600, Math.max(0, (Date.now() - updatedAt) / 1000)));
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [date]);
 
   return (
     <div className="d-flex flex-column">
       <span>
-        {text} {moment(date).format("DD/MM/YYYY HH:mm:ss")}
+        {text} <UpdatedAt date={date} />
       </span>
       <ProgressBar now={progress} max={3600} animated />
     </div>

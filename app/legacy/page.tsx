@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 "use client";
-import {child, getDatabase, onValue, ref, set} from "@firebase/database";
-import {assessRoomJoin, GameUser} from "@leandrolescano/click-battle-core";
-import {getAnalytics, logEvent} from "firebase/analytics";
+import {getDatabase, onValue, ref} from "@firebase/database";
+import {assessRoomJoin} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
 import {useRouter, useSearchParams} from "next/navigation";
-import React, {Fragment, useEffect, useState} from "react";
+import React, {useEffect, useState} from "react";
 import {Toast, ToastContainer} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
@@ -15,7 +14,6 @@ import {
   Footer,
   requestPassword,
   ModalCreateUsername,
-  CardGameAd,
   Loading
 } from "components";
 import CreateSection from "components/CreateSection/CreateSection";
@@ -23,6 +21,7 @@ import {ModalLoginProps} from "components/ModalLogin/types";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {Game} from "interfaces";
+import {trackEvent} from "services/analytics";
 
 const ModalLogin = dynamic<ModalLoginProps>(
   () =>
@@ -41,7 +40,7 @@ const Home = () => {
   const params = useSearchParams();
   const db = getDatabase();
   const {gameUser, user, loading} = useAuth();
-  const {resetGame, setGame} = useGame();
+  const {resetGame, setGame, setHasEnteredPassword} = useGame();
   const {t} = useTranslation();
 
   useEffect(() => {
@@ -173,6 +172,7 @@ const Home = () => {
             return;
           }
 
+          setHasEnteredPassword(true);
           configRoomToEnter({
             ...unlockedGame.game,
             listUsers: unlockedGame.listUsers
@@ -194,28 +194,16 @@ const Home = () => {
     }
   };
 
-  //Function for add actualGameID to sessionStorage and add new user to game in database
+  // The destination page handles membership, including password checks.
   const configRoomToEnter = (game: Game) => {
-    if (
-      game.key &&
-      game.ownerUser &&
-      gameUser &&
-      game.ownerUser.username !== gameUser.username
-    ) {
+    if (game.key && game.ownerUser && gameUser) {
       setGame(game);
       if (user?.uid) {
-        const userToPush: GameUser = {
-          username: gameUser.username,
-          clicks: 0,
-          rol: "visitor"
-        };
-        if (gameUser.maxScores) {
-          userToPush.maxScores = gameUser.maxScores;
+        if (game.ownerUser.key === user.uid) {
+          router.push(`/game/${game.key}`);
+          return;
         }
-        const refGame = ref(db, `games/${game.key}/listUsers`);
-        const childRef = child(refGame, user.uid);
-        set(childRef, userToPush);
-        logEvent(getAnalytics(), "enter_room", {
+        trackEvent("enter_room", {
           action: "enter_room",
           gameMode: game.gameMode ?? "classic-speed",
           withCustomName: !!game.roomName,
@@ -223,7 +211,7 @@ const Home = () => {
           maxUsers: game.settings.maxUsers,
           isRegistered: !user.isAnonymous
         });
-        router.push(`game/${game.key}`);
+        router.push(`/game/${game.key}`);
       } else {
         console.error("Error loading user to game");
       }
@@ -231,14 +219,14 @@ const Home = () => {
   };
 
   const handleOnConfirmStyling = () => {
-    logEvent(getAnalytics(), "confirm_styling");
+    trackEvent("confirm_styling");
     localStorage.setItem("newStyle", "true");
     setShowNewStyleToast(false);
     router.push("/");
   };
 
   const handleOnCancelStyling = () => {
-    logEvent(getAnalytics(), "cancel_styling");
+    trackEvent("cancel_styling");
     localStorage.setItem("newStyle", "false");
     setShowNewStyleToast(false);
   };
@@ -281,30 +269,15 @@ const Home = () => {
                 style={{minHeight: "90%"}}
               >
                 {listGames.map((game, i) => (
-                  <Fragment key={i}>
-                    <CardGame
-                      game={game}
-                      roomNumber={i}
-                      handleEnterGame={() => handleEnterGame(game)}
-                    />
-                    {(listGames.length === 1 ||
-                      (i !== 0 &&
-                        (i % 5 === 0 || i === listGames.length - 1))) && (
-                      <CardGameAd />
-                    )}
-                  </Fragment>
+                  <CardGame
+                    key={game.key}
+                    game={game}
+                    roomNumber={i}
+                    handleEnterGame={() => handleEnterGame(game)}
+                  />
                 ))}
               </div>
-            ) : (
-              gameUser?.username && (
-                <div
-                  className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 mh-100 align-content-start"
-                  style={{minHeight: "90%"}}
-                >
-                  <CardGameAd />
-                </div>
-              )
-            )}
+            ) : null}
           </div>
         </div>
         <Footer />

@@ -1,17 +1,23 @@
 "use client";
 
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle
+} from "@headlessui/react";
 import React, {useState} from "react";
-import "firebase/database";
 import {useTranslation} from "react-i18next";
-import {Dialog, DialogBackdrop, DialogPanel} from "@headlessui/react";
 import Swal from "sweetalert2";
 
+import {Button} from "components-new/Button";
+import {Input} from "components-new/Input";
 import {useAuth} from "contexts/AuthContext";
 import {isUsernameAvailable} from "services/user";
-import {Button, Input} from "components-new";
 
 export const UsernameModal = () => {
   const [name, setName] = useState("");
+  const [loginError, setLoginError] = useState(false);
   const [loading, setLoading] = useState(false);
   const {
     user,
@@ -24,6 +30,7 @@ export const UsernameModal = () => {
 
   const handleChange = (name: string) => {
     if (name.length <= 25) {
+      setLoginError(false);
       setName(name);
     }
   };
@@ -33,23 +40,32 @@ export const UsernameModal = () => {
   ) => {
     e?.preventDefault();
     const trimmedName = name.trim();
-    if (trimmedName.length >= 3) {
-      setLoading(true);
-      if (await isUsernameAvailable(trimmedName)) {
-        createUsername(trimmedName, user?.isAnonymous ?? true);
-        setName("");
-      } else {
-        Swal.fire({
-          title: t("Username not available"),
-          icon: "error",
-          toast: true,
-          position: "bottom-right",
-          timer: 2000,
-          timerProgressBar: true,
-          showConfirmButton: false
-        });
+    if (!loading && trimmedName.length >= 3) {
+      setLoginError(false);
+      try {
+        setLoading(true);
+        if (await isUsernameAvailable(trimmedName)) {
+          if (!(await createUsername(trimmedName, user?.isAnonymous ?? true))) {
+            setLoginError(true);
+            return;
+          }
+          setName("");
+        } else {
+          Swal.fire({
+            title: t("Username not available"),
+            icon: "error",
+            toast: true,
+            position: "bottom-right",
+            timer: 2000,
+            timerProgressBar: true,
+            showConfirmButton: false
+          });
+        }
+      } catch {
+        setLoginError(true);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     }
   };
 
@@ -62,13 +78,18 @@ export const UsernameModal = () => {
       onClose={signOut}
     >
       <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex w-screen items-center justify-center dark:text-white">
-        <DialogPanel className="flex items-center content-center rounded-md py-4 px-6 bg-primary-50 dark:bg-primary-600">
+      <div className="fixed inset-0 flex items-start overflow-y-auto justify-center dark:text-white">
+        <DialogPanel className="my-auto min-w-0 flex items-center content-center rounded-md py-4 px-6 bg-primary-50 dark:bg-primary-600">
           <div className="flex flex-col items-center gap-3">
-            <h2 className="text-2xl font-bold">{t("Enter your username")}</h2>
+            <DialogTitle as="h2" className="text-2xl font-bold">
+              {t("Enter your username")}
+            </DialogTitle>
             <Input
               type="text"
               className="form-name"
+              label={t("Username")}
+              labelClassName="sr-only"
+              disabled={loading}
               data-label="username"
               value={name}
               placeholder={t("Username")}
@@ -77,6 +98,11 @@ export const UsernameModal = () => {
               descriptionClassName="text-center"
               onKeyUp={(e) => e.key === "Enter" && handleCreateUsername()}
             />
+            {loginError && (
+              <p role="alert" className="text-sm font-medium">
+                {t("Couldn't sign in. Please try again.")}
+              </p>
+            )}
             <div className="flex gap-4 items-center">
               <Button className="py-2 px-3 mb-3" onClick={signOut}>
                 {t("Cancel")}

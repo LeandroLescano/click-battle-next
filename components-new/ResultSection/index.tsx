@@ -1,12 +1,12 @@
-import {getDatabase, ref, serverTimestamp, update} from "firebase/database";
+import {getDatabase, ref, update} from "firebase/database";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
 import {Button} from "components-new/Button";
 import {Card} from "components-new/Card";
 import {useGame} from "contexts/GameContext";
+import {useClassicStart} from "hooks/useClassicStart";
 import {Trophy} from "icons/Trophy";
-import {Game} from "interfaces";
 import {getSuffixPosition} from "utils/string";
 
 import "./styles.scss";
@@ -29,17 +29,7 @@ const ResultSection = () => {
     });
   };
 
-  const handleRematch = () => {
-    void update(ref(db, `games/${game.key}`), {
-      ...getResetClicks(),
-      startTime: serverTimestamp(),
-      status: "countdown"
-    });
-  };
-
-  finalResults?.results.sort((a, b) =>
-    (a.clicks || 0) < (b.clicks || 0) ? 1 : -1
-  );
+  const {canStart, startRound} = useClassicStart();
 
   return (
     <>
@@ -48,23 +38,32 @@ const ResultSection = () => {
         className="text-center flex flex-col h-full justify-evenly min-h-0 px-4 md:px-0"
       >
         <div className="flex flex-col gap-3 h-full overflow-hidden">
-          <p className="text-2xl md:text-4xl">{game?.roomName || ""}</p>
+          <p className="truncate shrink-0 text-2xl md:text-4xl">
+            {game?.roomName || ""}
+          </p>
           <h1
             id="result"
             className="no-select uppercase text-6xl md:text-9xl font-extrabold"
           >
             {t("resultPosition", {position: finalResults?.localPositionSuffix})}
           </h1>
-          <h3 className="text-2xl md:text-6xl flex gap-1.5 md:gap-3 justify-center items-center">
+          <h2 className="text-2xl md:text-6xl flex gap-1.5 md:gap-3 justify-center items-center">
             <Trophy />
-            <b className="text-primary-300">
-              {finalResults?.results[0].username}{" "}
+            <b className="min-w-0 truncate text-primary-400 dark:text-primary-100">
+              {finalResults?.results[0]?.username}{" "}
             </b>
-            {t("with n clicks!", {
-              clicks: finalResults?.results[0].clicks
-            })}
-          </h3>
-          <div className="result-list flex flex-col gap-6 items-center pt-1 min-h-0 overflow-y-auto pl-1 md:pl-0">
+            {finalResults?.results[0]?.clicks === 1
+              ? t("with 1 click!")
+              : t("with n clicks!", {
+                  clicks: finalResults?.results[0]?.clicks ?? 0
+                })}
+          </h2>
+          <div
+            role="region"
+            aria-labelledby="result"
+            tabIndex={0}
+            className="result-list flex flex-col gap-6 items-center pt-1 min-h-0 overflow-y-auto pl-1 md:pl-0"
+          >
             {finalResults?.results.map((user, i) => {
               if (i === 0) return null;
 
@@ -91,7 +90,8 @@ const ResultSection = () => {
           <div className="mt-5 flex w-full flex-col gap-3 self-center md:w-80">
             <Button
               className="w-full px-3.5 py-2.5 text-2xl md:p-5 md:text-3xl"
-              onClick={handleRematch}
+              disabled={!canStart}
+              onClick={startRound}
             >
               {t("Rematch")}
             </Button>

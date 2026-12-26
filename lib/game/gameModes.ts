@@ -8,11 +8,6 @@ export type HomeModeSelection = {
 };
 
 export const DEFAULT_GAME_MODE: GameMode = "classic-speed";
-export const SUPPORTED_WEB_GAME_MODES: GameMode[] = [
-  "classic-speed",
-  "reaction"
-];
-
 export const HOME_MODE_SELECTION: readonly HomeModeSelection[] = [
   {
     gameMode: "classic-speed",
@@ -26,9 +21,6 @@ export const HOME_MODE_SELECTION: readonly HomeModeSelection[] = [
       "Wait for the signal, then react faster than your opponents."
   }
 ];
-
-export const getHomeModeSelection = (mode: GameMode) =>
-  HOME_MODE_SELECTION.find((selection) => selection.gameMode === mode);
 
 export const getWebModeSettings = (
   gameMode: Extract<GameMode, "classic-speed" | "reaction">

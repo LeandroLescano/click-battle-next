@@ -2,7 +2,7 @@
 
 import React, {useEffect} from "react";
 
-import {Button} from "components-new";
+import {Button} from "components-new/Button";
 
 export default function ErrorPage({error}: {error: Error & {digest?: string}}) {
   useEffect(() => {

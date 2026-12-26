@@ -1,17 +1,20 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 "use client";
 import {getDatabase, onValue, ref} from "@firebase/database";
-import {assessRoomJoin, GameUser} from "@leandrolescano/click-battle-core";
-import {getAnalytics, logEvent} from "firebase/analytics";
+import {assessRoomJoin} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
 import {useRouter, useSearchParams} from "next/navigation";
-import {Fragment, useEffect, useState} from "react";
+import {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
-import {requestPassword} from "components";
-import {Header, Footer, CardGame, CardGameAd, Loading} from "components-new";
+import {requestPassword} from "components/Alerts";
+import {CardGame} from "components-new/CardGame";
+import {CardGameAd} from "components-new/CardGameAd";
 import {CreateSection} from "components-new/CreateSection";
+import {Footer} from "components-new/Footer";
+import {Header} from "components-new/Header";
+import {Loading} from "components-new/Loading";
 import {LoginModalProps} from "components-new/LoginModal/types";
 import {NotificationModal} from "components-new/NotificationModal";
 import {NotificationType} from "components-new/NotificationModal/types";
@@ -27,6 +30,7 @@ import {
   estimateServerNow,
   useServerTimeOffset
 } from "lib/game/serverTimeOffset";
+import {trackEvent} from "services/analytics";
 
 type ListedGameSnapshot = Partial<Game> & {
   hostDisconnectedAt?: number;
@@ -43,7 +47,7 @@ const LoginModal = dynamic<LoginModalProps>(
 );
 
 const Home = () => {
-  const [listGames, setListGames] = useState<Game[]>([]);
+  const [listGames, setListGames] = useState<Game[] | null>(null);
   const [notificationModal, setNotificationModal] = useState<{
     show: boolean;
     type: NotificationType;
@@ -61,8 +65,13 @@ const Home = () => {
   const {t} = useTranslation();
 
   useEffect(() => {
-    //If exist userKey get user from DB
-    if (params.get("kickedOut") === "true") {
+    if (params.get("joinFailed") === "true") {
+      router.replace("/");
+      void Swal.fire({
+        icon: "error",
+        title: t("Ups! We couldn't enter the room, please try again.")
+      });
+    } else if (params.get("kickedOut") === "true") {
       router.replace("/");
       setNotificationModal({
         show: true,
@@ -86,7 +95,7 @@ const Home = () => {
   useEffect(() => {
     if (params.get("entry_point") !== "click_speed_test") return;
 
-    logEvent(getAnalytics(), "click_speed_test_lobby_view", {
+    trackEvent("click_speed_test_lobby_view", {
       entry_point: "click_speed_test"
     });
   }, [params]);
@@ -362,25 +371,16 @@ const Home = () => {
     }
   };
 
-  //Function for add actualGameID to sessionStorage and add new user to game in database
+  // enter_room measures lobby intent. The room listener confirms the join.
   const configRoomToEnter = (game: Game) => {
-    if (
-      game.key &&
-      game.ownerUser &&
-      gameUser &&
-      game.ownerUser.username !== gameUser.username
-    ) {
+    if (game.key && game.ownerUser && gameUser) {
       setGame(game);
       if (user?.uid) {
-        const userToPush: GameUser = {
-          username: gameUser.username,
-          clicks: 0,
-          rol: "visitor"
-        };
-        if (gameUser.maxScores) {
-          userToPush.maxScores = gameUser.maxScores;
+        if (game.ownerUser.key === user.uid) {
+          router.push(`/game/${game.key}`);
+          return;
         }
-        logEvent(getAnalytics(), "enter_room", {
+        trackEvent("enter_room", {
           action: "enter_room",
           gameMode: game.gameMode ?? "classic-speed",
           withCustomName: !!game.roomName,
@@ -413,35 +413,36 @@ const Home = () => {
     <main>
       <div className="text-primary-200 min-h-dvh flex flex-col gap-4 md:gap-0">
         <Header />
-        <div className="flex flex-col md:flex-row-reverse w-full md:gap-4 lg:gap-0 flex-1 min-h-0 p-md-0 overflow-y-visible md:overflow-hidden">
-          <div className="order-1 flex flex-col md:order-none md:w1/2 md:max-h-[480px] lg:w-1/3 short:overflow-y-auto short:px-3">
+        <div className="flex flex-col lg:flex-row-reverse w-full gap-4 flex-1">
+          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:w-1/3">
             <CreateSection />
           </div>
-          <div className="contents md:relative md:flex md:min-h-0 md:min-w-[560px] md:max-w-[73%] md:flex-col md:items-start md:justify-start md:pl-1 lg:w-2/3 order-md-0">
-            <div className="order-0 md:mb-10">
+          <div className="contents lg:relative lg:flex lg:min-w-[560px] lg:flex-col lg:items-start lg:pl-1 lg:w-2/3">
+            <div className="order-0 lg:mb-10">
               <WelcomeMessage />
             </div>
-            <section className="order-2 mt-3 flex min-h-0 w-full flex-col gap-2 md:order-none md:mt-0 md:gap-3">
+            <section className="order-2 mt-3 flex min-h-0 w-full flex-col gap-2 lg:order-none lg:mt-0 md:gap-3">
               <h2 className="pl-1 text-base font-bold text-primary-600 dark:text-primary-100 md:pl-0 md:text-4xl">
                 {t("Available rooms")}
               </h2>
-              <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(180px,180px))] justify-start gap-3 overflow-y-auto overflow-x-hidden p-1.5 md:w-fit md:grid-cols-2 md:gap-6 md:p-2">
-                {listGames.length > 0
-                  ? listGames.map((game, i) => (
-                      <Fragment key={i}>
-                        <CardGame
-                          game={game}
-                          roomNumber={i}
-                          handleEnterGame={() => handleEnterGame(game)}
-                        />
-                        {(listGames.length === 1 ||
-                          (i !== 0 &&
-                            (i % 4 === 0 || i === listGames.length - 1))) && (
-                          <CardGameAd />
-                        )}
-                      </Fragment>
-                    ))
-                  : gameUser?.username && <CardGameAd />}
+              {gameUser?.username && listGames?.length === 0 && (
+                <p
+                  role="status"
+                  className="pl-1 text-sm text-primary-500 dark:text-primary-200 md:pl-0 md:text-lg"
+                >
+                  {t("There are no open rooms right now.")}
+                </p>
+              )}
+              <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(180px,180px))] justify-start gap-3 p-1.5 md:w-fit md:grid-cols-2 md:gap-6 md:p-2">
+                {listGames?.map((game, i) => (
+                  <CardGame
+                    key={game.key}
+                    game={game}
+                    roomNumber={i}
+                    handleEnterGame={() => handleEnterGame(game)}
+                  />
+                ))}
+                {gameUser?.username && <CardGameAd />}
               </div>
             </section>
           </div>

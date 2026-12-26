@@ -1,13 +1,13 @@
 "use client";
-import React, {useEffect, useState} from "react";
-import {motion} from "framer-motion";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
-import {faBan} from "@fortawesome/free-solid-svg-icons";
 import {IconProp} from "@fortawesome/fontawesome-svg-core";
+import {faBan} from "@fortawesome/free-solid-svg-icons";
+import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
+import {clsx} from "clsx";
+import {motion} from "framer-motion";
+import React, {useEffect, useState} from "react";
 
 // Utils
 import {timeout} from "utils/timeout";
-import clsx from "clsx";
 
 const PointerAnimation = () => {
   const [clicked, setClicked] = useState(false);
@@ -19,6 +19,7 @@ const PointerAnimation = () => {
   const MINUTE_MS = 1500;
 
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const interval = setInterval(() => {
       pointerAnimation();
     }, MINUTE_MS);
@@ -49,13 +50,16 @@ const PointerAnimation = () => {
   };
 
   return (
-    <div className="h-dvh w-dvw absolute top-0 -z-10 overflow-hidden">
+    <div
+      aria-hidden="true"
+      className="fixed inset-0 -z-10 overflow-hidden pointer-events-none motion-reduce:hidden"
+    >
       <motion.div
         animate={{x: position.x, y: position.y}}
         transition={{duration: 0.4}}
       >
         <img
-          alt="pointer"
+          alt=""
           src={"/img-pointer.png"}
           width={100}
           height={140}

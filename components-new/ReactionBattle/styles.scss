@@ -153,6 +153,13 @@
   animation: reaction-guide-in 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+// The signal changes the label and glow, never the pointer target.
+.reaction-battle-hit-zone
+  .button:is(.reaction-battle-action--armed, .reaction-battle-action--signal) {
+  transform: translate(-4px, -4px);
+  transition-property: box-shadow;
+}
+
 .reaction-battle-action--signal {
   animation: reaction-action-ready 720ms cubic-bezier(0.25, 1, 0.5, 1) infinite
     alternate;

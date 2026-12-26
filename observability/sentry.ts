@@ -6,6 +6,8 @@ import {
   startSpan
 } from "@sentry/react";
 
+export const diagnosticsEnabled = process.env.SENTRY_ENABLED === "true";
+
 const detectPlatformWeb = () => {
   if (typeof window === "undefined") return "server";
 
@@ -20,6 +22,7 @@ const DEFAULT_ATTRIBUTES = {
 };
 
 export function withSpan<T>(name: string, fn: () => T) {
+  if (!diagnosticsEnabled) return fn();
   const span = startInactiveSpan({name});
 
   try {
@@ -34,6 +37,7 @@ export function withSpanMin<T>(
   minDurationMs: number,
   callback: () => T
 ) {
+  if (!diagnosticsEnabled) return callback();
   const start = performance.now();
 
   return startSpan({name}, (span) => {
@@ -59,6 +63,7 @@ export function breadcrumb(
   message: string,
   data: {[key: string]: unknown} | undefined = {}
 ) {
+  if (!diagnosticsEnabled) return;
   addBreadcrumb({
     category,
     message,
@@ -75,6 +80,7 @@ export function breadcrumbOnce(
   data?: Record<string, unknown>,
   minIntervalMs = 500
 ) {
+  if (!diagnosticsEnabled) return;
   const key = `${category}:${message}`;
   const now = performance.now();
   const last = breadcrumbCache.get(key) ?? 0;
@@ -98,7 +104,8 @@ export function metricCounter(
   tags?: Record<string, string | number | boolean>,
   sampleRate: number = 1.0
 ) {
-  if (sampleRate < 1.0 && Math.random() > sampleRate) return;
+  if (!diagnosticsEnabled || (sampleRate < 1 && Math.random() >= sampleRate))
+    return;
 
   metrics.count(name, value, {
     attributes: {...DEFAULT_ATTRIBUTES, ...tags}
@@ -111,7 +118,8 @@ export function metricGauge(
   tags?: Record<string, string | number | boolean>,
   sampleRate: number = 1.0
 ) {
-  if (sampleRate < 1.0 && Math.random() > sampleRate) return;
+  if (!diagnosticsEnabled || (sampleRate < 1 && Math.random() >= sampleRate))
+    return;
 
   metrics.gauge(name, value, {
     attributes: {...DEFAULT_ATTRIBUTES, ...tags}
@@ -124,7 +132,8 @@ export function metricTiming(
   attributes?: Record<string, string | number | boolean>,
   sampleRate: number = 1.0
 ) {
-  if (sampleRate < 1.0 && Math.random() > sampleRate) return;
+  if (!diagnosticsEnabled || (sampleRate < 1 && Math.random() >= sampleRate))
+    return;
 
   metrics.distribution(name, value, {
     attributes: {...DEFAULT_ATTRIBUTES, ...attributes},
@@ -140,19 +149,9 @@ export function metricGaugeOnce(
   tags?: Record<string, string | number | boolean>,
   sampleRate?: number
 ) {
+  if (!diagnosticsEnabled) return;
   const last = lastMetricValues.get(name);
   if (last === value) return; // no cambió → no mandar
   lastMetricValues.set(name, value);
   metricGauge(name, value, tags, sampleRate);
-}
-
-export function metricCounterOnce(
-  name: string,
-  tags?: Record<string, string | number | boolean>,
-  sampleRate?: number
-) {
-  const key = `${name}_counter_once`;
-  if (lastMetricValues.has(key)) return; // sólo se envía 1 vez
-  lastMetricValues.set(key, true);
-  metricCounter(name, 1, tags, sampleRate);
 }

@@ -6,11 +6,11 @@ import {useGame} from "contexts/GameContext";
 
 import OpponentList from "./OpponentList";
 interface OpponentSectionProps {
-  localUsername: string;
+  localUserKey: string;
   maxUsers: number;
 }
 
-function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
+function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
   const [countPositions, setCountPositions] = useState<{
     list: GameUser[];
     count: number;
@@ -25,11 +25,13 @@ function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
     if (
       !checkOrderArray(
         countPositions.list,
-        game.listUsers.sort((a, b) => (b.clicks || 0) - (a.clicks || 0))
+        [...game.listUsers].sort((a, b) => (b.clicks || 0) - (a.clicks || 0))
       )
     ) {
       setCountPositions((prev) => ({
-        list: game.listUsers.sort((a, b) => (b.clicks || 0) - (a.clicks || 0)),
+        list: [...game.listUsers].sort(
+          (a, b) => (b.clicks || 0) - (a.clicks || 0)
+        ),
         count: prev.count + 1
       }));
     }
@@ -63,7 +65,7 @@ function OpponentSection({localUsername, maxUsers}: OpponentSectionProps) {
         <div className="col-10">
           <OpponentList
             countPositions={countPositions}
-            localUsername={localUsername}
+            localUserKey={localUserKey}
           />
         </div>
         <div className="col-2">

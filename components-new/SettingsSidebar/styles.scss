@@ -6,7 +6,9 @@
   right: 0;
   height: 100%;
   width: 100vw;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   pointer-events: none;
   transform: translate3d(100%, 0, 0);
   transition:

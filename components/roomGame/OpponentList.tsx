@@ -13,10 +13,10 @@ interface Props {
     count: number;
     list: GameUser[];
   };
-  localUsername: string;
+  localUserKey: string;
 }
 
-const OpponentList = ({countPositions, localUsername}: Props) => {
+const OpponentList = ({countPositions, localUserKey}: Props) => {
   const pathIdGame = useParams()?.roomGame;
   const db = getDatabase();
   const {t} = useTranslation();
@@ -27,7 +27,7 @@ const OpponentList = ({countPositions, localUsername}: Props) => {
       const userRef = ref(db, `games/${pathIdGame}/listUsers/${userKey}`);
       update(userRef, {kickOut: true}).then(() => {
         Swal.fire({
-          title: "The user has been kicked.",
+          title: t("The player was removed."),
           icon: "success",
           toast: true,
           showConfirmButton: false,
@@ -50,11 +50,11 @@ const OpponentList = ({countPositions, localUsername}: Props) => {
         <div className="visitor-container">
           <div
             className={`row row-user ${
-              localUsername === username && "local-row"
+              localUserKey === userKey && "local-row"
             }`}
           >
             <div className="col text-start">{username}</div>
-            {isHost && localUsername !== username && (
+            {isHost && userKey && localUserKey !== userKey && (
               <div
                 className="col-auto btn-kick"
                 onClick={() => {

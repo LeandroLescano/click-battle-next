@@ -1,10 +1,5 @@
-import {GameUser} from "interfaces";
-
-type WithRequired<T, K extends keyof T> = T & {[P in K]-?: T[P]};
+import type {PublicClassicRankingEntry} from "lib/ranking/publicRanking";
 
 export interface RankingListProps {
-  users: (WithRequired<GameUser, "maxScores"> & {
-    cps: number;
-    time: number;
-  })[];
+  users: PublicClassicRankingEntry[];
 }

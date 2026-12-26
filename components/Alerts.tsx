@@ -27,7 +27,7 @@ export const requestPassword = async (
     preConfirm: (pass) => {
       return sha256(pass).then((hash) => {
         if (hash !== password) {
-          Swal.showValidationMessage("Incorrect password");
+          Swal.showValidationMessage(t("Incorrect password"));
           return false;
         }
         return true;

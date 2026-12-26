@@ -1,16 +1,16 @@
 .about-container {
-  @apply p-4 text-xl font-sans container mx-auto text-balance dark:text-white;
+  @apply max-w-3xl mx-auto px-5 py-8 font-sans text-base leading-relaxed text-primary-700 dark:text-primary-50 md:text-lg break-words;
 
   & h1 {
-    @apply text-4xl py-2;
+    @apply text-3xl font-bold mb-4 mt-3 md:text-4xl;
   }
 
-  & h4 {
-    @apply mt-2 text-3xl py-2;
+  & h2 {
+    @apply mt-6 text-2xl font-semibold py-2;
   }
 
-  & h5 {
-    @apply text-2xl py-2;
+  & h3 {
+    @apply text-lg font-semibold py-2;
   }
 
   & ul {
