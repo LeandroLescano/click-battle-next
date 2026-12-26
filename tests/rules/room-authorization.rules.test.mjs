@@ -1,6 +1,6 @@
-import test from "node:test";
-import assert from "node:assert/strict";
 import {assertFails, assertSucceeds} from "@firebase/rules-unit-testing";
+import test from "node:test";
+
 import {
   cleanupRulesEnvironment,
   createRulesEnvironment,
@@ -220,4 +220,66 @@ test("users may write only their own RTDB profile", async () => {
     set(ref(rtdb("guest"), "users/guest"), {nickname: "Guest"})
   );
   await assertFails(set(ref(rtdb("guest"), "users/host"), {nickname: "Host"}));
+});
+
+const newcomer = {username: "Host", rol: "visitor", clicks: 0};
+
+test("a late join or owner metadata cannot reopen a deleted room", async () => {
+  await assertSucceeds(remove(ref(rtdb("host"), "games/room-1")));
+  await assertFails(
+    set(ref(rtdb("late"), "games/room-1/listUsers/late"), newcomer)
+  );
+  await assertFails(
+    set(ref(rtdb("host"), "games/room-1/ownerUser"), {
+      key: "host",
+      username: "Host"
+    })
+  );
+  await assertSucceeds(
+    remove(ref(rtdb("late"), "games/room-1/listUsers/late"))
+  );
+});
+
+test("an atomic host and a same-name guest use distinct identities", async () => {
+  await seedRoom(null);
+  const base = room();
+  delete base.reactionCurrentRoundId;
+  delete base.reactionRounds;
+  const initial = {
+    ...base,
+    gameMode: "classic-speed",
+    modeSettings: {gameMode: "classic-speed", config: {}},
+    listUsers: {host: base.listUsers.host}
+  };
+  await assertSucceeds(set(ref(rtdb("host"), "games/room-1"), initial));
+  const member = ref(rtdb("second"), "games/room-1/listUsers/second");
+  await assertFails(set(member, {...newcomer, rol: "owner"}));
+  await assertFails(set(member, {...newcomer, key: "host"}));
+  await assertSucceeds(set(member, {...newcomer, key: "second"}));
+  await assertSucceeds(update(member, {clicks: 1}));
+  await assertFails(update(member, {rol: "owner"}));
+  await assertSucceeds(remove(member));
+  await assertSucceeds(set(member, newcomer));
+});
+
+test("a room marked for cleanup cannot acquire a new participant", async () => {
+  await seedRoom({cleanupTombstone: {closedAt: 1, version: 1}});
+  await assertFails(
+    set(ref(rtdb("late"), "games/room-1/listUsers/late"), newcomer)
+  );
+});
+
+test("a room without a mode keeps legacy classic inputs and rejects input from removed guests", async () => {
+  const old = room();
+  delete old.gameMode;
+  await seedRoom(old);
+  const clicks = ref(rtdb("guest"), "games/room-1/listUsers/guest/clicks");
+  await assertSucceeds(set(clicks, 1));
+  await assertSucceeds(
+    set(ref(rtdb("host"), "games/room-1/listUsers/guest/kickOut"), true)
+  );
+  await assertFails(set(clicks, 2));
+  await assertSucceeds(
+    remove(ref(rtdb("guest"), "games/room-1/listUsers/guest"))
+  );
 });
