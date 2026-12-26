@@ -1,11 +1,9 @@
 import {
   DataSnapshot,
   getDatabase,
-  onDisconnect,
   onValue,
   ref,
   remove,
-  serverTimestamp,
   set,
   Unsubscribe
 } from "@firebase/database";
@@ -25,17 +23,9 @@ import {UseRoomGameReturn} from "interfaces/RoomGame";
 import {RoomStats} from "interfaces/RoomStats";
 import {roomWait, waitParameters} from "lib/analytics/roomWait";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
-import {
-  bootstrapLegacyHostLease,
-  clearHostDisconnectSignal,
-  getHostDisconnectSignalPath,
-  HOST_LEASE_HEARTBEAT_MS,
-  replaceHostLeaseSession,
-  renewHostLease
-} from "lib/game/hostLease";
 import {assessRoomLifecycle} from "lib/game/hostPresence";
-import {getHostSession} from "lib/game/hostSession";
 import {readInvitationPassword} from "lib/game/invitation";
+import {watchRoomPresence} from "lib/game/roomPresence";
 import {
   estimateServerNow,
   useServerTimeOffset
@@ -94,7 +84,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
   });
   const flagEnter = useRef(false);
   const readyRoomRef = useRef<string | null>(null);
-  const hostHeartbeatIntervalRef = useRef<number | null>(null);
+  const presence = useRef<ReturnType<typeof watchRoomPresence> | null>(null);
   const staleHostRemovalTimeoutRef = useRef<number | null>(null);
   const serverTimeOffsetRef = useRef(0);
   const [error, setError] = useState<Error | null>(null);
@@ -117,58 +107,17 @@ export const useRoomGame = (): UseRoomGameReturn => {
     latestGameRef.current = currentGame;
   }, [currentGame]);
 
-  const stopHostHeartbeat = useCallback(() => {
-    if (hostHeartbeatIntervalRef.current !== null) {
-      window.clearInterval(hostHeartbeatIntervalRef.current);
-      hostHeartbeatIntervalRef.current = null;
-    }
-  }, []);
-
   useEffect(() => {
-    if (!isAuthenticated || !gUser?.uid || !currentGame.key) {
-      return;
-    }
-
-    const userPath = `games/${currentGame.key}/listUsers/${gUser.uid}`;
-
-    if (gUser.uid === currentGame.ownerUser.key) {
-      const sessionId = getHostSession(currentGame.key, gUser.uid);
-      const signalRef = ref(
-        db,
-        getHostDisconnectSignalPath(currentGame.key, sessionId)
-      );
-      const disconnect = onDisconnect(signalRef);
-
-      clearHostDisconnectSignal(db, currentGame.key, sessionId).catch(
-        console.error
-      );
-
-      disconnect
-        .cancel()
-        .then(() =>
-          disconnect.set({
-            disconnectedAt: serverTimestamp()
-          })
-        )
-        .catch(console.error);
-
-      return () => {
-        disconnect.cancel().catch(console.error);
-      };
-    }
-
-    onDisconnect(ref(db, userPath)).remove().catch(console.error);
-
+    if (!gUser?.uid || !isAuthenticated || !gameID) return;
+    const active = watchRoomPresence(db, gameID, gUser.uid, (path) =>
+      router.replace(path)
+    );
+    presence.current = active;
     return () => {
-      remove(ref(db, userPath)).catch(console.error);
+      presence.current = null;
+      active.stop();
     };
-  }, [
-    currentGame.key,
-    currentGame.ownerUser.key,
-    db,
-    gUser?.uid,
-    isAuthenticated
-  ]);
+  }, [db, gameID, gUser?.uid, isAuthenticated, router]);
 
   // A query change (e.g. scrubbing the invitation from the address bar)
   // can resubscribe to the same room. Resetting the game on every resubscribe
@@ -224,98 +173,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
       );
     };
 
-    const syncHostLeaseOwnership = async (
-      rawRoom: RawRoomSnapshot,
-      parsedIsHost: boolean
-    ) => {
-      if (!parsedIsHost || !gUser?.uid || !rawRoom) {
-        stopHostHeartbeat();
-        return;
-      }
-
-      const sessionId = getHostSession(gameID, gUser.uid);
-      const rawLease =
-        rawRoom.hostLease && typeof rawRoom.hostLease === "object"
-          ? (rawRoom.hostLease as {
-              ownerId?: unknown;
-              sessionId?: unknown;
-            })
-          : null;
-
-      if (!rawLease) {
-        bootstrapLegacyHostLease(db, gameID, gUser.uid, sessionId).catch(
-          console.error
-        );
-        stopHostHeartbeat();
-        return;
-      }
-
-      if (rawLease.ownerId !== gUser.uid) {
-        stopHostHeartbeat();
-        return;
-      }
-
-      if (rawLease.sessionId !== sessionId) {
-        const previousSessionId =
-          typeof rawLease.sessionId === "string" ? rawLease.sessionId : null;
-        const replacement = await replaceHostLeaseSession(
-          db,
-          gameID,
-          gUser.uid,
-          sessionId
-        ).catch((error) => {
-          console.error(error);
-          return null;
-        });
-
-        if (cancelled) return;
-        if (!replacement?.committed) {
-          stopHostHeartbeat();
-          return;
-        }
-
-        if (previousSessionId) {
-          await clearHostDisconnectSignal(db, gameID, previousSessionId).catch(
-            console.error
-          );
-        }
-
-        await clearHostDisconnectSignal(db, gameID, sessionId).catch(
-          console.error
-        );
-        if (!cancelled) stopHostHeartbeat();
-        return;
-      }
-
-      await clearHostDisconnectSignal(db, gameID, sessionId).catch(
-        console.error
-      );
-
-      if (cancelled || hostHeartbeatIntervalRef.current !== null) {
-        return;
-      }
-
-      hostHeartbeatIntervalRef.current = window.setInterval(() => {
-        renewHostLease(db, gameID, gUser.uid, sessionId)
-          .then((result) => {
-            if (cancelled) return;
-            if (!result.committed) {
-              stopHostHeartbeat();
-              return;
-            }
-
-            clearHostDisconnectSignal(db, gameID, sessionId).catch(
-              console.error
-            );
-          })
-          .catch((renewError) => {
-            if (cancelled) return;
-            console.error(renewError);
-            stopHostHeartbeat();
-          });
-      }, HOST_LEASE_HEARTBEAT_MS);
-    };
-
     const applyRoomSnapshot = (
       raw: RawRoomSnapshot,
       signalMap: DisconnectSignalMap
@@ -327,7 +184,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
       withSpan("onValue_snapshot", () => {
         if (!raw) {
           dismissPasswordPrompt();
-          stopHostHeartbeat();
+          presence.current?.stop();
           router.replace("/");
           return;
         }
@@ -335,7 +192,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
         const {parsed} = processSnapshot(raw, gameID, gUser?.uid);
 
         if (!parsed) {
-          stopHostHeartbeat();
+          presence.current?.stop();
           router.replace("/");
           return;
         }
@@ -358,10 +215,17 @@ export const useRoomGame = (): UseRoomGameReturn => {
         );
 
         scheduleLifecycleReevaluation(lifecycle.cleanupAt);
-        syncHostLeaseOwnership(raw, parsedIsHost).catch(console.error);
+        if (
+          !presence.current?.update(
+            game as Game,
+            dbLocalUser,
+            Boolean(currentLeaseSessionId && signalMap?.[currentLeaseSessionId])
+          )
+        )
+          return;
 
         if (!parsedIsHost && lifecycle.mayDelete) {
-          stopHostHeartbeat();
+          presence.current?.stop();
           router.replace("/");
           return;
         }
@@ -388,7 +252,10 @@ export const useRoomGame = (): UseRoomGameReturn => {
             reactionCurrentRoundId: nextGame.reactionCurrentRoundId ?? null,
             reactionRounds: nextGame.reactionRounds ?? {}
           });
-          if (dbLocalUser) setLocalUser(dbLocalUser);
+          if (dbLocalUser) {
+            flagEnter.current = true;
+            setLocalUser(dbLocalUser);
+          }
           setIsHost(parsedIsHost);
           if (newUserJoined) setNewUser(true);
           if (
@@ -486,7 +353,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
       cancelled = true;
       clearStaleHostRemoval();
       dismissPasswordPrompt();
-      stopHostHeartbeat();
+      presence.current?.stop();
       setError(
         reason instanceof Error ? reason : new Error("Room unavailable")
       );
@@ -525,7 +392,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
       cancelled = true;
       clearStaleHostRemoval();
       dismissPasswordPrompt();
-      stopHostHeartbeat();
       breadcrumb("lifecycle", "unsubscribe_onValue");
       unsubscribeRoom?.();
       unsubscribeSignals?.();
@@ -543,7 +409,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
     setIsHost,
     setLocalUser,
     setNewUser,
-    stopHostHeartbeat,
     t
   ]);
 
@@ -637,32 +502,15 @@ export const useRoomGame = (): UseRoomGameReturn => {
     }
 
     const roomRef = ref(db, roomPath);
-    const removeRoom = localIsHost
-      ? (() => {
-          const ownerId = gUser?.uid;
-          const sessionId =
-            ownerId && gameKey ? getHostSession(gameKey, ownerId) : null;
-
-          stopHostHeartbeat();
-
-          return onDisconnect(roomRef)
-            .cancel()
-            .then(async () => {
-              if (sessionId) {
-                await clearHostDisconnectSignal(db, gameKey, sessionId).catch(
-                  console.error
-                );
-              }
-
-              await remove(roomRef);
-            });
-        })()
-      : remove(roomRef);
+    presence.current?.stop(false);
+    const removeRoom = remove(roomRef).then(() => {
+      if (localIsHost) return remove(ref(db, "roomHostDisconnects/" + gameKey));
+    });
 
     removeRoom.catch(console.error).finally(() => {
       router.push("/");
     });
-  }, [currentGame.key, db, gUser?.uid, router, stopHostHeartbeat]);
+  }, [currentGame.key, db, gUser?.uid, router]);
 
   const handleInvite = () => {
     handleInviteUtil(isMobileDevice, t, currentGame?.settings.password);

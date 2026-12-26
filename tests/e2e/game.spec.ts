@@ -971,7 +971,11 @@ test.describe("Game", () => {
       expect(initialLease).not.toBeNull();
       expect(room?.ownerUser?.key).toBeTruthy();
 
+      // A fresh visit may reclaim an obsolete lease. An active tab must
+      // yield to a newer one (covered in room-presence.spec.ts).
+      await hostPage.page.goto("/");
       await hostPage.replaceHostLeaseSession(roomID, "obsolete-session");
+      await hostPage.page.goto("/game/" + roomID);
       await expect
         .poll(async () => (await hostPage.getHostLease(roomID))?.sessionId)
         .toBe(initialLease!.sessionId);

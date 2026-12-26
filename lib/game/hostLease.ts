@@ -114,7 +114,8 @@ export const replaceHostLeaseSession = async (
   db: Database,
   roomId: string,
   ownerId: string,
-  sessionId: string
+  sessionId: string,
+  expectedSessionId: string
 ) =>
   runTransaction(
     ref(db, getHostLeasePath(roomId)),
@@ -123,7 +124,11 @@ export const replaceHostLeaseSession = async (
         return;
       }
 
-      if (current.ownerId !== ownerId || current.sessionId === sessionId) {
+      if (
+        current.ownerId !== ownerId ||
+        current.sessionId !== expectedSessionId ||
+        current.sessionId === sessionId
+      ) {
         return;
       }
 

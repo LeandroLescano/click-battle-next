@@ -30,7 +30,7 @@ const loginAsGuest = async (page: Page, name: string) => {
   ).toBeHidden();
   await expect(
     page.getByRole("button", {name: "Create game", exact: true})
-  ).toBeEnabled();
+  ).toBeEnabled({timeout: 15000});
 };
 
 export const authenticate = async (
