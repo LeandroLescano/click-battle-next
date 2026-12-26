@@ -271,7 +271,11 @@ test("review: uses the home brand and shared gameplay/result button palette", as
   } finally {
     await page.mouse.up();
   }
-  await page.clock.runFor(5650);
+  // React schedules the retry lock after it commits the result. Let that
+  // render happen before advancing the independent 600 ms safety timer.
+  await page.clock.runFor(5000);
+  await expect(page.getByTestId("click-speed-test-retry")).toBeDisabled();
+  await page.clock.runFor(600);
   await expect(page.getByTestId("click-speed-test-challenge")).toHaveClass(
     /button-primary/
   );

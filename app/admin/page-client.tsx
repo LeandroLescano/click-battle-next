@@ -77,7 +77,7 @@ const calculateAverage = (obj1: number[], obj2: number[]): number[] => {
 };
 
 const gradientFilter = (
-  context: ScriptableContext<"line" | "bar">,
+  context: ScriptableContext<"line"> | ScriptableContext<"bar">,
   color: string
 ) => {
   if (!context.chart.chartArea) return;

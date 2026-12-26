@@ -83,11 +83,21 @@ export function filterEvent<T extends Event>(item: T): T {
 }
 
 export const privacyFilters = {
-  sendDefaultPii: false,
+  traceLifecycle: "static" as const,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: false,
+    httpBodies: [],
+    urlQueryParams: false,
+    databaseQueryData: false,
+    stackFrameVariables: false,
+    frameContextLines: 0,
+    genAI: {inputs: false, outputs: false}
+  },
   beforeBreadcrumb: filterBreadcrumb,
   beforeSend: filterEvent,
   beforeSendTransaction: filterEvent,
-  beforeSendSpan: filterSpan,
   beforeSendMetric: <T extends {attributes?: Record<string, unknown>}>(
     metric: T
   ) => ({...metric, attributes: diagnosticFields(metric.attributes)})

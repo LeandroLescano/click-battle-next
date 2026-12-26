@@ -55,6 +55,7 @@ test("diagnostics retain measurements and strip user, request, crumb, span and U
         },
         trace_id: "456",
         span_id: "123",
+        status: "ok" as const,
         start_timestamp: 0,
         timestamp: 30
       }

@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   update
 } from "firebase/database";
+import type {TFunction} from "i18next";
 import {
   useCallback,
   useEffect,
@@ -1170,7 +1171,7 @@ function getStatusPriority(status: ReactionResult["status"]) {
 
 function getResultStatus(
   player: StagePlayer,
-  t: (key: string, options?: Record<string, unknown>) => string,
+  t: TFunction,
   isRoundFinished = false
 ) {
   const inputLabel = getReactionInputLabel(player.inputType);
@@ -1190,10 +1191,7 @@ function getResultStatus(
   }
 }
 
-function getResultMsLabel(
-  player: StagePlayer,
-  t: (key: string, options?: Record<string, unknown>) => string
-) {
+function getResultMsLabel(player: StagePlayer, t: TFunction) {
   if (player.status === "valid") {
     return String(player.reactionMs ?? 0);
   }
@@ -1211,10 +1209,7 @@ function getReactionInputLabel(inputType?: ReactionInputType) {
   if (inputType === "click") return "click";
 }
 
-function getReactionSummary(
-  result: ReactionResult,
-  t: (key: string, options?: Record<string, unknown>) => string
-) {
+function getReactionSummary(result: ReactionResult, t: TFunction) {
   if (!result.inputType) {
     return t("Your reaction was n ms", {ms: result.reactionMs ?? 0});
   }

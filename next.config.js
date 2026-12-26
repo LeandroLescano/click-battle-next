@@ -5,9 +5,13 @@ const {withSentryConfig} = require("@sentry/nextjs");
 const {getRobotsHeadersForVercelEnv} = require("./lib/seo/noindexHeaders.cjs");
 
 /* eslint-disable no-undef */
+const sentryEnabled = process.env.SENTRY_ENABLED === "true";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  // The indexed HTML for Googlebot placed canonical tags after </head>.
+  // These localized tags are local lookups. Resolve them before streaming.
+  htmlLimitedBots: /.*/,
   images: {
     unoptimized: true
   },
@@ -20,7 +24,7 @@ const nextConfig = {
     messagingSenderId: process.env.MESSAGING_SENDER_ID,
     appId: process.env.APP_ID,
     measurementId: process.env.MEASUREMENT_ID,
-    SENTRY_ENABLED: process.env.SENTRY_ENABLED,
+    SENTRY_ENABLED: String(sentryEnabled),
     NEXT_PUBLIC_ADSENSE_PUBLISHER_ID:
       process.env.NEXT_PUBLIC_ADSENSE_PUBLISHER_ID,
     NEXT_PUBLIC_ADS_ENABLED: process.env.NEXT_PUBLIC_ADS_ENABLED,
@@ -36,7 +40,11 @@ const nextConfig = {
       }))
     ];
   },
-  webpack(config) {
+  webpack(config, {isServer}) {
+    // No telemetry calls run when disabled. Keep the SDK out of public chunks.
+    if (!isServer && !sentryEnabled)
+      config.resolve.alias["@sentry/nextjs$"] = false;
+
     config.ignoreWarnings = [
       ...(config.ignoreWarnings || []),
       {
@@ -51,23 +59,15 @@ const nextConfig = {
   }
 };
 
-const sentryEnabled = process.env.SENTRY_ENABLED === "true";
-
 module.exports = sentryEnabled
-  ? withSentryConfig(
-      nextConfig,
-      {
-        silent: true,
-        org: "leandro-lescano",
-        project: "click-battle"
-      },
-      {
-        widenClientFileUpload: true,
-        transpileClientSDK: true,
-        tunnelRoute: "/monitoring",
-        hideSourceMaps: true,
-        disableLogger: true,
-        automaticVercelMonitors: true
+  ? withSentryConfig(nextConfig, {
+      silent: true,
+      telemetry: false,
+      org: "leandro-lescano",
+      project: "click-battle",
+      sourcemaps: {
+        disable: !process.env.SENTRY_AUTH_TOKEN,
+        deleteSourcemapsAfterUpload: true
       }
-    )
+    })
   : nextConfig;

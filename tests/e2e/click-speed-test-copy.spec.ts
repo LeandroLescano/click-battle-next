@@ -62,7 +62,11 @@ for (const scenario of scenarios) {
       for (const text of scenario.obsolete)
         await expect(surface).not.toContainText(text);
       await page.getByTestId("click-speed-test-button").click({clickCount: 3});
-      await page.clock.runFor(5600);
+      // React schedules the retry lock after it commits the result. Let that
+      // render happen before advancing the independent 600 ms safety timer.
+      await page.clock.runFor(5000);
+      await expect(page.getByTestId("click-speed-test-retry")).toBeDisabled();
+      await page.clock.runFor(600);
       await expect(page.getByTestId("click-speed-test-score-cps")).toHaveText(
         "0.6"
       );

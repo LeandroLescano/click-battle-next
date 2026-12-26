@@ -25,7 +25,7 @@ const createI18nInstance = (language: string) => {
     .init({
       ...getOptions(language),
       resources,
-      initImmediate: false,
+      initAsync: false,
       interpolation: {
         escapeValue: false
       },

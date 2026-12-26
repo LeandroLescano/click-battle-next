@@ -4,7 +4,7 @@ import {
   metrics,
   startInactiveSpan,
   startSpan
-} from "@sentry/react";
+} from "@sentry/nextjs";
 
 export const diagnosticsEnabled = process.env.SENTRY_ENABLED === "true";
 
