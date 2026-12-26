@@ -1,4 +1,4 @@
-import type {Breadcrumb, Event} from "@sentry/nextjs";
+import type {Breadcrumb, Event, getClient} from "@sentry/nextjs";
 
 type SpanJSON = NonNullable<Event["spans"]>[number];
 
@@ -82,7 +82,31 @@ export function filterEvent<T extends Event>(item: T): T {
   return result;
 }
 
+// Sampling metadata travels outside the event. In particular, navigation
+// transactions may still contain an invitation URL even after beforeSend.
+export function filterSamplingContext(context: unknown) {
+  if (
+    context &&
+    typeof context === "object" &&
+    "transaction" in context &&
+    typeof context.transaction === "string"
+  ) {
+    context.transaction = diagnosticText(context.transaction);
+  }
+}
+
+const tracePrivacy = {
+  name: "ClickBattleTracePrivacy",
+  setup(client: NonNullable<ReturnType<typeof getClient>>) {
+    client.on("createDsc", filterSamplingContext);
+    client.on("beforeEnvelope", ([headers]) =>
+      filterSamplingContext(headers.trace)
+    );
+  }
+};
+
 export const privacyFilters = {
+  integrations: [tracePrivacy],
   traceLifecycle: "static" as const,
   dataCollection: {
     userInfo: false,

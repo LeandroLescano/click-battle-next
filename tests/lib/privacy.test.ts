@@ -4,8 +4,33 @@ import test from "node:test";
 import {
   diagnosticFields,
   filterEvent,
+  filterSamplingContext,
   privacyFilters
 } from "../../observability/privacy.ts";
+
+test("the envelope and propagated trace cannot recover private query strings", () => {
+  const context = {
+    trace_id: "t1",
+    transaction: "/game/room-abc?invite=123#pwd=hidden"
+  };
+  filterSamplingContext(context);
+  assert.deepEqual(context, {trace_id: "t1", transaction: "/game/[id]"});
+  const seen: Record<string, (arg: unknown) => void> = {};
+  const integration = privacyFilters.integrations[0];
+  integration.setup({
+    on: (key: string, callback: (arg: unknown) => void) => {
+      seen[key] = callback;
+    }
+  } as unknown as Parameters<typeof integration.setup>[0]);
+  context.transaction = "/click-speed-test?private=1";
+  seen.createDsc(context);
+  assert.equal(context.transaction, "/click-speed-test");
+  context.transaction = "/legacy/game/other?pwd=abc";
+  seen.beforeEnvelope([{trace: context}, []]);
+  assert.equal(context.transaction, "/legacy/game/[id]");
+  seen.beforeEnvelope([{}, []]);
+  filterSamplingContext(null);
+});
 
 const privateUrl =
   "https://example.org/legacy/game/raw-id?invite=old&pwd=secret#pwd=secret";
