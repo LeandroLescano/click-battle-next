@@ -7,7 +7,6 @@ import {Button} from "components-new/Button";
 import {Input} from "components-new/Input";
 import {useAuth, type AuthProviders} from "contexts/AuthContext";
 import {trackEvent} from "services/analytics";
-import {isUsernameAvailable} from "services/user";
 
 import SocialButton from "./components/SocialButton";
 
@@ -23,7 +22,8 @@ export function EntryOptions({
   const {t} = useTranslation();
   const {loading, user, signInWithProvider, signInAnonymously, createUsername} =
     useAuth();
-  const [name, setName] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const [validProfileName, setValidProfileName] = useState(false);
   const [error, setError] = useState<"length" | "taken" | "failed" | null>(
     null
   );
@@ -31,10 +31,10 @@ export function EntryOptions({
   const busy = useRef(false);
   const disabled = loading || Boolean(pending);
   const guest = entry === "lobby" || entry === "room";
-  const trimmed = name.trim();
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (disabled || busy.current) return;
+    const trimmed = field.current?.value.trim() ?? "";
     if (trimmed.length < 3 || trimmed.length > 25) {
       setError("length");
       return;
@@ -49,7 +49,10 @@ export function EntryOptions({
     };
     record("attempt");
     try {
-      if (!user && guest) await signInAnonymously();
+      const [{isUsernameAvailable}] = await Promise.all([
+        import("services/user"),
+        !user && guest ? signInAnonymously() : undefined
+      ]);
       if (!(await isUsernameAvailable(trimmed))) {
         setError("taken");
         record("unavailable");
@@ -105,10 +108,13 @@ export function EntryOptions({
             labelClassName="font-bold text-primary-600 dark:text-primary-100 text-lg"
             placeholder={t("e.g. BlueFlash")}
             type="text"
-            value={name}
-            disabled={disabled}
+            inputRef={field}
+            disabled={Boolean(pending) || (!guest && loading)}
             maxLength={25}
             autoComplete="nickname"
+            onFocus={() => {
+              void import("services/user").catch(() => {});
+            }}
             className="!mt-1 min-h-11 min-w-0 text-xl font-semibold !text-primary-700 dark:!text-white placeholder:text-primary-500 dark:placeholder:text-primary-100"
             description={
               error === "length"
@@ -119,7 +125,8 @@ export function EntryOptions({
             data-label="username"
             aria-invalid={error === "length" || error === "taken"}
             onChange={(e) => {
-              setName(e.target.value);
+              if (!guest)
+                setValidProfileName(e.target.value.trim().length >= 3);
               setError(null);
             }}
           />
@@ -139,7 +146,8 @@ export function EntryOptions({
             <Button
               className="min-h-12 flex-1 px-3 py-1 text-2xl font-extrabold"
               type="submit"
-              disabled={disabled || (!guest && trimmed.length < 3)}
+              aria-busy={disabled}
+              disabled={disabled || (!guest && !validProfileName)}
               loading={pending === "name"}
             >
               {entry === "lobby"

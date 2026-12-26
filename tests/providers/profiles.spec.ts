@@ -35,7 +35,7 @@ async function provider(page: Page, email: string) {
   await dialog
     .getByText(/add new account/i)
     .first()
-    .click();
+    .click({timeout: 15000});
   await dialog.locator("#email-input").fill(email);
   await dialog.locator("#display-name-input").fill("Demo Account");
   await dialog.locator("#sign-in").click();
@@ -98,6 +98,11 @@ test("saving an anonymous round preserves existing scores and the new duration a
       timeout: 16000
     });
     await page.getByRole("button", {name: "Go Back!"}).click();
+    // Visiting public routes after playing must keep the guest's score in memory.
+    await page.getByRole("link", {name: "How to play", exact: true}).click();
+    await page.getByRole("link", {name: "Try the Click Speed Test"}).click();
+    await expect(page.getByTestId("click-speed-test-start")).toBeVisible();
+    await page.locator("header a[href='/']").click();
     await page.getByText("Save my data").click();
     await provider(page, profile.email);
     await verifyProfile(page, profile);
@@ -428,6 +433,8 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
   } finally {
     await Promise.all(rows.map((r) => r.ref.delete()));
     await profile.ref.delete();
-    if (uid) await auth.deleteUser(uid);
+    // Deleting a linked OAuth user leaves a dangling provider entry in the
+    // local Auth emulator. Revoke the claim and let emulator shutdown drop the fixture.
+    if (uid) await auth.setCustomUserClaims(uid, null);
   }
 });

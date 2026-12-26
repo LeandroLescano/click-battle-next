@@ -119,6 +119,7 @@ test("a guest can change language before entering and use Enter without sending 
   await page.goto("/");
   const username = "SimpleGuest";
   const field = page.getByRole("textbox", {name: "Username", exact: true});
+  await expect(page.getByRole("button", {name: "Enter lobby"})).toBeEnabled();
   await field.fill("   ");
   await field.press("Enter");
   await expect(
@@ -221,4 +222,97 @@ test("unavailable browser preferences do not block guest sign-in and sign-out", 
   await page.getByRole("button", {name: "Log out", exact: true}).click();
   await expect(enter).toBeEnabled();
   expect(errors).toEqual([]);
+});
+
+test("a direct solo test waits for an invitation to the lobby before loading player data", async ({
+  page,
+  baseURL
+}) => {
+  await restrictToLocalEmulators(page, baseURL);
+  await observeAnalytics(page);
+  const connections: string[] = [];
+  const record = (url: string) => {
+    const {port} = new URL(url);
+    if (["9000", "9099", "8080"].includes(port)) connections.push(port);
+  };
+  page.on("request", (request) => record(request.url()));
+  page.on("websocket", (socket) => record(socket.url()));
+  await page.goto("/click-speed-test");
+  await page.getByTestId("click-speed-test-start").click();
+  await page.getByTestId("click-speed-test-button").click();
+  const challenge = page.getByTestId("click-speed-test-challenge");
+  await expect(challenge).toBeVisible({timeout: 10000});
+  expect(connections).toEqual([]);
+  await challenge.click();
+  await expect(page.getByRole("button", {name: "Enter lobby"})).toBeEnabled();
+  await expect
+    .poll(async () => (await readAnalytics(page)).map((event) => event.name))
+    .toEqual([
+      "click_speed_test_view",
+      "click_speed_test_start",
+      "click_speed_test_complete",
+      "click_speed_test_challenge_click",
+      "click_speed_test_lobby_view"
+    ]);
+  await page
+    .getByRole("textbox", {name: "Username", exact: true})
+    .fill("SoloPlayer");
+  await page.getByRole("button", {name: "Enter lobby"}).click();
+  await expect(
+    page.getByRole("button", {name: "Create game", exact: true})
+  ).toBeEnabled();
+  expect(connections).toContain("9099");
+});
+
+test("the missing-page pointer pauses and resumes with reduced motion", async ({
+  page
+}) => {
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await page.goto("/no-such-game");
+  const pointer = page.locator(".missing-page-pointer");
+  await expect(pointer).toBeAttached();
+  await expect(pointer).toBeHidden();
+  await page.emulateMedia({reducedMotion: "no-preference"});
+  await expect(pointer).toBeVisible();
+  await expect(pointer).toHaveCSS("animation-name", "missing-page-move");
+  await page.emulateMedia({reducedMotion: "reduce"});
+  await expect(pointer).toHaveCSS("animation-name", "none");
+  await expect(pointer).toBeHidden();
+});
+
+test("a visitor can type before hydration without losing the name or putting it in the URL", async ({
+  page,
+  baseURL
+}) => {
+  await restrictToLocalEmulators(page, baseURL);
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/_next/**/*.js*", async (route) => {
+    await hold;
+    await route.continue();
+  });
+  const field = page.getByRole("textbox", {name: "Username", exact: true});
+  const submit = page.getByRole("button", {name: "Enter lobby", exact: true});
+  try {
+    await page.goto("/", {waitUntil: "commit"});
+    await field.fill("EarlyPilot");
+    await expect(submit).toBeDisabled();
+    await field.press("Enter");
+    await expect(page).toHaveURL(new URL("/", baseURL).href);
+  } finally {
+    release();
+  }
+  await expect(submit).toBeEnabled({timeout: 20000});
+  await expect(field).toHaveValue("EarlyPilot");
+  await field.press("Enter");
+  await expect(
+    page.getByRole("button", {name: "Create game", exact: true})
+  ).toBeEnabled();
+  await page.getByRole("button", {name: "Profile", exact: true}).click();
+  await expect(
+    page.getByRole("dialog").getByLabel("Username", {exact: true})
+  ).toHaveValue("EarlyPilot");
+  expect(page.url()).not.toContain("EarlyPilot");
 });

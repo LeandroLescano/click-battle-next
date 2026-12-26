@@ -13,7 +13,6 @@ import {CardGame} from "components-new/CardGame";
 import {CardGameAd} from "components-new/CardGameAd";
 import {CreateSection} from "components-new/CreateSection";
 import {Footer} from "components-new/Footer";
-import {GuestHome} from "components-new/GuestHome";
 import {Header} from "components-new/Header";
 import {NotificationModal} from "components-new/NotificationModal";
 import {NotificationType} from "components-new/NotificationModal/types";
@@ -48,7 +47,7 @@ const Home = () => {
   const router = useRouter();
   const params = useSearchParams();
   const db = getDatabase();
-  const {gameUser, user, loading} = useAuth();
+  const {gameUser, user} = useAuth();
   const {resetGame, setGame, setHasEnteredPassword} = useGame();
   const {offsetMs: serverTimeOffset} = useServerTimeOffset();
   const {t} = useTranslation();
@@ -80,14 +79,6 @@ const Home = () => {
       });
     }
   }, []);
-
-  useEffect(() => {
-    if (params.get("entry_point") !== "click_speed_test") return;
-
-    trackEvent("click_speed_test_lobby_view", {
-      entry_point: "click_speed_test"
-    });
-  }, [params]);
 
   useEffect(() => {
     let mounted = true;
@@ -383,9 +374,6 @@ const Home = () => {
       }
     }
   };
-
-  if (loading || !user || (user.isAnonymous && !gameUser?.username))
-    return <GuestHome />;
 
   return (
     <main>

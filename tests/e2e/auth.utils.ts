@@ -9,6 +9,10 @@ export const restrictToLocalEmulators = async (
   if (!baseURL || !local(new URL(baseURL)))
     throw new Error("Player tests require local Firebase emulators.");
   // Even a local production build can point at real authentication services.
+  await page.routeWebSocket(
+    (url) => !local(url),
+    (socket) => socket.close()
+  );
   await page.route(
     (url) => !local(url),
     (route) => route.abort()

@@ -15,11 +15,8 @@ import {
   TwitterAuthProvider,
   GithubAuthProvider,
   linkWithCredential,
-  connectAuthEmulator,
   updateProfile
 } from "firebase/auth";
-import {connectDatabaseEmulator, getDatabase} from "firebase/database";
-import {connectFirestoreEmulator, getFirestore} from "firebase/firestore";
 import React, {
   useState,
   useEffect,
@@ -28,13 +25,12 @@ import React, {
   useRef
 } from "react";
 import {useTranslation} from "react-i18next";
-import Swal from "sweetalert2";
+import type {SweetAlertOptions} from "sweetalert2";
 
 import {useTheme} from "contexts/ThemeContext";
 import {clearOldProfileCache, setPreference} from "lib/browser/preferences";
 import {firebaseConfig} from "resources/config";
-import {initializeSiteMeasurement, trackEvent} from "services/analytics";
-import {loadAccount, updateUser} from "services/user";
+import {trackEvent} from "services/analytics";
 
 export type AuthProviders = keyof typeof AUTH_PROVIDERS;
 
@@ -74,17 +70,23 @@ interface Props {
   children: JSX.Element;
 }
 
-if (process.env.NODE_ENV === "development") {
-  const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+async function showSignInNotice(message: SweetAlertOptions) {
   try {
-    connectAuthEmulator(getAuth(app), "http://localhost:9099", {
-      disableWarnings: true
-    });
-    connectFirestoreEmulator(getFirestore(app), "localhost", 8080);
-    connectDatabaseEmulator(getDatabase(app), "localhost", 9000);
-  } catch (error) {
-    console.log({error});
+    const {default: Swal} = await import("sweetalert2");
+    await Swal.fire(message);
+  } catch {
+    if (typeof message.title === "string") window.alert(message.title);
   }
+}
+
+if (process.env.NODE_ENV === "development" && typeof window !== "undefined") {
+  // This must finish synchronously before components can read the databases.
+  // Static SDK imports here register both databases on production entry.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports, @typescript-eslint/no-var-requires
+  const local: typeof import("resources/emulators") = require("resources/emulators");
+  local.connectPlayerEmulators(
+    getApps().length ? getApp() : initializeApp(firebaseConfig)
+  );
 }
 
 export function AuthProvider({children}: Props) {
@@ -103,10 +105,6 @@ function useAuthProvider(): AuthContextState {
   const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
   const auth = getAuth(app);
   const {clear} = useTheme();
-
-  useEffect(() => {
-    initializeSiteMeasurement();
-  }, []);
 
   const updateGameUser = (gameUserProps: Partial<GameUser>) => {
     setGameUser((prev) => prev && {...prev, ...gameUserProps});
@@ -151,6 +149,8 @@ function useAuthProvider(): AuthContextState {
     setGameUser(undefined);
     setUser(null);
     try {
+      const {loadAccount} = await import("services/user");
+      if (auth.currentUser?.uid !== identity.uid) return;
       const {profile, created} = await loadAccount(identity, login);
       if (auth.currentUser?.uid !== identity.uid) return;
       guestToSave.current = undefined;
@@ -171,7 +171,7 @@ function useAuthProvider(): AuthContextState {
       // The previous account must not remain visible under a new identity.
       setUser(null);
       setGameUser(undefined);
-      void Swal.fire({
+      void showSignInNotice({
         title: t("Couldn't sign in. Please try again."),
         icon: "error",
         heightAuto: false
@@ -203,7 +203,7 @@ function useAuthProvider(): AuthContextState {
         try {
           await linkWithCredential(response.user, link.credential);
         } catch {
-          void Swal.fire({
+          void showSignInNotice({
             title: t("Could not link the two sign-in methods."),
             icon: "warning",
             heightAuto: false
@@ -217,7 +217,7 @@ function useAuthProvider(): AuthContextState {
         const credential = AUTH_PROVIDERS[provider].credentialFromError(error);
         const email = error.customData?.email;
         if (email && credential) pendingLink.current = {email, credential};
-        void Swal.fire({
+        void showSignInNotice({
           title: t("Sign in with your previous method to link the accounts."),
           heightAuto: false
         });
@@ -256,8 +256,11 @@ function useAuthProvider(): AuthContextState {
       return false;
     try {
       await updateProfile(account, {displayName: username});
-      if (!isAnonymously && gameUser?.key)
+      if (!isAnonymously && gameUser?.key) {
+        const {updateUser} = await import("services/user");
+        if (auth.currentUser?.uid !== account.uid) return false;
         await updateUser(gameUser.key, {username});
+      }
       if (auth.currentUser?.uid !== account.uid) return false;
       setGameUser((prev) => ({...prev, username}));
       trackEvent("login", {action: "login", isAnonymously});

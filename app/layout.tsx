@@ -4,9 +4,7 @@ import localFont from "next/font/local";
 import React, {ReactNode, Suspense} from "react";
 
 import {Loading} from "components-new/Loading";
-import {UsernameModal} from "components-new/UsernameModal";
-import {AuthProvider} from "contexts/AuthContext";
-import {GameProvider} from "contexts/GameContext";
+import {SessionBoundary} from "contexts/SessionBoundary";
 import {ThemeProvider} from "contexts/ThemeContext";
 import {I18nProvider} from "i18n/i18n-context";
 import {detectLanguage} from "i18n/server";
@@ -63,14 +61,9 @@ export default async function Layout({children}: Props) {
         </head>
         <body>
           <ThemeProvider>
-            <AuthProvider>
-              <GameProvider>
-                <Suspense fallback={<Loading />}>
-                  {children}
-                  <UsernameModal />
-                </Suspense>
-              </GameProvider>
-            </AuthProvider>
+            <Suspense fallback={<Loading />}>
+              <SessionBoundary>{children}</SessionBoundary>
+            </Suspense>
           </ThemeProvider>
         </body>
       </html>

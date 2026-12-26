@@ -15,7 +15,7 @@ export function Loading() {
         unoptimized
         className="h-auto w-[min(35vw,30dvh,144px)] motion-safe:animate-pulse"
       />
-      <span className="sr-only">{t("Loading…")}</span>
+      <span className="sr-only">{t("Loading...")}</span>
     </div>
   );
 }

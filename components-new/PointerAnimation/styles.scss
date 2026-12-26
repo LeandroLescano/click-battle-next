@@ -6,8 +6,8 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .missing-page-pointer[data-active] {
-    transition: transform 400ms ease;
+  .missing-page-pointer {
+    animation: missing-page-move 6s ease-in-out infinite;
     img {
       animation: missing-page-click 1500ms ease infinite;
     }
@@ -16,6 +16,26 @@
     }
   }
 }
+@keyframes missing-page-move {
+  0%,
+  18%,
+  100% {
+    transform: translate(10vw, 12dvh);
+  }
+  25%,
+  43% {
+    transform: translate(max(0px, 90vw - 100px), 6dvh);
+  }
+  50%,
+  68% {
+    transform: translate(max(0px, 82vw - 100px), max(0px, 94dvh - 140px));
+  }
+  75%,
+  93% {
+    transform: translate(7vw, max(0px, 84dvh - 140px));
+  }
+}
+
 @keyframes missing-page-click {
   0%,
   28%,

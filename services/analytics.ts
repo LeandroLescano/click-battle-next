@@ -3,13 +3,14 @@ import {
   logEvent,
   type Analytics
 } from "firebase/analytics";
-import {getApp} from "firebase/app";
+import {getApp, getApps, initializeApp} from "firebase/app";
 
 import {
   isProductionSite,
   measurementParams,
   measurementUrl
 } from "lib/analytics/measurement";
+import {firebaseConfig} from "resources/config";
 
 let analytics: Analytics | undefined;
 
@@ -31,7 +32,8 @@ const pageDetails = () => ({
 export function initializeSiteMeasurement() {
   if (!analytics && canMeasure()) {
     try {
-      analytics = initializeAnalytics(getApp(), {config: pageDetails()});
+      const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      analytics = initializeAnalytics(app, {config: pageDetails()});
     } catch {
       /* The SDK may be unavailable. */
     }

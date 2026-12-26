@@ -1,14 +1,10 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
 import {ButtonLink} from "components-new/Button/ButtonLink";
-
-const PointerAnimation = dynamic(
-  () => import("../components-new/PointerAnimation")
-);
+import PointerAnimation from "components-new/PointerAnimation";
 
 const NotFound = () => {
   const {t} = useTranslation();

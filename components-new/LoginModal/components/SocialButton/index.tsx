@@ -21,7 +21,13 @@ const SocialButton = ({variant, onClick, disabled}: SocialButtonProps) => {
       onClick={onClick}
     >
       <div className="login-button-icon flex justify-center items-center">
-        <Image alt="" src={`/icons/${variant}.svg`} width={40} height={40} />
+        <Image
+          alt=""
+          src={`/icons/${variant}.svg`}
+          width={40}
+          height={40}
+          className="size-full object-contain"
+        />
       </div>
     </button>
   );
