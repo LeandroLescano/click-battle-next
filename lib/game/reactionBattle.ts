@@ -9,6 +9,8 @@ import {
   ReactionTransitionTarget
 } from "interfaces";
 
+import {compareReactionTimes} from "./compatReactionSummary";
+
 export const DEFAULT_REACTION_WINDOW_MS = 1500;
 export const DEFAULT_REACTION_SYNC_BUFFER_MS = 1200;
 export const MIN_REACTION_DELAY_MS = 1200;
@@ -170,27 +172,6 @@ export const buildReactionResultList = (
     );
   });
 
-const compareReactionResults = (
-  left: ReactionResult,
-  right: ReactionResult
-) => {
-  const leftScore = left.reactionMs ?? Number.POSITIVE_INFINITY;
-  const rightScore = right.reactionMs ?? Number.POSITIVE_INFINITY;
-
-  if (leftScore !== rightScore) {
-    return leftScore - rightScore;
-  }
-
-  const leftClickedAt = left.clickedAt ?? Number.POSITIVE_INFINITY;
-  const rightClickedAt = right.clickedAt ?? Number.POSITIVE_INFINITY;
-
-  if (leftClickedAt !== rightClickedAt) {
-    return leftClickedAt - rightClickedAt;
-  }
-
-  return left.playerKey.localeCompare(right.playerKey);
-};
-
 export const getReactionWinner = (
   users: GameUser[],
   results: Record<string, ReactionResult> = {}
@@ -200,7 +181,7 @@ export const getReactionWinner = (
       result.status === "valid" && typeof result.reactionMs === "number"
   );
 
-  return validResults.sort(compareReactionResults)[0] ?? null;
+  return validResults.sort(compareReactionTimes)[0] ?? null;
 };
 
 export const haveAllPlayersReacted = (

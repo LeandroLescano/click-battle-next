@@ -23,6 +23,7 @@ export interface RoomStats {
 
 export interface GamePlayed {
   roundId?: string;
+  eligible?: boolean;
   numberOfUsers: number;
   maxClicks: number;
   timer: number;

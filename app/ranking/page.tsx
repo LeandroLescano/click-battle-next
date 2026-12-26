@@ -18,8 +18,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 const loadReactionRanking = unstable_cache(
-  async () => buildPublicReactionRanking(await getRankingRooms(getFirestore())),
-  ["public-reaction-ranking"],
+  async () => ({
+    entries: buildPublicReactionRanking(await getRankingRooms(getFirestore())),
+    lastUpdate: new Date()
+  }),
+  ["public-reaction-ranking-v2"],
   {revalidate: 3600}
 );
 
@@ -28,12 +31,16 @@ const RankingWrapper = async () => {
     loadClassicRanking(),
     loadReactionRanking()
   ]);
-  const rankings = {"classic-speed": users, reaction};
+  const rankings = {"classic-speed": users, reaction: reaction.entries};
 
   return (
     <>
       <AdsenseScript />
-      <Ranking rankings={rankings} lastUpdate={lastUpdate} />
+      <Ranking
+        rankings={rankings}
+        lastUpdate={lastUpdate}
+        reactionUpdatedAt={reaction.lastUpdate}
+      />
     </>
   );
 };

@@ -13,7 +13,11 @@ import {RankingList} from "./components/RankingList";
 import {RankingMode, RankingProps} from "./types";
 import {UpdatedAt} from "./UpdatedAt";
 
-export const Ranking = ({lastUpdate, rankings}: RankingProps) => {
+export const Ranking = ({
+  lastUpdate,
+  reactionUpdatedAt,
+  rankings
+}: RankingProps) => {
   const {t} = useTranslation();
   const [selectedMode, setSelectedMode] =
     useState<RankingMode>("classic-speed");
@@ -51,10 +55,19 @@ export const Ranking = ({lastUpdate, rankings}: RankingProps) => {
             {activeMeta.title}
           </h1>
           <p className="text-lg font-semibold text-primary-600 dark:text-primary-100 md:text-3xl">
-            {t("Last update")}: <UpdatedAt date={lastUpdate} />
+            {t("Last update")}:{" "}
+            <UpdatedAt
+              date={
+                selectedMode === "reaction" ? reactionUpdatedAt : lastUpdate
+              }
+            />
           </p>
           <p className="max-w-[42rem] text-sm font-semibold text-primary-600 dark:text-primary-100 md:text-xl">
-            {t("See who leads Classic Speed and Reaction Battle right now.")}
+            {selectedMode === "reaction"
+              ? t(
+                  "Reaction times are measured on each player's device. Results are for fun."
+                )
+              : t("See who leads Classic Speed and Reaction Battle right now.")}
           </p>
         </div>
 

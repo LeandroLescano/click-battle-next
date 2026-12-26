@@ -27,6 +27,10 @@ import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {ReactionInputType, ReactionResult, RoomStats} from "interfaces";
 import {
+  canRankReaction,
+  compareReactionTimes
+} from "lib/game/compatReactionSummary";
+import {
   DEFAULT_REACTION_SYNC_BUFFER_MS,
   MAX_REACTION_DELAY_MS,
   MIN_REACTION_DELAY_MS,
@@ -142,6 +146,8 @@ const ReactionBattle = ({
             return leftPriority - rightPriority;
           }
 
+          if (left.status === "valid" && right.status === "valid")
+            return compareReactionTimes(left, right);
           return left.username.localeCompare(right.username);
         }
       ),
@@ -252,7 +258,11 @@ const ReactionBattle = ({
       ...(winner?.username ? {winnerUsername: winner.username} : {})
     };
 
-    if (roomStats) recordCompletedRound(roomStats.current, gamePlayed);
+    if (roomStats)
+      recordCompletedRound(roomStats.current, {
+        ...gamePlayed,
+        eligible: canRankReaction(gamePlayed)
+      });
   }, [
     activeRoundId,
     session?.syncBufferMs,

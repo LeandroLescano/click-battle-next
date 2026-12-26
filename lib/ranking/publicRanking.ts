@@ -1,5 +1,10 @@
 import type {GameMode} from "@leandrolescano/click-battle-core";
 
+import {
+  canRankReaction,
+  type ReactionRoundSummary
+} from "../game/compatReactionSummary.ts";
+
 export interface PublicClassicRankingEntry {
   key: string;
   username: string;
@@ -20,14 +25,16 @@ export type PublicRankingEntry =
   PublicClassicRankingEntry | PublicReactionRankingEntry;
 
 export interface ReactionRankingRoom {
-  gamesPlayed?: Array<{
-    gameMode?: GameMode;
-    eligible?: boolean;
-    reactionWindowMs?: number;
-    winnerMetric?: "clicks" | "reactionMs";
-    winnerScore?: number | null;
-    winnerUsername?: string;
-  }>;
+  gamesPlayed?: Array<
+    ReactionRoundSummary & {
+      gameMode?: GameMode;
+      eligible?: boolean;
+      reactionWindowMs?: number;
+      winnerMetric?: "clicks" | "reactionMs";
+      winnerScore?: number | null;
+      winnerUsername?: string;
+    }
+  >;
 }
 
 type ClassicRankingRowData = Pick<
@@ -54,6 +61,7 @@ export const buildPublicReactionRanking = (
 
   rooms.forEach((room) => {
     if (!Array.isArray(room?.gamesPlayed)) return;
+    const seen = new Set<string>();
     room.gamesPlayed.forEach((game) => {
       if (
         !game ||
@@ -72,11 +80,18 @@ export const buildPublicReactionRanking = (
       const reactionWindowMs = game.reactionWindowMs;
 
       if (
-        reactionMs < 100 ||
+        game.winnerScore < 100 ||
         (reactionWindowMs !== undefined &&
-          (!Number.isFinite(reactionWindowMs) || reactionMs > reactionWindowMs))
+          (!Number.isFinite(reactionWindowMs) ||
+            game.winnerScore > reactionWindowMs))
       ) {
         return;
+      }
+      // Current clients send a full summary. Earlier explicit approvals lack a
+      // round id. Never infer eligibility for records that were not marked.
+      if (game.roundId !== undefined) {
+        if (!canRankReaction(game) || seen.has(game.roundId)) return;
+        seen.add(game.roundId);
       }
       const entry = reactionMap.get(game.winnerUsername);
 

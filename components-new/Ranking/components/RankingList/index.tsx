@@ -124,7 +124,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
                 : `${entry.cps} cps (${entry.time}s)`;
             const metaLabel =
               entry.mode === "reaction"
-                ? `${entry.roundsWon} ${t("wins")}`
+                ? `${entry.roundsWon} ${entry.roundsWon === 1 ? t("win") : t("wins")}`
                 : null;
 
             return (

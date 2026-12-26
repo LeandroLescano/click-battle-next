@@ -292,7 +292,15 @@ test.describe("Game", () => {
         roundsPlayed: 1,
         hadAnyGame: true,
         gamesPlayed: [
-          {gameMode: "reaction", winnerUsername: "guestuser1", falseStarts: 1}
+          {
+            gameMode: "reaction",
+            winnerUsername: "guestuser1",
+            falseStarts: 1,
+            eligible: true,
+            validReactions: 1,
+            noReactions: 0,
+            numberOfUsers: 2
+          }
         ]
       });
     await hostPage.page.close();
