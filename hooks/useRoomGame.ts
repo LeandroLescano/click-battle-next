@@ -458,12 +458,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
     }
   };
 
-  const handleUserPasswordSubmit = async (password: string) => {
-    if (currentGame?.settings.password === password) {
-      setHasEnteredPassword(true);
-    }
-  };
-
   const handleBackNavigation = useCallback(() => {
     const gameKey = latestGameRef.current.key || currentGame.key;
 
@@ -522,12 +516,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
     isHost,
     roomStats,
     serverTimeOffset,
-    isRoomFull: currentGame.listUsers.length >= currentGame.settings.maxUsers,
-    kickedOut: false,
-    needsPassword: !!currentGame.settings.password && !hasEnteredPassword,
-    newUserJoined: false,
-    hasEnteredPassword: hasEnteredPassword || false,
-    handleUserPasswordSubmit,
     handleBackNavigation,
     handleInvite,
     error

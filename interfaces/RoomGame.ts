@@ -32,13 +32,6 @@ export interface UseRoomGameReturn {
   localUser: GameUser;
   isHost: boolean;
   roomStats: React.MutableRefObject<RoomStats>;
-  isRoomFull: boolean;
-  kickedOut: boolean;
-  needsPassword: boolean;
-  newUserJoined: boolean;
-  hasEnteredPassword: boolean;
-
-  handleUserPasswordSubmit: (password: string) => Promise<void>;
   handleBackNavigation: () => void;
   handleInvite: () => void;
 

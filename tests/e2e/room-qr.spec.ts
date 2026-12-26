@@ -15,6 +15,16 @@ const qrEvents = async (page: Page, event = "invite_result") =>
 async function decode(page: Page) {
   const code = panel(page).getByRole("img", {name: "QR code for this room"});
   await expect(code).toBeInViewport({ratio: 0.99});
+  // The encoder paints after the canvas mounts. Its quiet zone starts
+  // transparent and turns opaque white in the same pass as the modules.
+  await expect
+    .poll(() =>
+      code.evaluate(
+        (el: HTMLCanvasElement) =>
+          el.getContext("2d")?.getImageData(0, 0, 1, 1).data[3]
+      )
+    )
+    .toBe(255);
   const image = await code.evaluate((el: HTMLCanvasElement) => ({
     width: el.width,
     height: el.height,

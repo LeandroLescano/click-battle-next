@@ -2,7 +2,7 @@
 
 import {GameMode, GameUser} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
-import {ReactNode, useState} from "react";
+import {ReactNode, useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
 
 import {GameHeader} from "components-new/GameHeader";
@@ -90,9 +90,7 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
     usesClassicTimer: false,
     shouldShowRoomTitle: () => true,
     getShouldCelebrate: ({currentGame, localUser}) => {
-      const reactionRound = getReactionRound(
-        currentGame as unknown as Record<string, unknown>
-      );
+      const reactionRound = getReactionRound(currentGame);
       const reactionWinner = getReactionWinner(
         currentGame.listUsers,
         reactionRound?.results
@@ -101,8 +99,7 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
       return (
         reactionRound?.status === "ended" &&
         Boolean(reactionWinner) &&
-        (reactionWinner?.playerKey === localUser.key ||
-          reactionWinner?.playerKey === localUser.username)
+        reactionWinner?.playerKey === (localUser.key || localUser.username)
       );
     },
     renderContent: ({currentGame, localUser, roomStats}) => (
@@ -117,6 +114,25 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
 
 const getModeView = (mode?: GameMode | null) =>
   modeViews[mode || DEFAULT_GAME_MODE] || modeViews[DEFAULT_GAME_MODE]!;
+
+// Keep the room subscription alive while offering an escape from a stalled connection.
+function PendingRoom() {
+  const {t} = useTranslation();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setSlow(true), 12_000);
+    return () => window.clearTimeout(id);
+  }, []);
+  return slow ? (
+    <Recovery
+      message={t("Still connecting to the room. You can wait or try again.")}
+    />
+  ) : (
+    <main>
+      <Loading />
+    </main>
+  );
+}
 
 const RoomGameClientPage = () => {
   const {t} = useTranslation();
@@ -147,6 +163,8 @@ const RoomGameClientPage = () => {
   });
 
   if (error) return <Recovery message={t("Couldn’t load this room.")} />;
+  if (authLoading || (isAuthenticated && !currentGame?.key))
+    return <PendingRoom />;
   if (roundError)
     return (
       <Recovery
@@ -158,11 +176,9 @@ const RoomGameClientPage = () => {
   return (
     <main>
       <div className="room-shell dark:text-primary-200 h-dvh flex flex-col overflow-y-auto relative">
-        {authLoading ? (
-          <Loading />
-        ) : !isAuthenticated ? (
+        {!isAuthenticated ? (
           <LoginModal />
-        ) : !currentGame?.key || !localUser.key ? (
+        ) : !localUser.key ? (
           <Loading />
         ) : (
           <>

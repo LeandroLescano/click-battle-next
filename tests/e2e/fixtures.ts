@@ -119,7 +119,9 @@ class GenericPage {
     const roomID = this.page.url().split("/").pop();
 
     if (!options?.keepInvitePrompt) {
-      const continueWaiting = this.page.getByRole("button", {
+      // The URL changes before the first live snapshot arrives.
+      await expect(invitePrompt).toBeVisible({timeout: 15000});
+      const continueWaiting = invitePrompt.getByRole("button", {
         name: "Continue waiting"
       });
       await expect(continueWaiting).toBeVisible();

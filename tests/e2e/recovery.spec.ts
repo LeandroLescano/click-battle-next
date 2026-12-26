@@ -92,6 +92,66 @@ test("a cancelled room list offers a retry instead of pretending there are no ro
   await hostPage.removeRoom(id);
 });
 
+test("a slow initial room connection recovers without a reload or a second join", async ({
+  hostPage,
+  userPage
+}) => {
+  const page = userPage.page;
+  const name = "pending-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName: name});
+  const later: Array<() => void> = [];
+  let pause = true;
+  await page.routeWebSocket(
+    (url) =>
+      ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",
+    (client) => {
+      const server = client.connectToServer();
+      client.onMessage((frame) => {
+        if (pause && typeof frame === "string" && frame.startsWith("{")) {
+          const packet = JSON.parse(frame) as {
+            t?: string;
+            d?: {a?: string; b?: {p?: string}};
+          };
+          const path = packet.d?.b?.p;
+          if (
+            packet.t === "d" &&
+            packet.d?.a === "q" &&
+            (path === "/games/" + id || path === "/games/" + id + "/")
+          ) {
+            later.push(() => server.send(frame));
+            return;
+          }
+        }
+        server.send(frame);
+      });
+    }
+  );
+  await page.goto("/game/" + id);
+  await expect.poll(() => later.length, {timeout: 10000}).toBeGreaterThan(0);
+  const stalled = page.getByRole("heading", {
+    name: "Still connecting to the room. You can wait or try again."
+  });
+  await expect(stalled).toBeVisible({timeout: 18000});
+  await expect(page.getByRole("button", {name: "Try again"})).toBeEnabled();
+  await expect(page.getByRole("link", {name: "Back to home"})).toHaveAttribute(
+    "href",
+    "/"
+  );
+  pause = false;
+  later.forEach((send) => send());
+  await expect(page.getByRole("heading", {name, exact: true})).toBeVisible({
+    timeout: 10000
+  });
+  await expect(stalled).toHaveCount(0);
+  await expect(
+    hostPage.page.getByRole("button", {name: "Start!"})
+  ).toBeEnabled();
+  expect(
+    Object.keys((await hostPage.getRoom(id))?.listUsers ?? {})
+  ).toHaveLength(2);
+  await hostPage.removeRoom(id);
+});
+
 test("a cancelled room subscription lets a guest return to the lobby", async ({
   hostPage,
   userPage
