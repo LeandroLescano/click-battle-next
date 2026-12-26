@@ -8,14 +8,9 @@ import {getRankingUsers} from "./queries";
 export const loadClassicRanking = unstable_cache(
   async () => {
     const players = await getRankingUsers(getFirestore());
-    const users = calculateRanking(players).flatMap(
-      ({key, username, cps, time}) =>
-        typeof key === "string"
-          ? [toPublicClassicRankingEntry({key, username, cps, time})]
-          : []
-    );
+    const users = calculateRanking(players).map(toPublicClassicRankingEntry);
     return {users, lastUpdate: new Date()};
   },
-  ["public-classic-ranking"],
+  ["public-classic-ranking-v2"],
   {revalidate: 3600}
 );

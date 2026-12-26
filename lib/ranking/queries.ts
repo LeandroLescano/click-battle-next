@@ -21,8 +21,13 @@ export async function getRankingUsers(
     .sort((a, b) => Buffer.compare(Buffer.from(a.id), Buffer.from(b.id)))
     .flatMap((doc) => {
       const {username, maxScores} = doc.data();
-      if (typeof username !== "string" || !Array.isArray(maxScores)) return [];
-      return [{key: doc.id, username, maxScores: mergeMaxScores(maxScores)}];
+      if (
+        typeof username !== "string" ||
+        !username.trim() ||
+        !Array.isArray(maxScores)
+      )
+        return [];
+      return [{username, maxScores: mergeMaxScores(maxScores)}];
     });
 }
 

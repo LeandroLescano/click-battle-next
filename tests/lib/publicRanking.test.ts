@@ -70,18 +70,8 @@ test("Classic public ranking serializes only allowlisted fields and preserves sc
     }
   ];
 
-  const publicRows = calculatedRows.flatMap((entry) => {
-    if (typeof entry.key !== "string") return [];
-
-    return [
-      toPublicClassicRankingEntry({
-        key: entry.key,
-        username: entry.username,
-        cps: entry.cps,
-        time: entry.time
-      })
-    ];
-  });
+  const publicRows = calculatedRows.map(toPublicClassicRankingEntry);
+  assert.ok(!JSON.stringify(publicRows).includes("uid-"));
   const serialized = JSON.parse(JSON.stringify(publicRows)) as Array<
     Record<string, unknown>
   >;
@@ -92,21 +82,21 @@ test("Classic public ranking serializes only allowlisted fields and preserves sc
   );
   assert.deepEqual(serialized, [
     {
-      key: "uid-alice",
+      key: "classic-0",
       username: "Alice",
       cps: 16.67,
       time: 3,
       mode: "classic-speed"
     },
     {
-      key: "uid-bob",
+      key: "classic-1",
       username: "Bob",
       cps: 12.5,
       time: 2,
       mode: "classic-speed"
     },
     {
-      key: "uid-carol",
+      key: "classic-2",
       username: "Carol",
       cps: 8.4,
       time: 5,
@@ -130,12 +120,12 @@ test("local Classic entry projection excludes private profile and score-history 
   );
 
   const serialized = JSON.parse(
-    JSON.stringify(toPublicClassicRankingEntry(localProfile))
+    JSON.stringify(toPublicClassicRankingEntry(localProfile, "local"))
   ) as Record<string, unknown>;
 
   assert.deepEqual(Object.keys(serialized).sort(), publicClassicKeys);
   assert.deepEqual(serialized, {
-    key: "auth-local-user",
+    key: "classic-local",
     username: "Local player",
     cps: 9.25,
     time: 4,
@@ -314,4 +304,36 @@ test("Reaction producer filters, aggregates, sorts, and excludes private source 
       username: "Zara"
     }
   ]);
+});
+
+test("corrupt room history cannot erase or contaminate valid Reaction standings", () => {
+  const valid = {
+    gameMode: "reaction",
+    eligible: true,
+    winnerMetric: "reactionMs",
+    winnerScore: 178,
+    winnerUsername: "Valid"
+  };
+  const rows = [
+    null,
+    {gamesPlayed: "bad"},
+    {
+      gamesPlayed: [
+        null,
+        {...valid, winnerScore: NaN},
+        {...valid, winnerScore: Infinity},
+        {...valid, winnerUsername: "   "},
+        {...valid, winnerUsername: {}},
+        {...valid, reactionWindowMs: "any"},
+        valid
+      ]
+    }
+  ];
+  const result = buildPublicReactionRanking(
+    rows as unknown as Parameters<typeof buildPublicReactionRanking>[0]
+  );
+  assert.equal(result.length, 1);
+  assert.equal(result[0].username, "Valid");
+  assert.equal(result[0].reactionMs, 178);
+  assert.equal(result[0].roundsWon, 1);
 });

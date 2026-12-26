@@ -35,8 +35,8 @@ test("Firestore ranking reads exclude empty lists and keep the previous tie orde
       rooms.doc("played").set({gamesPlayed: [game], privateField: true})
     ]);
     assert.deepEqual(await getRankingUsers(source), [
-      {key: "a", username: "First", maxScores: scores(50, 10)},
-      {key: "z", username: "Last", maxScores: scores(10, 2)}
+      {username: "First", maxScores: scores(50, 10)},
+      {username: "Last", maxScores: scores(10, 2)}
     ]);
     assert.deepEqual(await getRankingRooms(source), [{gamesPlayed: [game]}]);
   } finally {

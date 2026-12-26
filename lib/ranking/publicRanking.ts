@@ -32,13 +32,15 @@ export interface ReactionRankingRoom {
 
 type ClassicRankingRowData = Pick<
   PublicClassicRankingEntry,
-  "key" | "username" | "cps" | "time"
+  "username" | "cps" | "time"
 >;
 
 export const toPublicClassicRankingEntry = (
-  entry: ClassicRankingRowData
+  entry: ClassicRankingRowData,
+  index: number | "local"
 ): PublicClassicRankingEntry => ({
-  key: entry.key,
+  // Keep the internal profile and authentication identifiers out of the RSC response.
+  key: `classic-${index}`,
   username: entry.username,
   cps: entry.cps,
   time: entry.time,
@@ -51,13 +53,17 @@ export const buildPublicReactionRanking = (
   const reactionMap = new Map<string, PublicReactionRankingEntry>();
 
   rooms.forEach((room) => {
-    room.gamesPlayed?.forEach((game) => {
+    if (!Array.isArray(room?.gamesPlayed)) return;
+    room.gamesPlayed.forEach((game) => {
       if (
+        !game ||
         game.gameMode !== "reaction" ||
         game.eligible !== true ||
         game.winnerMetric !== "reactionMs" ||
         typeof game.winnerScore !== "number" ||
-        !game.winnerUsername
+        !Number.isFinite(game.winnerScore) ||
+        typeof game.winnerUsername !== "string" ||
+        !game.winnerUsername.trim()
       ) {
         return;
       }
@@ -67,7 +73,8 @@ export const buildPublicReactionRanking = (
 
       if (
         reactionMs < 100 ||
-        (typeof reactionWindowMs === "number" && reactionMs > reactionWindowMs)
+        (reactionWindowMs !== undefined &&
+          (!Number.isFinite(reactionWindowMs) || reactionMs > reactionWindowMs))
       ) {
         return;
       }

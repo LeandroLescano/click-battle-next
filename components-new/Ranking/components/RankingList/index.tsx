@@ -59,7 +59,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
     const best = scores.reduce((a, b) =>
       a.clicks / a.time >= b.clicks / b.time ? a : b
     );
-    const cps = best.clicks / best.time;
+    const cps = Math.round((best.clicks / best.time) * 100) / 100;
     if (user.isAnonymous) {
       const index = sorted.findIndex(
         (entry) => entry.mode === "classic-speed" && entry.cps <= cps
@@ -71,12 +71,14 @@ export const RankingList = ({mode, users}: RankingListProps) => {
     }
     if (sorted.some((entry) => entry.username === gameUser.username))
       return {sortedEntries: sorted};
-    const ownEntry = toPublicClassicRankingEntry({
-      key: user.uid,
-      username: gameUser.username,
-      cps,
-      time: best.time
-    });
+    const ownEntry = toPublicClassicRankingEntry(
+      {
+        username: gameUser.username,
+        cps,
+        time: best.time
+      },
+      "local"
+    );
     return {sortedEntries: sortEntries([...sorted, ownEntry], mode)};
   }, [gameUser, mode, user, users]);
 
