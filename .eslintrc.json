@@ -29,6 +29,13 @@
     "sourceType": "module"
   },
   "plugins": ["@typescript-eslint", "react", "prettier"],
+  "overrides": [
+    {
+      "files": ["check-translations.js"],
+      "env": {"node": true, "browser": false},
+      "rules": {"@typescript-eslint/no-require-imports": "off"}
+    }
+  ],
   "rules": {
     "jsx-a11y/no-noninteractive-tabindex": [
       "error",
