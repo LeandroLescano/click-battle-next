@@ -12,6 +12,7 @@ import {Game} from "interfaces";
 import {getGameModeLabel} from "lib/game/gameModes";
 
 import {InvitationCode} from "./InvitationCode";
+import {Practice} from "./Practice";
 import "./styles.scss";
 
 type Props = {
@@ -28,20 +29,23 @@ export const RoomInvitePrompt = ({
   onOpenSettings
 }: Props) => {
   const {t} = useTranslation();
-  const [view, setView] = useState<"prompt" | "qr" | null>("prompt");
+  const [view, setView] = useState<"prompt" | "qr" | "practice" | null>(
+    "prompt"
+  );
   const heading = useRef<HTMLHeadingElement>(null);
   const waiting =
     isHost && game.status === "lobby" && game.listUsers.length < 2;
   const qr = view === "qr";
+  const practicing = view === "practice";
   const dismiss = () => setView(null);
   const share = () => {
     dismiss();
     onInvite();
   };
   useEffect(() => {
-    if (!waiting && qr) setView(null);
+    if (!waiting && (qr || practicing)) setView(null);
     if (waiting && view) heading.current?.focus({preventScroll: true});
-  }, [waiting, view, qr]);
+  }, [waiting, view, qr, practicing]);
 
   return (
     <>
@@ -63,11 +67,21 @@ export const RoomInvitePrompt = ({
             QR
           </Button>
         )}
+        {waiting && (
+          <Button
+            variant="outlined"
+            className="room-invite min-h-11 px-3 text-lg md:text-xl"
+            onClick={() => setView("practice")}
+          >
+            {t("Practice")}
+          </Button>
+        )}
       </div>
+      {waiting && practicing && <Practice onClose={dismiss} />}
       <Dialog
         className="relative z-20"
         onClose={dismiss}
-        open={waiting && view !== null}
+        open={waiting && !practicing && view !== null}
       >
         <DialogBackdrop className="fixed inset-0 bg-black/55 backdrop-blur-sm" />
         <div className="fixed inset-0 flex items-start justify-center overflow-y-auto overscroll-contain p-3">
