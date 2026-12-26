@@ -21,6 +21,14 @@ Abrí [localhost:3000](http://localhost:3000). El modo de desarrollo conecta Aut
 - `tests/` contiene la cobertura por navegador, datos, autenticación y reglas. [Pruebas y publicación](TESTING.md) detalla el orden, variables, integraciones y límites.
 - `specs/` registra alcance, plan y verificación de funcionalidades.
 
+## Panel de salas
+
+El panel en `/admin` agrupa las salas guardadas por fecha local de creación. La tasa de primera partida usa todas las salas guardadas como base. La de revancha usa las que terminaron al menos una partida. Los cierres sin confirmar quedan fuera del promedio de duración.
+
+El servidor verifica la sesión antes de mostrar el panel. Acepta el atributo de Firebase Auth `clickBattleAdmin: true` o una dirección verificada de la lista de transición. Para reemplazar esa lista, configurá `CLICK_BATTLE_ADMIN_EMAILS` solo en el servidor con direcciones separadas por comas. Un valor vacío exige el atributo. Verificá el acceso con el atributo antes de dejar la lista vacía.
+
+El control del panel es independiente de las reglas de Firestore. Comprobá los permisos de lectura de las colecciones por separado, teniendo en cuenta los clientes móviles instalados.
+
 ## Entrega
 
 Usá una rama de trabajo. Verificá la vista previa y abrí el PR a `develop`. Probá la integración en [dev](https://dev.click-battle.com.ar/) antes de proponer el PR a `master`. Una vista previa puede usar servicios reales. Las pruebas que escriben necesitan emuladores o un proyecto de ensayo confirmado.

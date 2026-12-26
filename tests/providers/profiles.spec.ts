@@ -1,7 +1,12 @@
 import type {Page} from "@playwright/test";
 
 import {restrictToLocalEmulators} from "../e2e/auth.utils";
-import {test, expect, getTestAdminFirestore} from "../e2e/fixtures";
+import {
+  test,
+  expect,
+  getTestAdminAuth,
+  getTestAdminFirestore
+} from "../e2e/fixtures";
 
 const unique = () =>
   Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -325,5 +330,104 @@ test("the previous footer saves the same rating without asking for contact on hi
     await expect(page.getByRole("textbox", {name: "Comments"})).toHaveCount(0);
   } finally {
     await seed.ref.delete();
+  }
+});
+
+test("the analytics dashboard verifies permissions and shows bounded room cohorts without mixing accounts", async ({
+  page,
+  baseURL
+}) => {
+  await setup(page, baseURL);
+  const profile = await account();
+  const db = getTestAdminFirestore();
+  const auth = getTestAdminAuth();
+  const stamp = new Date(2036, 1, 29, 13);
+  const rows = [[], [2], [2, 3]].map((counts, index) => ({
+    ref: db.collection("rooms").doc(),
+    value: {
+      name: "Fixture " + index,
+      owner: "Local",
+      created: stamp,
+      ...(index !== 0 ? {removed: new Date(stamp.getTime() + 30000)} : {}),
+      maxUsersConnected: 3,
+      withPassword: false,
+      gamesPlayed: counts.map((numberOfUsers) => ({
+        numberOfUsers,
+        maxClicks: 7,
+        timer: 5
+      }))
+    }
+  }));
+  const range = "/admin?start=2036-02-29&end=2036-02-29";
+  let uid: string | undefined;
+  try {
+    await page.goto("/");
+    await provider(page, profile.email);
+    await verifyProfile(page, profile);
+    const denied = page.waitForResponse(
+      (res) => res.url().endsWith("/api/admin/session") && res.status() === 403
+    );
+    await page.goto(range);
+    await denied;
+    await expect(page).toHaveURL(new URL("/", baseURL).href);
+    const accountRecord = await auth.getUserByEmail(profile.email);
+    uid = accountRecord.uid;
+    await auth.setCustomUserClaims(uid, {clickBattleAdmin: true});
+    await page.getByRole("button", {name: "Log out"}).click();
+    await provider(page, profile.email);
+    await verifyProfile(page, profile);
+    await Promise.all(rows.map((r) => r.ref.set(r.value)));
+
+    await page.route("**/api/admin/session", (route) => route.abort(), {
+      times: 1
+    });
+    await page.goto(range);
+    await expect(
+      page.getByText("Could not verify admin access.")
+    ).toBeVisible();
+    await expect(page.getByText("Room analytics")).toHaveCount(0);
+    await page.getByRole("button", {name: "Try again"}).click();
+    const metrics = page.getByRole("region", {name: "Room metrics"});
+    await expect(metrics).toContainText("2 of 3 saved rooms finished a game", {
+      timeout: 20000
+    });
+    await expect(metrics).toContainText("66.7%");
+    await expect(metrics).toContainText(
+      "1 of 2 playing rooms finished another game"
+    );
+    await expect(metrics).toContainText("50%");
+    await expect(metrics).toContainText("2 exits measured, 1 unconfirmed");
+    await expect(metrics).toContainText("0.5 min");
+    await expect(
+      page.getByRole("row").filter({hasText: "Fixture"})
+    ).toHaveCount(3);
+    for (const [width, height] of [
+      [320, 568],
+      [1366, 768]
+    ]) {
+      await page.setViewportSize({width, height});
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
+    }
+    await page.getByRole("button", {name: "Previous period"}).click();
+    await expect(page.getByLabel("From", {exact: true})).toHaveValue(
+      "2036-02-28"
+    );
+    await expect(metrics).toContainText("0 of 0 saved rooms finished a game");
+    await expect(page.getByText("No rooms match this range.")).toBeVisible();
+    await page.getByRole("button", {name: "28 days"}).click();
+    await expect(page).not.toHaveURL(/2036/);
+    await page.goto("/admin?start=2036-02-30");
+    await expect(page.getByText(/Invalid dates/)).toBeVisible();
+    const other = await page.context().newPage();
+    await other.goto("/");
+    await other.getByRole("button", {name: "Log out"}).click();
+    await expect(page).toHaveURL(new URL("/", baseURL).href);
+    await expect(page.getByText("Room analytics")).toHaveCount(0);
+  } finally {
+    await Promise.all(rows.map((r) => r.ref.delete()));
+    await profile.ref.delete();
+    if (uid) await auth.deleteUser(uid);
   }
 });

@@ -11,6 +11,7 @@ import {
   getApps as getAdminApps,
   initializeApp as initializeAdminApp
 } from "firebase-admin/app";
+import {getAuth as getAdminAuth} from "firebase-admin/auth";
 import {getDatabase as getAdminDatabase} from "firebase-admin/database";
 import {getFirestore as getAdminFirestore} from "firebase-admin/firestore";
 
@@ -58,6 +59,11 @@ const getTestAdminApp = () => {
       "click-battle-e2e"
     )
   );
+};
+
+export const getTestAdminAuth = () => {
+  process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+  return getAdminAuth(getTestAdminApp());
 };
 
 export const getTestAdminFirestore = () => {

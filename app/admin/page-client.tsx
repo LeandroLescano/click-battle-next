@@ -17,28 +17,24 @@ import {
   BarElement,
   ArcElement
 } from "chart.js";
-import {getDatabase, onValue, ref} from "firebase/database";
-import moment from "moment";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import React, {useEffect, useMemo, useState} from "react";
+import React, {useMemo} from "react";
 import {Bar, Line, Doughnut} from "react-chartjs-2";
 
-import {Loading} from "components-new/Loading";
-import {useAuth} from "contexts/AuthContext";
-import {DesignPreference} from "interfaces/DesignPreferences";
-import {RoomStats} from "interfaces/RoomStats";
+import {
+  formatDateInput,
+  formatRoomDate,
+  previousPeriod,
+  recentPeriod,
+  resolveRoomPeriod,
+  type RoomPeriod
+} from "lib/game/adminDateRange";
+import {summarizeRooms} from "lib/game/adminRoomStats";
 import {DEFAULT_GAME_MODE, getGameModeLabelKey} from "lib/game/gameModes";
 import {getRoomGameModeBreakdown} from "lib/game/roomGameModes";
-import {getDesignPreferences} from "services/experience";
-import {getRoomStats} from "services/rooms";
-import {minutesBetween} from "utils/date";
 
 import {MetricIcon, MetricSymbol} from "./MetricIcon";
-
-const ALLOWED_EMAILS = [
-  "tatilescano11@gmail.com",
-  "leandrolescano11@gmail.com"
-];
+import {useRoomAnalytics} from "./useRoomAnalytics";
 
 ChartJS.register(
   CategoryScale,
@@ -52,19 +48,6 @@ ChartJS.register(
   Tooltip,
   Legend
 );
-
-const calculateAverage = (obj1: number[], obj2: number[]): number[] => {
-  const averages: number[] = [];
-
-  for (let i = 0; i < obj1.length; i++) {
-    const value1 = obj1[i] || 0;
-    const value2 = obj2[i] || 0;
-    const average = (value1 + value2) / 2.0;
-    averages.push(average > 0 ? average : 0.0);
-  }
-
-  return averages;
-};
 
 const gradientFilter = (
   context: ScriptableContext<"line"> | ScriptableContext<"bar">,
@@ -243,120 +226,48 @@ const chartPanelClass =
 const formatMetric = (value: number) =>
   new Intl.NumberFormat("en", {maximumFractionDigits: 1}).format(value);
 
-const formatDateInput = (date: moment.Moment) => date.format("YYYY-MM-DD");
-
-const formatRoomDate = (date: Date) => ({
-  day: moment(date).format("DD/MM/YYYY"),
-  time: moment(date).format("HH:mm")
-});
-
-const getFilterSummary = ({
-  endDate,
-  isAllRange,
-  isDefaultRange,
-  startDate
-}: {
-  endDate?: string | null;
-  isAllRange: boolean;
-  isDefaultRange: boolean;
-  startDate?: string | null;
-}) => {
-  if (isAllRange) return "All closed rooms";
-  if (isDefaultRange) return "Last 7 days";
-  if (startDate && endDate) return `${startDate} to ${endDate}`;
-  if (startDate) return `From ${startDate}`;
-  if (endDate) return `Until ${endDate}`;
-  return "Last 7 days";
-};
+const formatRate = (value: number | null) =>
+  value == null ? "—" : formatMetric(value * 100) + "%";
 
 const hasChartValues = (data: {datasets: {data: unknown[]}[]}) =>
   data.datasets.some((dataset) =>
     dataset.data.some((value) => typeof value === "number" && value > 0)
   );
 
-const AdminClientPage = () => {
-  const [rooms, setRooms] = useState<RoomStats[]>([]);
-  const [roomsError, setRoomsError] = useState<string | null>(null);
-  const [currentRooms, setCurrentRooms] = useState(0);
-  const [designPreferences, setDesignPreferences] = useState<
-    DesignPreference[]
-  >([]);
-  const {user, loading} = useAuth();
+const AdminClientPage = ({uid}: {uid: string}) => {
   const router = useRouter();
   const params = useSearchParams();
   const pathname = usePathname();
-  const startDate = params.get("start");
-  const endDate = params.get("end");
-  const isAllRange = params.get("range") === "all";
-  const defaultStartDate = formatDateInput(moment().subtract(6, "days"));
-  const defaultEndDate = formatDateInput(moment());
-  const effectiveStartDate = isAllRange
-    ? null
-    : (startDate ?? defaultStartDate);
-  const effectiveEndDate = isAllRange ? null : (endDate ?? defaultEndDate);
-  const isDefaultRange = !isAllRange && !startDate && !endDate;
-  const isAuthorized = Boolean(
-    user?.email && ALLOWED_EMAILS.includes(user.email)
+  const today = formatDateInput(new Date());
+  const {period, invalid} = useMemo(
+    () =>
+      resolveRoomPeriod(
+        params.get("start"),
+        params.get("end"),
+        params.get("range") === "all",
+        new Date(today + "T12:00:00")
+      ),
+    [params, today]
   );
-
-  useEffect(() => {
-    if (!loading && !isAuthorized) {
-      router.replace("/");
-    }
-  }, [isAuthorized, loading, router]);
-
-  useEffect(() => {
-    if (loading || !isAuthorized) {
-      return;
-    }
-
-    setRooms([]);
-    setRoomsError(null);
-    getRoomStats(effectiveStartDate, effectiveEndDate)
-      .then((rooms) => setRooms(rooms))
-      .catch((error) => {
-        console.error(error);
-        setRoomsError(
-          "Could not load room history. Check the browser console."
-        );
-      });
-    const refGames = ref(getDatabase(), `games`);
-    const unsubscribe = onValue(refGames, (snapshot) => {
-      setCurrentRooms(snapshot.size);
-    });
-    getDesignPreferences().then((designPreferences) =>
-      setDesignPreferences(designPreferences ?? [])
-    );
-
-    return unsubscribe;
-  }, [effectiveEndDate, effectiveStartDate, isAuthorized, loading]);
-
-  const todayRooms = rooms.filter((room) =>
-    moment().isSame(room.created, "day")
-  );
+  const previous = previousPeriod(period);
+  const filterSummary = period
+    ? period.start + " to " + period.end
+    : "All saved rooms";
+  const {rooms, pending, failed, retry, liveCount, preferences} =
+    useRoomAnalytics(uid, period);
+  const designPreferences = preferences ?? [];
+  const summary = useMemo(() => summarizeRooms(rooms, period), [rooms, period]);
   const allGames = rooms.flatMap((room) => room.gamesPlayed);
   const classicGames = allGames.filter(
     (game) => (game.gameMode ?? DEFAULT_GAME_MODE) === "classic-speed"
   );
   const reactionGames = allGames.filter((game) => game.gameMode === "reaction");
   const reactionGamesWithFastest = reactionGames.filter(
-    (game) => typeof game.fastestReactionMs === "number"
+    (game) =>
+      typeof game.fastestReactionMs === "number" &&
+      Number.isFinite(game.fastestReactionMs) &&
+      game.fastestReactionMs >= 0
   );
-  const todayGames = todayRooms.flatMap((room) => room.gamesPlayed);
-  const avgGamesPerRoom = rooms.length > 0 ? allGames.length / rooms.length : 0;
-  const avgPlayersPerGame =
-    allGames.length > 0
-      ? allGames.reduce((acc, game) => acc + game.numberOfUsers, 0) /
-        allGames.length
-      : 0;
-  const closedRooms = rooms.filter((room) => room.hasRecordedExit);
-  const avgRoomDurationMinutes =
-    closedRooms.length > 0
-      ? closedRooms.reduce(
-          (acc, room) => acc + minutesBetween(room.created, room.removed),
-          0
-        ) / closedRooms.length
-      : 0;
   const avgFastestReactionMs =
     reactionGamesWithFastest.length > 0
       ? reactionGamesWithFastest.reduce(
@@ -368,36 +279,11 @@ const AdminClientPage = () => {
     (acc, game) => acc + (game.falseStarts ?? 0),
     0
   );
-  const filterSummary = getFilterSummary({
-    endDate: effectiveEndDate,
-    isAllRange,
-    isDefaultRange,
-    startDate: effectiveStartDate
-  });
-
   const roomsAndPlayersData = useMemo(() => {
-    const labels = [];
+    const labels = summary.daily.map((d) => d.label);
     const datasets: ChartDataset<"line", (number | Point | null)[]>[] = [];
-    const sortedRooms = [...rooms].reverse();
-
-    const playedGames: number[] = [];
-    const roomsCreated: number[] = [];
-
-    for (const room of sortedRooms) {
-      const roomDate = moment(room.created);
-      const day = roomDate.format("D/M/YY");
-
-      const existingIndex = labels.indexOf(day);
-      if (existingIndex !== -1) {
-        playedGames[existingIndex] += room.gamesPlayed.length;
-        roomsCreated[existingIndex]++;
-      } else {
-        labels.push(day);
-        playedGames.push(room.gamesPlayed.length);
-        roomsCreated.push(1);
-      }
-    }
-
+    const playedGames = summary.daily.map((d) => d.games);
+    const roomsCreated = summary.daily.map((d) => d.rooms);
     const commonOpts = {
       fill: true,
       tension: 0.3
@@ -418,54 +304,28 @@ const AdminClientPage = () => {
       ...commonOpts
     });
     datasets.push({
-      label: "Average",
-      data: calculateAverage(roomsCreated, playedGames),
+      label: "Rooms with a rematch",
+      data: summary.daily.map((d) => d.repeating),
       borderColor: "rgba(185, 36, 36, 0.58)",
       borderDash: [10],
       borderWidth: 1
     });
 
     return {labels, datasets};
-  }, [rooms]);
-
+  }, [summary]);
   const playersPerGameData = useMemo(() => {
-    const labels = [];
+    const labels = summary.daily.map((d) => d.label);
     const datasets: ChartDataset<"bar", (number | Point | null)[]>[] = [];
-    const totalPlayers: number[] = [];
-    const totalGames: number[] = [];
-    const sortedRooms = [...rooms].reverse();
-
-    for (const room of sortedRooms) {
-      const roomDate = moment(room.created);
-      const day = roomDate.format("D/M/YY");
-
-      const existingIndex = labels.indexOf(day);
-      if (existingIndex === -1) {
-        labels.push(day);
-      }
-
-      for (const game of room.gamesPlayed) {
-        const index = labels.indexOf(day);
-        if (totalPlayers[index]) {
-          totalPlayers[index] += game.numberOfUsers;
-          totalGames[index]++;
-        } else {
-          totalPlayers[index] = game.numberOfUsers;
-          totalGames[index] = 1;
-        }
-      }
-    }
-
     datasets.push({
       label: "Avg players per game",
-      data: labels.map((_, i) => totalPlayers[i] / totalGames[i]),
+      data: summary.daily.map((d) => d.playerAverage),
       borderColor: "rgb(0, 255, 187)",
       borderWidth: 1,
       backgroundColor: (ctx) => gradientFilter(ctx, "rgba(0, 255, 187,0.5)")
     });
 
     return {labels, datasets};
-  }, [rooms]);
+  }, [summary]);
 
   const gamesData = useMemo(() => {
     const datasets: ChartDataset<"bar", (number | Point | null)[]>[] = [];
@@ -475,9 +335,9 @@ const AdminClientPage = () => {
     const timers = [];
 
     for (const game of classicGames) {
-      clicks.push(game.timer > 0 ? game.maxClicks / game.timer : 0);
-      numberOfUsers.push(game.numberOfUsers);
-      timers.push(game.timer);
+      clicks.push(game.timer > 0 ? game.maxClicks / game.timer : null);
+      numberOfUsers.push(game.numberOfUsers > 0 ? game.numberOfUsers : null);
+      timers.push(game.timer > 0 ? game.timer : null);
     }
 
     datasets.push({
@@ -486,12 +346,12 @@ const AdminClientPage = () => {
       backgroundColor: "rgb(255, 70, 70)"
     });
     datasets.push({
-      label: `Clicks`,
+      label: "Best CPS",
       data: clicks,
       backgroundColor: "rgb(90, 255, 84)"
     });
     datasets.push({
-      label: `timer`,
+      label: "Duration (s)",
       data: timers,
       backgroundColor: "rgb(89, 67, 255)"
     });
@@ -644,48 +504,30 @@ const AdminClientPage = () => {
     return {labels, datasets};
   }, [designPreferences]);
 
-  if (loading || !isAuthorized) return <Loading />;
-
   const replaceSearch = (search: URLSearchParams) => {
     const queryString = search.toString();
     router.replace(queryString ? `${pathname}?${queryString}` : pathname);
   };
 
+  const applyPeriod = (next: RoomPeriod) => {
+    const search = new URLSearchParams(params);
+    search.delete("range");
+    search.set("start", next.start);
+    search.set("end", next.end);
+    replaceSearch(search);
+  };
   const handleChangeDate = (value: string, field: "start" | "end") => {
-    const search = new URLSearchParams(params);
-    search.delete("range");
-    if (value) {
-      search.set(field, value);
-      if (
-        field === "start" &&
-        search.get("end") &&
-        moment(value).isAfter(search.get("end"))
-      ) {
-        search.set("end", value);
-      } else if (
-        field === "end" &&
-        search.get("start") &&
-        moment(value).isBefore(search.get("start"))
-      ) {
-        search.set("start", value);
-      }
-    } else {
+    if (!value) {
+      const search = new URLSearchParams(params);
       search.delete(field);
+      replaceSearch(search);
+      return;
     }
-    replaceSearch(search);
+    const range = {...(period ?? recentPeriod(7)), [field]: value};
+    if (range.start > range.end)
+      range[field === "start" ? "end" : "start"] = value;
+    applyPeriod(range);
   };
-
-  const handleQuickRange = (days: number) => {
-    const search = new URLSearchParams(params);
-    const end = moment();
-    const start = moment().subtract(days - 1, "days");
-
-    search.delete("range");
-    search.set("start", formatDateInput(start));
-    search.set("end", formatDateInput(end));
-    replaceSearch(search);
-  };
-
   const handleAllTime = () => {
     const search = new URLSearchParams(params);
     search.delete("start");
@@ -707,8 +549,9 @@ const AdminClientPage = () => {
                 Room analytics
               </h1>
               <p className="mt-2 text-base text-primary-500/80 dark:text-primary-100/70 md:text-xl">
-                Saved room history, game mix, and live room count. Durations
-                include only recorded exits.
+                Rooms are grouped by the day they were created in your local
+                time. Only saved rooms appear here. Durations require a recorded
+                exit.
               </p>
             </div>
 
@@ -719,7 +562,7 @@ const AdminClientPage = () => {
                   <input
                     type="date"
                     className="h-11 rounded-md border border-primary-300 bg-primary-50 px-3 text-base text-primary-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-300/40 dark:bg-primary-700 dark:text-primary-100"
-                    value={effectiveStartDate || ""}
+                    value={period?.start ?? ""}
                     onChange={(e) => handleChangeDate(e.target.value, "start")}
                   />
                 </label>
@@ -728,17 +571,17 @@ const AdminClientPage = () => {
                   <input
                     type="date"
                     className="h-11 rounded-md border border-primary-300 bg-primary-50 px-3 text-base text-primary-700 outline-none transition focus:border-primary-500 focus:ring-2 focus:ring-primary-300/40 dark:bg-primary-700 dark:text-primary-100"
-                    value={effectiveEndDate || ""}
+                    value={period?.end ?? ""}
                     onChange={(e) => handleChangeDate(e.target.value, "end")}
                   />
                 </label>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {[1, 7, 30].map((days) => (
+                {[1, 7, 28, 30].map((days) => (
                   <button
                     className="rounded-md border border-primary-300 px-3 py-2 text-sm font-bold uppercase text-primary-500 transition hover:bg-primary-200 focus:outline-none focus:ring-2 focus:ring-primary-300/40 dark:text-primary-100 dark:hover:bg-primary-600"
                     key={days}
-                    onClick={() => handleQuickRange(days)}
+                    onClick={() => applyPeriod(recentPeriod(days))}
                     type="button"
                   >
                     {days === 1 ? "Today" : `${days} days`}
@@ -751,6 +594,15 @@ const AdminClientPage = () => {
                 >
                   All history
                 </button>
+                {previous && (
+                  <button
+                    className="rounded-md border border-primary-300 px-3 py-2 text-sm font-bold uppercase text-primary-600 hover:bg-primary-200 dark:text-primary-100 dark:hover:bg-primary-600"
+                    type="button"
+                    onClick={() => applyPeriod(previous)}
+                  >
+                    Previous period
+                  </button>
+                )}
                 <span className="ml-auto text-sm font-bold text-primary-500/70 dark:text-primary-100/60">
                   {filterSummary}
                 </span>
@@ -759,306 +611,389 @@ const AdminClientPage = () => {
           </div>
         </section>
 
-        {roomsError && (
-          <p
-            className="rounded-md border border-red-500/50 bg-red-100 px-4 py-3 text-sm font-semibold text-red-900 dark:bg-red-950/70 dark:text-red-100"
+        {invalid && (
+          <p role="alert">Invalid dates. Showing the last seven days.</p>
+        )}
+        {pending ? (
+          <p role="status">Loading room history…</p>
+        ) : failed ? (
+          <div
+            className="flex flex-wrap gap-3 rounded-md border border-red-500/50 bg-red-100 px-4 py-3 font-semibold text-red-900 dark:bg-red-950/70 dark:text-red-100"
             role="alert"
           >
-            {roomsError}
-          </p>
-        )}
-
-        <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <StatCard
-            helper="Realtime database"
-            icon="open"
-            label="Current rooms"
-            tone="blue"
-            value={currentRooms}
-          />
-          <StatCard
-            helper={`${todayRooms.length} created today`}
-            icon="closed"
-            label="Saved rooms"
-            tone="green"
-            value={rooms.length}
-          />
-          <StatCard
-            helper={`${todayGames.length} today / ${formatMetric(
-              avgGamesPerRoom
-            )} per room`}
-            icon="game"
-            label="Games in range"
-            tone="pink"
-            value={allGames.length}
-          />
-          <StatCard
-            helper={`${formatMetric(avgPlayersPerGame)} avg players/game`}
-            icon="chart"
-            label="Avg closed duration"
-            tone="violet"
-            value={
-              closedRooms.length
-                ? `${formatMetric(avgRoomDurationMinutes)}m`
-                : "—"
-            }
-          />
-          <StatCard
-            helper={`${reactionGames.length} reaction games`}
-            icon="bolt"
-            label="Avg reaction"
-            tone="blue"
-            value={
-              reactionGamesWithFastest.length > 0
-                ? `${formatMetric(avgFastestReactionMs)}ms`
-                : "--"
-            }
-          />
-          <StatCard
-            helper="Reaction Battle early inputs"
-            icon="game"
-            label="False starts"
-            tone="green"
-            value={falseStartTotal}
-          />
-        </section>
-
-        <section className="grid gap-4 xl:grid-cols-2">
-          <ChartPanel
-            icon="chart"
-            helper="Rooms closed and games completed, grouped by day."
-            tall
-            title="Rooms vs games"
-          >
-            {roomsAndPlayersData.labels.length > 0 ? (
-              <Line data={roomsAndPlayersData} options={commonLineOpts()} />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-
-          <ChartPanel
-            icon="game"
-            helper="Average number of players per finished game."
-            tall
-            title="Player density"
-          >
-            {playersPerGameData.labels.length > 0 ? (
-              <Bar data={playersPerGameData} options={commonBarOpts()} />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-        </section>
-
-        <section className="grid gap-4 xl:grid-cols-3">
-          <ChartPanel
-            helper="Classic clicks per second, player count, and timer."
-            icon="cursor"
-            title="Classic game data"
-          >
-            {gamesData.labels.length > 0 ? (
-              <Bar data={gamesData} options={commonBarOpts(true)} />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-
-          <ChartPanel
-            helper="Finished games by mode."
-            icon="layers"
-            title="Games by mode"
-          >
-            {gamesByModeData.labels.length > 0 ? (
-              <Doughnut data={gamesByModeData} options={commonDoughnutOpts()} />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-
-          <ChartPanel
-            helper="Stored feedback from the design preference prompt."
-            icon="chart"
-            title="Design feedback"
-          >
-            {designPreferences.length > 0 ? (
-              <Doughnut
-                data={designPreferencesData}
-                options={commonDoughnutOpts()}
-              />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-        </section>
-
-        <section className="grid gap-4 xl:grid-cols-3">
-          <ChartPanel
-            helper="Player outcomes across finished Reaction Battle rounds."
-            icon="bolt"
-            title="Reaction outcomes"
-          >
-            {hasChartValues(reactionOutcomesData) ? (
-              <Bar
-                data={reactionOutcomesData}
-                options={commonHorizontalBarOpts()}
-              />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-
-          <ChartPanel
-            helper="How players reacted: mouse, touch, or keyboard."
-            icon="keyboard"
-            title="Reaction inputs"
-          >
-            {hasChartValues(reactionInputData) ? (
-              <Doughnut
-                data={reactionInputData}
-                options={commonDoughnutOpts()}
-              />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-
-          <ChartPanel
-            helper="Configured room capacity in closed sessions."
-            icon="closed"
-            title="Room capacity"
-          >
-            {hasChartValues(roomCapacityData) ? (
-              <Bar data={roomCapacityData} options={commonBarOpts()} />
-            ) : (
-              <EmptyChart />
-            )}
-          </ChartPanel>
-        </section>
-
-        <section className="overflow-hidden rounded-lg border border-primary-300/45 bg-primary-50/95 shadow-sm backdrop-blur-[1px] dark:border-primary-200/30 dark:bg-[#121216]">
-          <div className="flex flex-col gap-1 border-b border-primary-300/30 bg-primary-100/75 p-4 dark:border-primary-200/25 dark:bg-[#1c1c22] md:flex-row md:items-end md:justify-between">
-            <div>
-              <h2 className="text-2xl font-bold md:text-4xl">Rooms</h2>
-              <p className="text-sm text-primary-500/80 dark:text-primary-100/85">
-                Closed room sessions matching the selected filters.
-              </p>
-            </div>
-            <span className="rounded-md border border-primary-300/35 bg-primary-50/70 px-3 py-1.5 text-sm font-bold uppercase text-primary-500 dark:border-primary-200/35 dark:bg-primary-700/80 dark:text-primary-50">
-              {rooms.length} rows
-            </span>
+            Could not load room history.{" "}
+            <button
+              type="button"
+              className="font-bold underline"
+              onClick={retry}
+            >
+              Try again
+            </button>
           </div>
+        ) : (
+          <>
+            <section
+              aria-label="Room metrics"
+              className="grid gap-3 md:grid-cols-2 xl:grid-cols-3"
+            >
+              <StatCard
+                helper={
+                  liveCount === null
+                    ? "Live count unavailable"
+                    : "All active rooms right now"
+                }
+                icon="open"
+                label="Current rooms"
+                tone="blue"
+                value={liveCount ?? (liveCount === null ? "—" : "…")}
+              />
+              <StatCard
+                helper={
+                  summary.rooms - summary.playing + " without a completed game"
+                }
+                icon="closed"
+                label="Saved rooms"
+                tone="green"
+                value={summary.rooms}
+              />
+              <StatCard
+                helper={
+                  summary.rooms
+                    ? formatMetric(summary.games / summary.rooms) +
+                      " per saved room"
+                    : "No saved rooms"
+                }
+                icon="game"
+                label="Completed games"
+                tone="pink"
+                value={summary.games}
+              />
+              <StatCard
+                helper={
+                  summary.playing +
+                  " of " +
+                  summary.rooms +
+                  " saved rooms finished a game"
+                }
+                icon="game"
+                label="First game completed"
+                tone="green"
+                value={formatRate(summary.playRate)}
+              />
+              <StatCard
+                helper={
+                  summary.repeating +
+                  " of " +
+                  summary.playing +
+                  " playing rooms finished another game"
+                }
+                icon="chart"
+                label="Rematch rate"
+                tone="blue"
+                value={formatRate(summary.repeatRate)}
+              />
+              <StatCard
+                helper={
+                  summary.exits +
+                  " exits measured, " +
+                  (summary.rooms - summary.exits) +
+                  " unconfirmed"
+                }
+                icon="closed"
+                label="Avg closed duration"
+                tone="violet"
+                value={
+                  summary.avgMinutes == null
+                    ? "—"
+                    : formatMetric(summary.avgMinutes) + " min"
+                }
+              />
+              <StatCard
+                helper={
+                  summary.counted +
+                  " of " +
+                  summary.games +
+                  " games with recorded counts"
+                }
+                icon="chart"
+                label="Players per game"
+                tone="violet"
+                value={
+                  summary.playerAverage == null
+                    ? "—"
+                    : formatMetric(summary.playerAverage)
+                }
+              />
+              <StatCard
+                helper={
+                  reactionGamesWithFastest.length +
+                  " of " +
+                  reactionGames.length +
+                  " reaction games with times"
+                }
+                icon="bolt"
+                label="Avg fastest reaction"
+                tone="blue"
+                value={
+                  reactionGamesWithFastest.length > 0
+                    ? formatMetric(avgFastestReactionMs) + " ms"
+                    : "—"
+                }
+              />
+              <StatCard
+                helper="Recorded early inputs in Reaction Battle"
+                icon="game"
+                label="False starts"
+                tone="green"
+                value={falseStartTotal}
+              />
+            </section>
 
-          <div className="max-h-[620px] overflow-auto">
-            <table className="w-full min-w-[980px] table-fixed text-left font-sans text-sm leading-5 text-primary-700 dark:text-primary-50">
-              <thead className="sticky top-0 z-10 border-b border-primary-300/35 bg-primary-200 text-xs font-semibold uppercase text-primary-500 shadow-sm dark:border-primary-200/35 dark:bg-[#24242b] dark:text-primary-100">
-                <tr>
-                  <th className="w-[20%] px-4 py-3" scope="col">
-                    Name
-                  </th>
-                  <th className="w-[13%] px-4 py-3" scope="col">
-                    Played modes
-                  </th>
-                  <th className="w-[7%] px-3 py-3 text-right" scope="col">
-                    Peak
-                  </th>
-                  <th className="w-[7%] px-3 py-3 text-right" scope="col">
-                    Limit
-                  </th>
-                  <th className="w-[7%] px-3 py-3 text-right" scope="col">
-                    Games
-                  </th>
-                  <th className="w-[13%] px-4 py-3" scope="col">
-                    Owner
-                  </th>
-                  <th className="w-[10%] px-4 py-3" scope="col">
-                    Created
-                  </th>
-                  <th className="w-[10%] px-4 py-3" scope="col">
-                    Closed
-                  </th>
-                  <th className="w-[8%] px-3 py-3 text-right" scope="col">
-                    Duration
-                  </th>
-                  <th className="w-[7%] px-3 py-3 text-center" scope="col">
-                    Pass
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-primary-300/15 dark:divide-primary-200/20">
-                {rooms.length === 0 ? (
-                  <tr>
-                    <td
-                      className="px-4 py-8 text-center text-primary-500/70 dark:text-primary-100/80"
-                      colSpan={10}
-                    >
-                      No rooms match this range.
-                    </td>
-                  </tr>
+            <section className="grid gap-4 xl:grid-cols-2">
+              <ChartPanel
+                icon="chart"
+                helper="Saved rooms, games and rooms with at least two games per creation day."
+                tall
+                title="Rooms vs games"
+              >
+                {rooms.length > 0 ? (
+                  <Line data={roomsAndPlayersData} options={commonLineOpts()} />
                 ) : (
-                  rooms.map((room) => (
-                    <tr
-                      className="bg-primary-50/85 transition odd:bg-primary-100/55 hover:bg-primary-200/70 dark:bg-[#18181d] dark:odd:bg-[#202027] dark:hover:bg-primary-700/80"
-                      key={room.id}
-                    >
-                      <td className="px-4 py-4">
-                        <span className="block truncate font-semibold text-primary-700 dark:text-primary-50">
-                          {room.name || "Unnamed room"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1.5">
-                          {getRoomGameModeBreakdown(room).map(
-                            ({gameMode, gamesPlayed}) => (
-                              <ModePill
-                                key={gameMode}
-                                mode={`${getModeLabel(gameMode)}${
-                                  gamesPlayed > 0 ? ` · ${gamesPlayed}` : ""
-                                }`}
-                              />
-                            )
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        {room.maxUsersConnected}
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        {room.maxUsersConfigured ?? room.maxUsersConnected}
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        {room.gamesPlayed.length}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="block truncate text-primary-600 dark:text-primary-100">
-                          {room.owner || "-"}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3">
-                        <TimestampCell date={room.created} />
-                      </td>
-                      <td className="px-4 py-3">
-                        {room.hasRecordedExit ? (
-                          <TimestampCell date={room.removed} />
-                        ) : (
-                          "Unconfirmed"
-                        )}
-                      </td>
-                      <td className="px-3 py-3 text-right tabular-nums">
-                        {room.hasRecordedExit
-                          ? `${minutesBetween(room.created, room.removed)} min`
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-3 text-center">
-                        {room.withPassword ? "Yes" : "No"}
-                      </td>
-                    </tr>
-                  ))
+                  <EmptyChart />
                 )}
-              </tbody>
-            </table>
-          </div>
-        </section>
+              </ChartPanel>
+
+              <ChartPanel
+                icon="game"
+                helper="Only games with a recorded player count."
+                tall
+                title="Player density"
+              >
+                {summary.counted > 0 ? (
+                  <Bar data={playersPerGameData} options={commonBarOpts()} />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+            </section>
+
+            <section className="grid gap-4 xl:grid-cols-3">
+              <ChartPanel
+                helper="Classic clicks per second, player count, and timer."
+                icon="cursor"
+                title="Classic game data"
+              >
+                {gamesData.labels.length > 0 ? (
+                  <Bar data={gamesData} options={commonBarOpts(true)} />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+
+              <ChartPanel
+                helper="Finished games by mode."
+                icon="layers"
+                title="Games by mode"
+              >
+                {gamesByModeData.labels.length > 0 ? (
+                  <Doughnut
+                    data={gamesByModeData}
+                    options={commonDoughnutOpts()}
+                  />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+
+              <ChartPanel
+                helper="Design preference votes from all dates."
+                icon="chart"
+                title="Design feedback"
+              >
+                {preferences === undefined ? (
+                  <p>Loading feedback…</p>
+                ) : preferences === null ? (
+                  <p>Feedback unavailable</p>
+                ) : designPreferences.length > 0 ? (
+                  <Doughnut
+                    data={designPreferencesData}
+                    options={commonDoughnutOpts()}
+                  />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+            </section>
+
+            <section className="grid gap-4 xl:grid-cols-3">
+              <ChartPanel
+                helper="Player outcomes across finished Reaction Battle rounds."
+                icon="bolt"
+                title="Reaction outcomes"
+              >
+                {hasChartValues(reactionOutcomesData) ? (
+                  <Bar
+                    data={reactionOutcomesData}
+                    options={commonHorizontalBarOpts()}
+                  />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+
+              <ChartPanel
+                helper="How players reacted: mouse, touch, or keyboard."
+                icon="keyboard"
+                title="Reaction inputs"
+              >
+                {hasChartValues(reactionInputData) ? (
+                  <Doughnut
+                    data={reactionInputData}
+                    options={commonDoughnutOpts()}
+                  />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+
+              <ChartPanel
+                helper="Configured room capacity in closed sessions."
+                icon="closed"
+                title="Room capacity"
+              >
+                {hasChartValues(roomCapacityData) ? (
+                  <Bar data={roomCapacityData} options={commonBarOpts()} />
+                ) : (
+                  <EmptyChart />
+                )}
+              </ChartPanel>
+            </section>
+
+            <section className="overflow-hidden rounded-lg border border-primary-300/45 bg-primary-50/95 shadow-sm backdrop-blur-[1px] dark:border-primary-200/30 dark:bg-[#121216]">
+              <div className="flex flex-col gap-1 border-b border-primary-300/30 bg-primary-100/75 p-4 dark:border-primary-200/25 dark:bg-[#1c1c22] md:flex-row md:items-end md:justify-between">
+                <div>
+                  <h2 className="text-2xl font-bold md:text-4xl">Rooms</h2>
+                  <p className="text-sm text-primary-500/80 dark:text-primary-100/85">
+                    Closed room sessions matching the selected filters.
+                  </p>
+                </div>
+                <span className="rounded-md border border-primary-300/35 bg-primary-50/70 px-3 py-1.5 text-sm font-bold uppercase text-primary-500 dark:border-primary-200/35 dark:bg-primary-700/80 dark:text-primary-50">
+                  {rooms.length} rows
+                </span>
+              </div>
+
+              <div className="max-h-[620px] overflow-auto">
+                <table className="w-full min-w-[980px] table-fixed text-left font-sans text-sm leading-5 text-primary-700 dark:text-primary-50">
+                  <thead className="sticky top-0 z-10 border-b border-primary-300/35 bg-primary-200 text-xs font-semibold uppercase text-primary-500 shadow-sm dark:border-primary-200/35 dark:bg-[#24242b] dark:text-primary-100">
+                    <tr>
+                      <th className="w-[20%] px-4 py-3" scope="col">
+                        Name
+                      </th>
+                      <th className="w-[13%] px-4 py-3" scope="col">
+                        Played modes
+                      </th>
+                      <th className="w-[7%] px-3 py-3 text-right" scope="col">
+                        Peak
+                      </th>
+                      <th className="w-[7%] px-3 py-3 text-right" scope="col">
+                        Limit
+                      </th>
+                      <th className="w-[7%] px-3 py-3 text-right" scope="col">
+                        Games
+                      </th>
+                      <th className="w-[13%] px-4 py-3" scope="col">
+                        Owner
+                      </th>
+                      <th className="w-[10%] px-4 py-3" scope="col">
+                        Created
+                      </th>
+                      <th className="w-[10%] px-4 py-3" scope="col">
+                        Closed
+                      </th>
+                      <th className="w-[8%] px-3 py-3 text-right" scope="col">
+                        Duration
+                      </th>
+                      <th className="w-[7%] px-3 py-3 text-center" scope="col">
+                        Pass
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-primary-300/15 dark:divide-primary-200/20">
+                    {rooms.length === 0 ? (
+                      <tr>
+                        <td
+                          className="px-4 py-8 text-center text-primary-500/70 dark:text-primary-100/80"
+                          colSpan={10}
+                        >
+                          No rooms match this range.
+                        </td>
+                      </tr>
+                    ) : (
+                      rooms.map((room) => (
+                        <tr
+                          className="bg-primary-50/85 transition odd:bg-primary-100/55 hover:bg-primary-200/70 dark:bg-[#18181d] dark:odd:bg-[#202027] dark:hover:bg-primary-700/80"
+                          key={room.id}
+                        >
+                          <td className="px-4 py-4">
+                            <span className="block truncate font-semibold text-primary-700 dark:text-primary-50">
+                              {room.name || "Unnamed room"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-wrap gap-1.5">
+                              {getRoomGameModeBreakdown(room).map(
+                                ({gameMode, gamesPlayed}) => (
+                                  <ModePill
+                                    key={gameMode}
+                                    mode={`${getModeLabel(gameMode)}${
+                                      gamesPlayed > 0 ? ` · ${gamesPlayed}` : ""
+                                    }`}
+                                  />
+                                )
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {room.maxUsersConnected}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {room.maxUsersConfigured ?? room.maxUsersConnected}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {room.gamesPlayed.length}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="block truncate text-primary-600 dark:text-primary-100">
+                              {room.owner || "-"}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3">
+                            <TimestampCell date={room.created} />
+                          </td>
+                          <td className="px-4 py-3">
+                            {room.hasRecordedExit ? (
+                              <TimestampCell date={room.removed} />
+                            ) : (
+                              "Unconfirmed"
+                            )}
+                          </td>
+                          <td className="px-3 py-3 text-right tabular-nums">
+                            {room.hasRecordedExit
+                              ? `${formatMetric(Math.max(0, room.removed.getTime() - room.created.getTime()) / 60000)} min`
+                              : "—"}
+                          </td>
+                          <td className="px-3 py-3 text-center">
+                            {room.withPassword ? "Yes" : "No"}
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </>
+        )}
       </div>
     </main>
   );

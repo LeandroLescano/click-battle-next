@@ -4,7 +4,7 @@ import {
   collection,
   doc,
   getFirestore,
-  getDocs,
+  getDocsFromServer,
   query,
   orderBy,
   runTransaction,
@@ -171,7 +171,7 @@ export const getRoomStats = async (
     q = query(q, where("created", "<=", end));
   }
 
-  await getDocs(q).then((snapshot) => {
+  await getDocsFromServer(q).then((snapshot) => {
     if (snapshot.docs.length === 0) return [];
 
     snapshot.docs.forEach((room) => {
