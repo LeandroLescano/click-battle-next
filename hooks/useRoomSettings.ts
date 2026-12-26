@@ -54,7 +54,32 @@ export function useSettingsPanel(
         setOpen(false);
     };
     const dismiss = (event: KeyboardEvent) => {
-      if (!event.defaultPrevented && event.key === "Escape") {
+      if (event.defaultPrevented) return;
+      if (event.key === "Tab" && element.contains(document.activeElement)) {
+        const targets = Array.from(
+          element.querySelectorAll<HTMLElement>(
+            "button,input,select,textarea,a[href],[tabindex]"
+          )
+        ).filter(
+          (control) =>
+            control.tabIndex >= 0 &&
+            !control.matches(":disabled") &&
+            control.getClientRects().length
+        );
+        const first = targets[0],
+          last = targets[targets.length - 1];
+        if (!first || !last) return;
+        if (
+          event.shiftKey
+            ? document.activeElement === first
+            : document.activeElement === last
+        ) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+        return;
+      }
+      if (event.key === "Escape") {
         event.preventDefault();
         setOpen(false);
         if (trigger instanceof HTMLElement && trigger.isConnected)
@@ -63,6 +88,7 @@ export function useSettingsPanel(
     };
     document.addEventListener("pointerdown", outside);
     document.addEventListener("keydown", dismiss);
+    element.scrollTop = 0;
     element.querySelector("button")?.focus({preventScroll: true});
     return () => {
       document.removeEventListener("pointerdown", outside);

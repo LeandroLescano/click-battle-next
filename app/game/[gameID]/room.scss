@@ -82,7 +82,7 @@
   }
 }
 
-@media (orientation: landscape) and (max-height: 540px) and (min-width: 568px) {
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 520px) {
   main > .room-shell {
     padding: 0.375rem max(1rem, env(safe-area-inset-right))
       max(0.5rem, env(safe-area-inset-bottom))
@@ -213,5 +213,55 @@
   .room-stage .result-list > div {
     font-size: 1.125rem;
     padding: 0.25rem 0.75rem;
+  }
+}
+
+// A short portrait still needs one readable player row above the controls.
+@media (max-width: 767px) and (max-height: 700px) and (orientation: portrait) {
+  main > .room-shell:has(.classic-arena) {
+    padding: 0.5rem max(0.875rem, env(safe-area-inset-right))
+      max(0.625rem, env(safe-area-inset-bottom))
+      max(0.875rem, env(safe-area-inset-left));
+  }
+  .room-stage:has(.classic-arena) {
+    gap: 0.375rem;
+  }
+  .room-stage .classic-arena {
+    gap: 0.375rem;
+  }
+  .room-stage .classic-arena > div {
+    padding-inline: 0.375rem;
+  }
+  .room-stage .classic-arena h2 {
+    font-size: 1.3125rem;
+    line-height: 1.12;
+    margin-block: 0.25rem;
+  }
+  .room-stage .classic-arena p {
+    font-size: 1.0625rem;
+    line-height: 1.17;
+    margin-bottom: 0.375rem;
+  }
+  .room-stage .classic-arena .room-leaderboard {
+    gap: 0.25rem;
+  }
+  .room-stage .classic-arena .room-leaderboard h2 + div {
+    margin: 0;
+  }
+  .room-stage .classic-arena .room-leaderboard p {
+    font-size: 0.9375rem;
+    margin: 0;
+  }
+  .room-stage .opponents-container .opponent-row,
+  .room-stage .opponents-container > div:last-child > div {
+    min-height: 4rem;
+    margin-bottom: 0.5rem;
+    padding: 0.25rem 0.5rem;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) and (min-width: 520px) {
+  .room-shell .room-stage:has(.classic-arena) {
+    min-height: 18.5rem;
+    gap: 0.25rem;
   }
 }

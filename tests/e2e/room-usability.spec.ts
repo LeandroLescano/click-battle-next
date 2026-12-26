@@ -179,3 +179,64 @@ test("offers a manual invite instead of confirming a denied clipboard write", as
   expect(Number(url.searchParams.get("invite"))).toBeGreaterThan(Date.now());
   await expect(page.getByText(/Link copied/)).toHaveCount(0);
 });
+
+test("a closed settings panel cannot pan the room sideways or cover short-screen players", async ({
+  hostPage
+}) => {
+  const {page} = hostPage;
+  await page.emulateMedia({reducedMotion: "reduce"});
+  const id = await hostPage.createRoom({roomName: uniqueName()});
+  try {
+    const shell = page.locator(".room-shell");
+    const first = page.locator(".opponent-row").first();
+    const panel = page.getByRole("complementary", {name: "Settings"});
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [530, 310],
+      [568, 320],
+      [844, 390],
+      [1366, 768]
+    ]) {
+      const view = width + "x" + height;
+      await page.setViewportSize({width, height});
+      await expect(first).toBeVisible();
+      await expect
+        .poll(
+          () =>
+            shell.evaluate((el) => {
+              el.scrollLeft = 100;
+              el.scrollTop = 0;
+              return [el.scrollLeft, el.scrollWidth - el.clientWidth];
+            }),
+          {message: view}
+        )
+        .toEqual([0, 0]);
+      await expect(first, view).toBeInViewport({ratio: 0.95});
+      await expect(
+        page.getByRole("button", {name: "Show QR code"}),
+        view
+      ).toBeInViewport({ratio: 0.95});
+      await page.getByRole("button", {name: "Settings", exact: true}).click();
+      await expect(panel, view).toBeInViewport({ratio: 0.99});
+      const close = panel.getByRole("button", {name: "Close settings"});
+      await expect(close).toBeFocused();
+      await page.keyboard.press("Shift+Tab");
+      await expect(
+        panel.getByRole("button", {name: "Save settings"})
+      ).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(close).toBeFocused();
+      await expect(close).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(panel).toBeHidden();
+      await expect
+        .poll(() => shell.evaluate((el) => el.scrollWidth - el.clientWidth), {
+          message: view
+        })
+        .toBeLessThanOrEqual(1);
+    }
+  } finally {
+    await hostPage.removeRoom(id);
+  }
+});

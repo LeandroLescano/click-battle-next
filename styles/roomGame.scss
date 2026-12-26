@@ -22,9 +22,12 @@
 .sidebar {
   z-index: 999;
   padding: 1em;
-  position: absolute;
+  position: fixed;
+  top: 0;
   right: 0;
-  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100vw;
   background-color: var(--background-sidebar);
   transition: 0.6s all cubic-bezier(0.51, 0.22, 0.55, 0.32);
