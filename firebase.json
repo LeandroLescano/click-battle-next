@@ -3,6 +3,8 @@
     "source": ".",
     "ignore": [
       "firebase.json",
+      "backups/**",
+      "firebase-export-*/**",
       "**/.*",
       "**/node_modules/**"
     ],

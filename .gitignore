@@ -44,6 +44,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 
+# Local Firebase exports can contain personal data
+/backups/
+/firebase-export-*/
+
 # firebase cache
 .firebase/
 
