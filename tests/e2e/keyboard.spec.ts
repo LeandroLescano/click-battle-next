@@ -55,7 +55,7 @@ test("the language menu supports keyboard changes, Escape and correctly sets the
   await page.keyboard.press("Enter");
   await expect(page.locator("html")).toHaveAttribute("lang", "pt");
   await expect(
-    page.getByRole("heading", {name: "Como começar uma Click Battle"})
+    page.getByRole("heading", {name: "Como começar uma partida"})
   ).toBeVisible();
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("lang", "pt");

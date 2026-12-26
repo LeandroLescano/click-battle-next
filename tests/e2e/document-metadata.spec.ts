@@ -85,6 +85,10 @@ for (const timezoneId of [
             : await page.goto("/ranking");
           const stamp = page.locator("time[datetime]").first();
           await expect(stamp).toBeVisible();
+          // SSR can paint the timestamp before the player chunk has loaded.
+          // Verify the hydrated controls before reloading the document.
+          const classic = page.getByRole("tab", {name: /Speed Battle/});
+          await expect(classic).toBeEnabled();
           const iso = await stamp.getAttribute("datetime");
           expect(iso).toMatch(/Z$/);
           const raw = await response!.text();

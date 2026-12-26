@@ -876,7 +876,7 @@ test.describe("Game", () => {
 
       expect(hostLease).not.toBeNull();
 
-      await hostPage.page.close();
+      await hostPage.closeAndWaitForDisconnect(roomID, hostLease!.sessionId);
       await hostPage.renewHostLease(roomID, Date.now() - 26_000);
       await hostPage.setDisconnectSignal(
         roomID,
@@ -903,7 +903,7 @@ test.describe("Game", () => {
 
       expect(hostLease).not.toBeNull();
 
-      await hostPage.page.close();
+      await hostPage.closeAndWaitForDisconnect(roomID, hostLease!.sessionId);
       await hostPage.renewHostLease(roomID, Date.now() - 32_000);
       await hostPage.setDisconnectSignal(
         roomID,
@@ -926,7 +926,7 @@ test.describe("Game", () => {
 
       expect(hostLease).not.toBeNull();
 
-      await hostPage.page.close();
+      await hostPage.closeAndWaitForDisconnect(roomID, hostLease!.sessionId);
       await hostPage.renewHostLease(roomID, Date.now() - 26_000);
       await hostPage.setDisconnectSignal(
         roomID,

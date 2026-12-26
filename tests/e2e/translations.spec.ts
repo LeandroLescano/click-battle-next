@@ -2,8 +2,8 @@ import {test, expect} from "./fixtures";
 
 const hydrationCases = [
   {language: "en", heading: "How to start a Click Battle"},
-  {language: "es", heading: "Como empezar una Click Battle"},
-  {language: "pr", heading: "Como começar uma Click Battle"}
+  {language: "es", heading: "Cómo empezar una partida"},
+  {language: "pr", heading: "Como começar uma partida"}
 ] as const;
 
 for (const {language, heading} of hydrationCases) {

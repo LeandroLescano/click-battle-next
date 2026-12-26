@@ -98,7 +98,9 @@ test.describe("Home mode selection", () => {
     await page.getByTestId("home-mode-reaction").click({force: true});
 
     const noTimerNotice = page.getByTestId("reaction-no-timer");
-    await expect(noTimerNotice.locator("span").first()).toHaveText("Sin timer");
+    await expect(noTimerNotice.locator("span").first()).toHaveText(
+      "Sin temporizador"
+    );
     const dimensions = await noTimerNotice.evaluate((element) => ({
       clientHeight: element.clientHeight,
       scrollHeight: element.scrollHeight,

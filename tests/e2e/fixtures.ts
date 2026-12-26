@@ -269,6 +269,19 @@ class GenericPage {
     return snapshot.val() as HostDisconnectSignal | null;
   }
 
+  async closeAndWaitForDisconnect(roomID: string, sessionID: string) {
+    await this.page.close();
+    // The socket may close after Playwright reports the tab closed. Wait for
+    // Firebase to apply the server timestamp before ageing the fixture.
+    await expect
+      .poll(
+        async () =>
+          (await this.getDisconnectSignal(roomID, sessionID))?.disconnectedAt,
+        {timeout: 10000}
+      )
+      .toEqual(expect.any(Number));
+  }
+
   async setDisconnectSignal(
     roomID: string,
     sessionID: string,
