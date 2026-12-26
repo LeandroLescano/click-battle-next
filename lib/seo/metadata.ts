@@ -54,6 +54,7 @@ export const createRootMetadata = async (): Promise<Metadata> => {
       template: `%s | ${SITE_NAME}`
     },
     applicationName: SITE_NAME,
+    icons: {icon: {url: "/icon-256.png", type: "image/png", sizes: "256x256"}},
     authors: [{name: SITE_AUTHOR}],
     alternates: {
       canonical: absoluteUrl("/")

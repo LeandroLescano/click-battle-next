@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
 import test from "node:test";
 
 import {DEFAULT_SHARE_IMAGE, SITE_ORIGIN} from "../../lib/seo/config.ts";
@@ -59,3 +60,13 @@ for (const scenario of cases) {
     assert.equal(Boolean(result.sitemap), scenario.sitemap);
   });
 }
+
+test("the indexed favicon reuses the original 256px mark outside the multi-image archive", () => {
+  const ico = readFileSync("public/favicon.ico");
+  const png = readFileSync("public/icon-256.png");
+  assert.equal(png.readUInt32BE(0), 0x89504e47);
+  assert.equal(png.readUInt32BE(16), 256);
+  assert.equal(png.readUInt32BE(20), 256);
+  assert.ok(ico.includes(png));
+  assert.ok(png.length < ico.length / 5);
+});

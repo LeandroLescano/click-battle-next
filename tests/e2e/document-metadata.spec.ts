@@ -24,6 +24,9 @@ for (const [agent, ua] of Object.entries(agents)) {
         const canonical =
           /<link\b(?=[^>]*rel="canonical")[^>]*href="([^"]+)"/gi;
         const matches = Array.from(head.matchAll(canonical));
+        expect(head, route.path).toMatch(
+          /<link\b(?=[^>]*rel="icon")(?=[^>]*sizes="256x256")[^>]*href="\/icon-256\.png"/i
+        );
         expect(raw.match(canonical), route.path).toHaveLength(1);
         expect(matches, route.path).toHaveLength(1);
         expect(new URL(matches[0][1]).href).toBe(
