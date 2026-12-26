@@ -81,39 +81,28 @@ const Home = () => {
   }, []);
 
   useEffect(() => {
-    let mounted = true;
-    //Get rooms of games from DB
-    if (gameUser?.username) {
-      resetGame();
-      const refGames = ref(db, `games`);
-      onValue(refGames, (snapshot) => {
-        const list: {[key: string]: Game} | null = snapshot.val();
-        if (list) {
-          if (mounted) {
-            const games = Object.entries(list).map((game) => ({
-              key: game[0],
-              ...game[1]
-            }));
-
-            for (const g of games) {
-              if (g.listUsers) {
-                g.listUsers = Object.entries(g.listUsers).map((u) => ({
-                  key: u[0],
-                  ...u[1]
-                }));
-              }
-            }
-
-            setListGames(games);
-          }
-        } else {
-          setListGames([]);
-        }
-      });
+    if (!gameUser?.username) {
+      setListGames([]);
+      return;
     }
-    return () => {
-      mounted = false;
-    };
+    resetGame();
+    return onValue(ref(db, "games"), (snapshot) => {
+      const list: Record<string, Game> | null = snapshot.val();
+      setListGames(
+        Object.entries(list ?? {})
+          .filter(
+            ([, game]) =>
+              game?.settings && game.ownerUser && !game.cleanupTombstone
+          )
+          .map(([key, game]) => ({
+            ...game,
+            key,
+            listUsers: Object.entries(game.listUsers ?? {}).map(
+              ([uid, item]) => ({...item, key: uid})
+            )
+          }))
+      );
+    });
   }, [gameUser?.username]);
 
   //Function for enter room
@@ -249,6 +238,7 @@ const Home = () => {
                 {t("Try it now")}
               </button>
               <button
+                aria-label={t("Close")}
                 className="btn btn-close"
                 onClick={handleOnCancelStyling}
               />
@@ -256,7 +246,7 @@ const Home = () => {
           </Toast.Body>
         </Toast>
       </ToastContainer>
-      <div className="main h-100 d-flex overflow-y-auto">
+      <main className="main h-100 d-flex overflow-y-auto">
         <div className="d-flex flex-md-row flex-column w-100 flex-fill p-md-0 p-4">
           <div className="col-lg-4 order-md-1 create-section">
             <CreateSection />
@@ -272,7 +262,7 @@ const Home = () => {
                   <CardGame
                     key={game.key}
                     game={game}
-                    roomNumber={i}
+                    roomNumber={i + 1}
                     handleEnterGame={() => handleEnterGame(game)}
                   />
                 ))}
@@ -281,7 +271,7 @@ const Home = () => {
           </div>
         </div>
         <Footer />
-      </div>
+      </main>
       <ModalLogin />
       <ModalCreateUsername />
     </>

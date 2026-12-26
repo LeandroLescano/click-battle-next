@@ -27,13 +27,13 @@ import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {
   bootstrapLegacyHostLease,
   clearHostDisconnectSignal,
-  createHostSessionId,
   getHostDisconnectSignalPath,
   HOST_LEASE_HEARTBEAT_MS,
   replaceHostLeaseSession,
   renewHostLease
 } from "lib/game/hostLease";
 import {assessRoomLifecycle} from "lib/game/hostPresence";
+import {getHostSession} from "lib/game/hostSession";
 import {readInvitationPassword} from "lib/game/invitation";
 import {
   estimateServerNow,
@@ -48,9 +48,6 @@ import {applyState} from "../lib/game/applyState";
 import {determineJoinAction} from "../lib/game/joinFlow";
 import {reportApplyStateTime} from "../lib/game/metrics";
 import {processSnapshot} from "../lib/game/processSnapshot";
-
-const getStoredHostSessionKey = (roomId: string) =>
-  `host-room-session:${roomId}`;
 
 type RawRoomSnapshot = Record<string, unknown> | null;
 type DisconnectSignalMap = Record<string, {disconnectedAt?: number}> | null;
@@ -97,7 +94,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
   const flagEnter = useRef(false);
   const readyRoomRef = useRef<string | null>(null);
   const hostHeartbeatIntervalRef = useRef<number | null>(null);
-  const hostSessionIdRef = useRef<string>("");
   const staleHostRemovalTimeoutRef = useRef<number | null>(null);
   const serverTimeOffsetRef = useRef(0);
   const [error, setError] = useState<Error | null>(null);
@@ -127,29 +123,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
     }
   }, []);
 
-  const getOrCreateHostSessionId = useCallback(
-    (roomId: string, ownerId: string) => {
-      if (hostSessionIdRef.current) {
-        return hostSessionIdRef.current;
-      }
-
-      const storageKey = getStoredHostSessionKey(roomId);
-      const storedSessionId =
-        typeof window !== "undefined"
-          ? sessionStorage.getItem(storageKey)
-          : null;
-      const sessionId = storedSessionId || createHostSessionId(ownerId);
-
-      hostSessionIdRef.current = sessionId;
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem(storageKey, sessionId);
-      }
-
-      return sessionId;
-    },
-    []
-  );
-
   useEffect(() => {
     if (!isAuthenticated || !gUser?.uid || !currentGame.key) {
       return;
@@ -158,7 +131,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
     const userPath = `games/${currentGame.key}/listUsers/${gUser.uid}`;
 
     if (gUser.uid === currentGame.ownerUser.key) {
-      const sessionId = getOrCreateHostSessionId(currentGame.key, gUser.uid);
+      const sessionId = getHostSession(currentGame.key, gUser.uid);
       const signalRef = ref(
         db,
         getHostDisconnectSignalPath(currentGame.key, sessionId)
@@ -193,7 +166,6 @@ export const useRoomGame = (): UseRoomGameReturn => {
     currentGame.ownerUser.key,
     db,
     gUser?.uid,
-    getOrCreateHostSessionId,
     isAuthenticated
   ]);
 
@@ -258,7 +230,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
         return;
       }
 
-      const sessionId = getOrCreateHostSessionId(gameID, gUser.uid);
+      const sessionId = getHostSession(gameID, gUser.uid);
       const rawLease =
         rawRoom.hostLease && typeof rawRoom.hostLease === "object"
           ? (rawRoom.hostLease as {
@@ -542,8 +514,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
     setLocalUser,
     setNewUser,
     stopHostHeartbeat,
-    t,
-    getOrCreateHostSessionId
+    t
   ]);
 
   const addNewUserToDB = (game: Game) => {
@@ -638,9 +609,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
       ? (() => {
           const ownerId = gUser?.uid;
           const sessionId =
-            ownerId && gameKey
-              ? getOrCreateHostSessionId(gameKey, ownerId)
-              : null;
+            ownerId && gameKey ? getHostSession(gameKey, ownerId) : null;
 
           stopHostHeartbeat();
 
@@ -661,14 +630,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
     removeRoom.catch(console.error).finally(() => {
       router.push("/");
     });
-  }, [
-    currentGame.key,
-    db,
-    gUser?.uid,
-    getOrCreateHostSessionId,
-    router,
-    stopHostHeartbeat
-  ]);
+  }, [currentGame.key, db, gUser?.uid, router, stopHostHeartbeat]);
 
   const handleInvite = () => {
     handleInviteUtil(isMobileDevice, t, currentGame?.settings.password);

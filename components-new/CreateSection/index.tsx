@@ -1,169 +1,20 @@
-import {
-  GameMode,
-  GameUser,
-  normalizeRoomCreation
-} from "@leandrolescano/click-battle-core";
-import {getDatabase, push, ref, serverTimestamp, set} from "firebase/database";
-import {useRouter} from "next/navigation";
-import React, {useState} from "react";
 import {useTranslation} from "react-i18next";
-import Swal from "sweetalert2";
 
 import {Button} from "components-new/Button";
 import {GameModeSelection} from "components-new/GameModeSelection";
 import {Input} from "components-new/Input";
 import {Select} from "components-new/Select";
-import {useAuth} from "contexts/AuthContext";
-import {useGame} from "contexts/GameContext";
-import {useRoomCapacity} from "hooks/useRoomSettings";
-import {Game, Room} from "interfaces";
+import {useRoomCreation} from "hooks/useRoomCreation";
 import {DEFAULT_GAME_MODE, isReactionMode} from "lib/game/gameModes";
-import {buildInitialHostLease, createHostSessionId} from "lib/game/hostLease";
 import {AVAILABLE_TIMES, DEFAULT_VALUES} from "resources/constants";
-import {trackEvent} from "services/analytics";
-import {sha256} from "services/encode";
 import {range} from "utils/numbers";
 
-const getStoredHostSessionKey = (roomId: string) =>
-  `host-room-session:${roomId}`;
-
 export const CreateSection = () => {
-  const [creating, setCreating] = useState(false);
-  const {user, gameUser} = useAuth();
-  const [room, setRoom] = useState<Partial<Room>>({
-    gameMode: DEFAULT_GAME_MODE,
-    maxUsers: DEFAULT_VALUES.MIN_USERS,
-    timer: DEFAULT_VALUES.DEFAULT_TIMER
-  });
-  const capacity = useRoomCapacity(Boolean(gameUser?.username), true);
-  const db = getDatabase();
-  const router = useRouter();
   const {t} = useTranslation();
-  const {setGame} = useGame();
+  const {creating, gameUser, room, capacity, handleCreate, handleUpdateRoom} =
+    useRoomCreation();
   const selectedGameMode = room.gameMode || DEFAULT_GAME_MODE;
   const showTimerField = !isReactionMode(selectedGameMode);
-
-  const handleUpdateRoom = (data: Partial<Room>) => {
-    setRoom((prev) => ({...prev, ...data}));
-  };
-
-  const getModeSettings = (gameMode: GameMode) => {
-    if (gameMode === "reaction") {
-      return {
-        gameMode,
-        config: {}
-      };
-    }
-
-    return {
-      gameMode: "classic-speed" as const,
-      config: {}
-    };
-  };
-
-  //Function for create room
-  const handleCreate = async () => {
-    if (creating) return;
-    try {
-      if (gameUser && room) {
-        setCreating(true);
-        const newGameRef = ref(db, "games/");
-        const newRoomRef = push(newGameRef);
-        const roomId = newRoomRef.key;
-
-        const userToPush: GameUser = {
-          username: gameUser.username,
-          clicks: 0,
-          rol: "owner"
-        };
-
-        const hashedPassword = room.password
-          ? await sha256(room.password)
-          : null;
-        const normalizedRoom = normalizeRoomCreation(
-          {
-            roomName: room.name || t("Name's room", {name: gameUser.username}),
-            password: room.password,
-            timer: room.timer,
-            maxUsers: room.maxUsers,
-            gameMode: room.gameMode,
-            modeSettings: getModeSettings(room.gameMode || DEFAULT_GAME_MODE)
-          },
-          {username: gameUser.username, key: user?.uid},
-          {
-            defaultTimer: DEFAULT_VALUES.DEFAULT_TIMER,
-            minTimer: DEFAULT_VALUES.MIN_TIMER,
-            maxTimer: DEFAULT_VALUES.MAX_TIMER,
-            minUsers: DEFAULT_VALUES.MIN_USERS,
-            maxUsers: capacity
-          },
-          {
-            created: serverTimestamp(),
-            storedPassword: hashedPassword
-          }
-        ).room;
-
-        const objRoom: Game = {
-          roomName: normalizedRoom.roomName,
-          status: normalizedRoom.status,
-          listUsers: [],
-          ownerUser: {username: gameUser.username, key: user?.uid},
-          created: normalizedRoom.created,
-          settings: normalizedRoom.settings,
-          gameMode: normalizedRoom.gameMode,
-          modeSettings: normalizedRoom.modeSettings,
-          reactionCurrentRoundId: null,
-          reactionRounds: {}
-        };
-
-        if (roomId && user?.uid) {
-          const sessionId = createHostSessionId(user.uid);
-          objRoom.key = roomId;
-
-          await set(ref(db, `games/${roomId}`), {
-            ...objRoom,
-            listUsers: {
-              [user.uid]: userToPush
-            },
-            hostLease: buildInitialHostLease(user.uid, sessionId)
-          });
-
-          sessionStorage.setItem(getStoredHostSessionKey(roomId), sessionId);
-
-          trackEvent("create_room", {
-            action: "create_room",
-            withCustomName: !!room.name,
-            withPassword: !!room.password,
-            maxUsers: objRoom.settings.maxUsers,
-            gameMode: objRoom.gameMode,
-            isRegistered: !user?.isAnonymous
-          });
-
-          setGame({
-            ...objRoom,
-            key: roomId
-          });
-
-          router.push("/game/" + roomId);
-        } else {
-          Swal.fire({
-            icon: "error",
-            title: t("Ups! We couldn't create the room, please try again."),
-            timer: 3000,
-            heightAuto: false
-          });
-        }
-      }
-    } catch {
-      void Swal.fire({
-        icon: "error",
-        title: t("Ups! We couldn't create the room, please try again.")
-      });
-    } finally {
-      setCreating(false);
-    }
-  };
-
   return (
     <>
       <h2 className="text-2xl md:text-5xl font-extrabold self-start text-primary-600 dark:text-primary-100">

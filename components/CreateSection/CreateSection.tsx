@@ -1,130 +1,14 @@
-import {
-  GameUser,
-  normalizeRoomCreation
-} from "@leandrolescano/click-battle-core";
-import {
-  child,
-  getDatabase,
-  push,
-  ref,
-  serverTimestamp,
-  set
-} from "firebase/database";
-import {useRouter} from "next/navigation";
-import React, {useState} from "react";
 import {Spinner} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
-import Swal from "sweetalert2";
 
-import {useAuth} from "contexts/AuthContext";
-import {useGame} from "contexts/GameContext";
-import {useRoomCapacity} from "hooks/useRoomSettings";
-import {Game, Room} from "interfaces";
+import {useRoomCreation} from "hooks/useRoomCreation";
 import {AVAILABLE_TIMES, DEFAULT_VALUES} from "resources/constants";
-import {trackEvent} from "services/analytics";
-import {sha256} from "services/encode";
 import {range} from "utils/numbers";
 
 const CreateSection = () => {
-  const [creating, setCreating] = useState(false);
-  const {user, gameUser} = useAuth();
-  const [room, setRoom] = useState<Partial<Room>>({
-    maxUsers: DEFAULT_VALUES.MIN_USERS,
-    timer: DEFAULT_VALUES.DEFAULT_TIMER
-  });
-  const capacity = useRoomCapacity(Boolean(gameUser?.username), true);
-  const db = getDatabase();
-  const router = useRouter();
   const {t} = useTranslation();
-  const {setGame} = useGame();
-
-  const handleUpdateRoom = (data: Partial<Room>) => {
-    setRoom((prev) => ({...prev, ...data}));
-  };
-
-  //Function for create room
-  const handleCreate = async () => {
-    try {
-      if (gameUser && room) {
-        setCreating(true);
-        const newGameRef = ref(db, "games/");
-
-        const userToPush: GameUser = {
-          username: gameUser.username,
-          clicks: 0,
-          rol: "owner"
-        };
-
-        const hashedPassword = room.password
-          ? await sha256(room.password)
-          : null;
-        const normalizedRoom = normalizeRoomCreation(
-          {
-            roomName: room.name || gameUser.username + "'s room",
-            password: room.password,
-            timer: room.timer,
-            maxUsers: room.maxUsers
-          },
-          {username: gameUser.username, key: user?.uid},
-          {
-            defaultTimer: DEFAULT_VALUES.DEFAULT_TIMER,
-            minTimer: DEFAULT_VALUES.MIN_TIMER,
-            maxTimer: DEFAULT_VALUES.MAX_TIMER,
-            minUsers: DEFAULT_VALUES.MIN_USERS,
-            maxUsers: capacity
-          },
-          {
-            created: serverTimestamp(),
-            storedPassword: hashedPassword
-          }
-        ).room;
-
-        const objRoom: Game = {
-          roomName: normalizedRoom.roomName,
-          status: normalizedRoom.status,
-          listUsers: [],
-          ownerUser: {username: gameUser.username, key: user?.uid},
-          created: normalizedRoom.created,
-          settings: normalizedRoom.settings
-        };
-
-        objRoom.key = push(newGameRef, objRoom).key;
-        const childNewGame = child(
-          newGameRef,
-          `${objRoom.key}/listUsers/${user?.uid}`
-        );
-
-        await set(childNewGame, userToPush);
-
-        if (objRoom.key) {
-          trackEvent("create_room", {
-            action: "create_room",
-            withCustomName: !!room.name,
-            withPassword: !!room.password,
-            maxUsers: objRoom.settings.maxUsers,
-            isRegistered: !user?.isAnonymous
-          });
-
-          setGame({
-            ...objRoom,
-            key: objRoom.key
-          });
-
-          router.push("/legacy/game/" + objRoom.key);
-        } else {
-          Swal.fire({
-            icon: "error",
-            title: "Ups! We couldn't create the room, please try again.",
-            timer: 3000,
-            heightAuto: false
-          });
-        }
-      }
-    } catch (error) {
-      console.error(error);
-    }
-  };
-
+  const {creating, gameUser, room, capacity, handleCreate, handleUpdateRoom} =
+    useRoomCreation();
   return (
     <>
       <h1 className="text-center mb-4 text-3xl">Click battle!</h1>
@@ -142,7 +26,7 @@ const CreateSection = () => {
       <input
         type="text"
         className="form-name mb-2"
-        data-label="Room name"
+        aria-label={t("Room name")}
         value={room.name ?? ""}
         onChange={(ref) => handleUpdateRoom({name: ref.target.value})}
         placeholder={
@@ -155,7 +39,7 @@ const CreateSection = () => {
       <input
         type="password"
         className="form-name mb-2"
-        data-label="Password"
+        aria-label={t("Password")}
         value={room?.password || ""}
         onChange={(ref) => handleUpdateRoom({password: ref.target.value})}
         placeholder={t("Password")}
@@ -163,7 +47,7 @@ const CreateSection = () => {
       <span>{t("Max number of users")}</span>
       <select
         className="form-name mb-2"
-        data-label="Max number of users"
+        aria-label={t("Max number of users")}
         value={room?.maxUsers}
         onChange={(ref) =>
           handleUpdateRoom({maxUsers: Number(ref.target.value)})
@@ -180,7 +64,7 @@ const CreateSection = () => {
       <span>{t("Timer")}</span>
       <select
         className="form-name mb-2"
-        data-label="Room name"
+        aria-label={t("Timer")}
         value={room?.timer}
         onChange={(ref) => handleUpdateRoom({timer: Number(ref.target.value)})}
       >
