@@ -127,8 +127,13 @@ test.describe("Game", () => {
     await expect(hostPage.page.getByText("guestuser1")).toBeVisible();
     await hostPage.page.getByText("Start!").click();
 
-    await userPage.waitForTimeout(3000);
-    await hostPage.page.waitForTimeout(3000);
+    await Promise.all(
+      [userPage, hostPage.page].map((page) =>
+        expect(
+          page.getByRole("button", {name: "Click", exact: true})
+        ).toBeEnabled({timeout: 10000})
+      )
+    );
 
     await Promise.all([
       hostPage.page
@@ -212,8 +217,13 @@ test.describe("Game", () => {
     await userPage.waitForURL(/\/game\//);
     await hostPage.page.getByRole("button", {name: "Start!"}).click();
 
-    await userPage.waitForTimeout(3000);
-    await hostPage.page.waitForTimeout(3000);
+    await Promise.all(
+      [userPage, hostPage.page].map((page) =>
+        expect(
+          page.getByRole("button", {name: "Click", exact: true})
+        ).toBeEnabled({timeout: 10000})
+      )
+    );
     await Promise.all([
       hostPage.page
         .getByRole("button", {name: "Click"})
@@ -264,6 +274,17 @@ test.describe("Game", () => {
       .click();
     await userPage.waitForURL(/\/game\//);
     expect(userPage.url().split("/").pop()).toEqual(roomID);
+
+    const publish = userPage.getByRole("checkbox", {
+      name: /winning times in the public ranking/
+    });
+    await expect(publish).not.toBeChecked();
+    await publish.check();
+    await expect(
+      hostPage.page.getByRole("checkbox", {
+        name: /winning times in the public ranking/
+      })
+    ).not.toBeChecked();
 
     await hostPage.page
       .getByRole("button", {name: "Start reaction round"})
@@ -346,6 +367,19 @@ test.describe("Game", () => {
     expectStableBox(armedBox, signalBox);
 
     await finishReactionRoundWithHostWinner(hostPage.page, userPage);
+    await expect
+      .poll(() => hostPage.getRoomHistory(roomID))
+      .toMatchObject({
+        gamesPlayed: [
+          {
+            gameMode: "reaction",
+            eligible: false,
+            validReactions: expect.any(Number)
+          }
+        ]
+      });
+    const saved = await hostPage.getRoomHistory(roomID);
+    expect(saved?.gamesPlayed?.[0]).not.toHaveProperty("winnerUsername");
 
     await expect(
       hostPage.page.getByRole("button", {name: "Rematch"})
@@ -764,8 +798,13 @@ test.describe("Game", () => {
     await userPage.waitForURL(/\/game\//);
 
     await hostPage.page.getByText("Start!").click();
-    await userPage.waitForTimeout(3000);
-    await hostPage.page.waitForTimeout(3000);
+    await Promise.all(
+      [userPage, hostPage.page].map((page) =>
+        expect(
+          page.getByRole("button", {name: "Click", exact: true})
+        ).toBeEnabled({timeout: 10000})
+      )
+    );
 
     const clickButton = userPage.getByRole("button", {name: "Click"});
     await expect(clickButton).toBeVisible();
@@ -870,8 +909,9 @@ test.describe("Game", () => {
       ).toBeVisible();
       await hostPage.page.getByText("Start!").click();
 
-      await userPage.waitForTimeout(3000);
-      await expect(userPage.getByRole("button", {name: "Click"})).toBeVisible();
+      await expect(
+        userPage.getByRole("button", {name: "Click", exact: true})
+      ).toBeEnabled({timeout: 10000});
     });
 
     test("Should reevaluate a disconnect grace deadline without another write", async ({

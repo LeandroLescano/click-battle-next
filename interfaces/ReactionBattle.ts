@@ -14,6 +14,7 @@ export interface ReactionResult {
   signalShownAt?: number;
   reactionMs?: number;
   inputType?: ReactionInputType;
+  publishWin?: boolean;
 }
 
 export interface ReactionSession {
@@ -33,8 +34,3 @@ export interface ReactionRound extends ReactionSession {
   /** The fixed response window captured when this round was created. */
   windowMs: number;
 }
-
-export type ReactionTransitionTarget =
-  "scheduled" | "signal" | "ended" | "lobby";
-
-export type ReactionTransitionState = "idle" | "pending" | "failed";

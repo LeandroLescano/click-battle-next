@@ -15,7 +15,7 @@
         },
         "roomName": {
           ".write": "auth != null && data.parent().child('ownerUser/key').val() === auth.uid",
-          ".validate": "(!newData.exists() || !newData.parent().child('cleanupTombstone').exists()) && (!newData.exists() || !newData.parent().child('cleanupTombstone').exists())"
+          ".validate": "!newData.exists() || !newData.parent().child('cleanupTombstone').exists()"
         },
         "settings": {
           ".write": "auth != null && data.parent().child('ownerUser/key').val() === auth.uid",
@@ -60,6 +60,7 @@
         },
         "reactionRounds": {
           "$roundId": {
+            ".validate": "data.exists() || (!newData.child('results').exists() && !newData.child('winnerKey').exists() && newData.child('signalAt').isNumber() && newData.child('signalAt').val() > 0 && newData.child('windowMs').isNumber() && newData.child('windowMs').val() % 1 === 0 && newData.child('windowMs').val() >= 100 && newData.child('windowMs').val() <= 30000)",
             ".write": "auth != null && root.child('games').child($roomId).child('ownerUser/key').val() === auth.uid && root.child('games').child($roomId).child('gameMode').val() === 'reaction' && ((!data.exists() && newData.child('roundId').val() === $roundId && newData.child('status').val() === 'scheduled') || (data.exists() && !newData.exists() && data.child('status').val() === 'scheduled' && root.child('games').child($roomId).child('reactionCurrentRoundId').val() != $roundId))",
             "roundId": {
               ".validate": "newData.val() === $roundId"
@@ -68,19 +69,13 @@
               ".write": "auth != null && root.child('games').child($roomId).child('ownerUser/key').val() === auth.uid && ((data.val() === 'waiting' && newData.val() === 'scheduled') || (data.val() === 'scheduled' && (newData.val() === 'signal' || newData.val() === 'ended')) || (data.val() === 'signal' && newData.val() === 'ended'))",
               ".validate": "newData.val() === 'waiting' || newData.val() === 'scheduled' || newData.val() === 'signal' || newData.val() === 'ended'"
             },
-            "signalAt": {
-              ".write": "auth != null && root.child('games').child($roomId).child('ownerUser/key').val() === auth.uid && newData.isNumber()"
-            },
-            "windowMs": {
-              ".write": "auth != null && root.child('games').child($roomId).child('ownerUser/key').val() === auth.uid && newData.isNumber() && newData.val() >= 100 && newData.val() <= 30000"
-            },
             "winnerKey": {
               ".write": "auth != null && root.child('games').child($roomId).child('ownerUser/key').val() === auth.uid && newData.parent().child('status').val() === 'ended' && (newData.isString() || !newData.exists())"
             },
             "results": {
               "$uid": {
                 ".write": "auth != null && auth.uid === $uid && root.child('games').child($roomId).child('listUsers').child($uid).child('kickOut').val() !== true && !data.exists() && newData.exists() && root.child('games').child($roomId).child('listUsers').child($uid).exists() && root.child('games').child($roomId).child('reactionCurrentRoundId').val() === $roundId && ((root.child('games').child($roomId).child('reactionRounds').child($roundId).child('status').val() === 'signal' && newData.child('status').val() === 'valid') || ((root.child('games').child($roomId).child('reactionRounds').child($roundId).child('status').val() === 'scheduled' || root.child('games').child($roomId).child('reactionRounds').child($roundId).child('status').val() === 'signal') && newData.child('status').val() === 'false-start'))",
-                ".validate": "newData.child('playerKey').val() === $uid && newData.child('username').val() === root.child('games').child($roomId).child('listUsers').child($uid).child('username').val() && ((newData.child('status').val() === 'valid' && newData.hasChildren(['playerKey', 'username', 'status', 'clickedAt', 'signalShownAt', 'reactionMs', 'inputType']) && newData.child('clickedAt').isNumber() && newData.child('signalShownAt').isNumber() && newData.child('reactionMs').isNumber() && newData.child('reactionMs').val() >= 100 && newData.child('reactionMs').val() <= root.child('games').child($roomId).child('reactionRounds').child($roundId).child('windowMs').val() && (newData.child('inputType').val() === 'click' || newData.child('inputType').val() === 'tap' || newData.child('inputType').val() === 'key')) || (newData.child('status').val() === 'false-start' && newData.hasChildren(['playerKey', 'username', 'status', 'clickedAt', 'inputType']) && newData.child('clickedAt').isNumber() && !newData.child('reactionMs').exists() && (newData.child('inputType').val() === 'click' || newData.child('inputType').val() === 'tap' || newData.child('inputType').val() === 'key')))"
+                ".validate": "(!newData.child('publishWin').exists() || (newData.child('publishWin').val() === true && newData.child('status').val() === 'valid')) && newData.child('playerKey').val() === $uid && newData.child('username').val() === root.child('games').child($roomId).child('listUsers').child($uid).child('username').val() && ((newData.child('status').val() === 'valid' && newData.hasChildren(['playerKey', 'username', 'status', 'clickedAt', 'signalShownAt', 'reactionMs', 'inputType']) && newData.child('clickedAt').isNumber() && newData.child('signalShownAt').isNumber() && newData.child('reactionMs').isNumber() && newData.child('reactionMs').val() % 1 === 0 && newData.child('reactionMs').val() >= 100 && newData.child('reactionMs').val() <= root.child('games').child($roomId).child('reactionRounds').child($roundId).child('windowMs').val() && (newData.child('inputType').val() === 'click' || newData.child('inputType').val() === 'tap' || newData.child('inputType').val() === 'key')) || (newData.child('status').val() === 'false-start' && newData.hasChildren(['playerKey', 'username', 'status', 'clickedAt', 'inputType']) && newData.child('clickedAt').isNumber() && !newData.child('reactionMs').exists() && !newData.child('signalShownAt').exists() && (newData.child('inputType').val() === 'click' || newData.child('inputType').val() === 'tap' || newData.child('inputType').val() === 'key')))"
               }
             }
           },

@@ -34,7 +34,7 @@ const TermsOfService = () => {
       <h2>2. Account Creation</h2>
       <p>
         You can access the Game as a guest user or create an account using
-        Google, Twitter, or Github. We utilize Firebase Authentication for
+        Google, X (Twitter) or GitHub. We utilize Firebase Authentication for
         account creation, and we do not store your passwords.
       </p>
       <h2>3. Acceptable Use</h2>
@@ -78,7 +78,8 @@ const TermsOfService = () => {
       </p>
       <h2>9. User-Generated Content</h2>
       <p>
-        Currently, players cannot create or upload any content within the Game.
+        Players can choose nicknames and name their rooms. These names can be
+        visible to others.
       </p>
       <h2>10. Data Privacy</h2>
       <p>
@@ -87,9 +88,13 @@ const TermsOfService = () => {
         you relevant updates about the Game. You can opt out at any time. The
         collected data may include usernames, login information provided by the
         chosen authentication service (e.g., email address), and gameplay
-        activity. This data is used solely to operate and improve the Game. We
-        recommend reviewing Firebase Authentication&apos;s privacy policy for
-        more details on their data handling practices.
+        activity. This data is used solely to operate and improve the Game. Read
+        our{" "}
+        <Link className="underline" href="/about/privacy-policy">
+          Privacy Policy
+        </Link>{" "}
+        for details about room history, public scores, analytics and
+        advertising.
       </p>
       <h2>11. Updates to the Terms</h2>
       <p>
@@ -105,7 +110,7 @@ const TermsOfService = () => {
       <h2>13. Contact Us</h2>
       <p>
         If you have any questions about these Terms, please contact us using the
-        form in our home page. By accessing or using the Game, you acknowledge
+        form on our home page. By accessing or using the Game, you acknowledge
         that you have read, understood, and agree to be bound by these Terms.
       </p>
     </main>

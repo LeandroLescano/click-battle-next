@@ -1,4 +1,7 @@
 {
+  "Still connecting to the room. You can wait or try again.": "La conexión a la sala está tardando. Podés esperar o volver a intentar.",
+  "Show my name and winning times in the public ranking": "Mostrar mi nombre y mis tiempos ganadores en el ranking público",
+  "Applies to upcoming rounds in this room.": "Se aplica a las próximas rondas de esta sala.",
   "Reaction times are measured on each player's device. Results are for fun.": "Cada dispositivo mide su tiempo de reacción. Los resultados son para divertirse.",
   "win": "victoria",
   "Speed Battle": "Batalla de velocidad",

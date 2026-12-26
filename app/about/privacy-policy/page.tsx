@@ -3,21 +3,73 @@ import Link from "next/link";
 import React from "react";
 
 import "../styles.scss";
+import {detectLanguage} from "i18n/server";
 import {createRouteMetadata} from "lib/seo/metadata";
 
 export async function generateMetadata(): Promise<Metadata> {
   return createRouteMetadata("privacyPolicy");
 }
 
-const PrivacyPolicy = () => {
+const summary = {
+  es: {
+    language: "es",
+    back: "Volver a Click Battle",
+    title: "Tus datos al jugar",
+    text: "Elegí un apodo. Otras personas pueden ver los nombres de jugadores y salas. Firebase guarda actividad y resultados incluso si jugás como invitado. Si ganás en Reaction, tu nombre y tu tiempo solo se suman al ranking público cuando elegís compartirlos. Desmarcar la opción afecta a las próximas rondas.",
+    details:
+      "Usamos cookies y almacenamiento del navegador para la sesión y las preferencias. Google puede usar datos de navegación para medir el uso del sitio y mostrar anuncios. Podés ajustar la personalización en Google.",
+    settings: "Configurar mis anuncios",
+    more: "Política completa en inglés"
+  },
+  pr: {
+    language: "pt",
+    back: "Voltar ao Click Battle",
+    title: "Seus dados no jogo",
+    text: "Escolha um apelido. Outras pessoas podem ver os nomes dos jogadores e das salas. O Firebase salva atividades e resultados mesmo se você jogar como visitante. Se você vencer no Reaction, seu nome e seu tempo só entram no ranking público quando optar por compartilhá-los. Desmarcar a opção afeta as próximas rodadas.",
+    details:
+      "Usamos cookies e armazenamento do navegador para a sessão e as preferências. O Google pode usar dados de navegação para medir o uso do site e exibir anúncios. Você pode ajustar a personalização no Google.",
+    settings: "Configurar meus anúncios",
+    more: "Política completa em inglês"
+  }
+};
+const adSettings = "https://myadcenter.google.com/";
+const PrivacyPolicy = async () => {
+  const language = await detectLanguage();
+  const intro =
+    language === "es" || language === "pr" ? summary[language] : null;
   return (
     <main lang="en" className="about-container">
-      <Link className="inline-block py-2 underline underline-offset-4" href="/">
-        Back to Click Battle
+      <Link
+        lang={intro?.language ?? "en"}
+        className="inline-block py-2 underline underline-offset-4"
+        href="/"
+      >
+        {intro?.back ?? "Back to Click Battle"}
       </Link>
-      <h1>Privacy Policy</h1>
-      <h2>Effective date:</h2>
-      <p>16/03/2024</p>
+      {intro && (
+        <section
+          lang={intro.language}
+          className="my-4 rounded-xl border border-primary-300 p-4"
+        >
+          <h1>{intro.title}</h1>
+          <p>{intro.text}</p>
+          <p className="mt-3">{intro.details}</p>
+          <p className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
+            <a className="underline" href={adSettings}>
+              {intro.settings}
+            </a>
+            <a className="underline" href="#policy">
+              {intro.more}
+            </a>
+          </p>
+        </section>
+      )}
+      {intro ? (
+        <h2 id="policy">Privacy Policy</h2>
+      ) : (
+        <h1 id="policy">Privacy Policy</h1>
+      )}
+      <p>Original effective date · 16 March 2024</p>
       <h2>Introduction</h2>
       <p>
         This Privacy Policy describes how Click Battle (&quot;we,&quot;
@@ -30,7 +82,9 @@ const PrivacyPolicy = () => {
       <ul>
         <li>Device details (limited to what the browser provides)</li>
         <li>Browser data (limited to what the browser provides)</li>
-        <li>Username (chosen by the user)</li>
+        <li>
+          Chosen nickname, anonymous account ID, room activity and results
+        </li>
         <li>
           Session data stored in browser cookies or local storage (may include a
           session ID)
@@ -38,7 +92,10 @@ const PrivacyPolicy = () => {
       </ul>
       <h3>Registered users (via Firebase Authentication):</h3>
       <ul>
-        <li>Email address (if using email/password sign-in)</li>
+        <li>
+          Account identifier and email address when provided by your sign-in
+          provider
+        </li>
         <li>Email preferences (only if the user opts in)</li>
         <li>Device details (limited to what the browser provides)</li>
         <li>Browser data (limited to what the browser provides)</li>
@@ -58,23 +115,63 @@ const PrivacyPolicy = () => {
           you have opted in. You can opt out at any time.
         </li>
       </ul>
-      <h2>Information sharing</h2>
+      <h2>Who can see your name and scores</h2>
       <p>
-        We share your information with Firebase, a service by Google, which
-        stores the data in a database. Currently, the database location is
-        [Turso] (this may change).
+        Other players can see nicknames and room names. Choose a nickname and
+        avoid personal information in room names. The public Speed ranking shows
+        saved account nicknames, clicks per second and test duration. The public
+        Reaction ranking can show a winning nickname, reaction time and win
+        count. In the Reaction lobby or between rounds you can choose to publish
+        upcoming wins for that room. Sharing is off by default. Changing it does
+        not withdraw earlier results or remove the result shown in the room.
       </p>
-      <h2>Data storage</h2>
-      <h3>Guest user data:</h3>
+      <h2>Data storage and service providers</h2>
       <p>
-        We store session data and user-selected usernames in your browser&apos;s
-        cookies or local storage. We do not store guest user data in a
-        persistent database at this time.
+        Your browser stores session information, preferences and some recent
+        game state. We use{" "}
+        <a
+          className="underline"
+          href="https://firebase.google.com/support/privacy"
+        >
+          Google Firebase
+        </a>{" "}
+        for authentication, rooms, settings and statistics. Guests receive an
+        anonymous account ID. Room history can include the host nickname, room
+        name, player counts, timestamps, scores and winning nicknames even in
+        guest games. Room history can remain after a room closes. Clearing local
+        data does not delete server records.
       </p>
-      <h3>Registered user data:</h3>
+      <p className="mt-3">
+        We use Analytics to understand visits and game events. Error reports and
+        diagnostic data can be processed by Sentry when monitoring is enabled.
+        If you send a message through the contact form, we use your account and
+        message to handle the request.
+      </p>
+      <h2>Advertising and cookies</h2>
       <p>
-        Firebase Authentication securely stores registered user data (including
-        email address, if applicable).
+        Google AdSense and other advertising partners may use cookies to select
+        ads based on visits to Click Battle and other websites. Google and its
+        partners may use information such as the address of the page you visit,
+        browser and device information, identifiers and IP address to deliver
+        and measure ads. Learn{" "}
+        <a
+          className="underline"
+          href="https://policies.google.com/technologies/partner-sites"
+        >
+          how Google uses partner data
+        </a>
+        .
+      </p>
+      <p className="mt-3">
+        You can turn off Google ad personalization in{" "}
+        <a className="underline" href={adSettings}>
+          My Ad Center
+        </a>
+        . Other vendors may offer their own controls or participate in{" "}
+        <a className="underline" href="https://optout.aboutads.info/">
+          AdChoices
+        </a>
+        . Your browser also provides controls for cookies and local storage.
       </p>
       <h2>Data retention</h2>
       <p>
@@ -112,7 +209,7 @@ const PrivacyPolicy = () => {
       <h2>Contact us</h2>
       <p>
         If you have any questions about this Privacy Policy, please contact us
-        using the form in our home page.
+        using <Link href="/">Contact on our home page</Link>.
       </p>
     </main>
   );

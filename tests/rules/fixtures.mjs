@@ -1,8 +1,7 @@
-import {readFile} from "node:fs/promises";
-
 import {initializeTestEnvironment} from "@firebase/rules-unit-testing";
 import {ref, set, update, remove} from "firebase/database";
 import {doc, setDoc, updateDoc} from "firebase/firestore";
+import {readFile} from "node:fs/promises";
 
 const projectId = "demo-click-battle-rules";
 let env;
@@ -43,7 +42,12 @@ export const room = ({mode = "reaction", roundStatus = "signal"} = {}) => ({
   },
   reactionCurrentRoundId: "round-1",
   reactionRounds: {
-    "round-1": {roundId: "round-1", status: roundStatus, windowMs: 5000}
+    "round-1": {
+      roundId: "round-1",
+      status: roundStatus,
+      signalAt: 1000,
+      windowMs: 5000
+    }
   }
 });
 

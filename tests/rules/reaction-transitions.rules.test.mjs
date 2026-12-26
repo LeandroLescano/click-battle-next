@@ -1,5 +1,6 @@
-import test from "node:test";
 import {assertFails, assertSucceeds} from "@firebase/rules-unit-testing";
+import test from "node:test";
+
 import {
   cleanupRulesEnvironment,
   createRulesEnvironment,
@@ -22,6 +23,7 @@ test("reaction round writes are unavailable in a Classic Speed room", async () =
     set(ref(rtdb("host"), "games/room-1/reactionRounds/round-2"), {
       roundId: "round-2",
       status: "scheduled",
+      signalAt: 1000,
       windowMs: 5000
     })
   );
@@ -32,6 +34,7 @@ test("only host can create and transition a secure round", async () => {
     set(ref(rtdb("guest"), "games/room-1/reactionRounds/round-2"), {
       roundId: "round-2",
       status: "scheduled",
+      signalAt: 1000,
       windowMs: 5000
     })
   );
@@ -39,6 +42,7 @@ test("only host can create and transition a secure round", async () => {
     set(ref(rtdb("host"), "games/room-1/reactionRounds/round-2"), {
       roundId: "round-2",
       status: "scheduled",
+      signalAt: 1000,
       windowMs: 5000
     })
   );
@@ -67,6 +71,7 @@ test("the host can remove an unactivated round after activation fails", async ()
     set(ref(rtdb("host"), "games/room-1/reactionRounds/orphan"), {
       roundId: "orphan",
       status: "scheduled",
+      signalAt: 1000,
       windowMs: 5000
     })
   );

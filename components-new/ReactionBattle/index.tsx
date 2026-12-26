@@ -40,7 +40,8 @@ import {
   getReactionWinner,
   getReactionRound,
   getReactionWindowMs,
-  haveAllPlayersReacted
+  haveAllPlayersReacted,
+  nextReactionRoundId
 } from "lib/game/reactionBattle";
 import {
   estimateServerNow,
@@ -90,10 +91,18 @@ const ReactionBattle = ({
   const {t} = useTranslation();
   const {user, gameUser} = useAuth();
   const {game: currentGame, isHost, setGame} = useGame();
-  const session = getReactionRound(
-    currentGame as unknown as Record<string, unknown>
-  );
+  const session = getReactionRound(currentGame);
   const localPlayerKey = user?.uid || localUser?.key || "";
+  const [publicSeat, setPublicSeat] = useState<{
+    room?: string | null;
+    uid: string;
+  } | null>(null);
+  const publishWin = Boolean(
+    localPlayerKey &&
+    currentGame.key &&
+    publicSeat?.uid === localPlayerKey &&
+    publicSeat.room === currentGame.key
+  );
   const signalShownAtRef = useRef<number | null>(null);
   const signalShownAtPerformanceRef = useRef<number | null>(null);
   const promotedSignalAtRef = useRef<number | null>(null);
@@ -108,7 +117,8 @@ const ReactionBattle = ({
   const [transitionError, setTransitionError] = useState<string | null>(null);
   const isRoundFinished = session?.status === "ended";
 
-  const reactionWindowMs = getReactionWindowMs(currentGame.modeSettings);
+  const reactionWindowMs =
+    session?.windowMs ?? getReactionWindowMs(currentGame.modeSettings);
   const estimatedNow = estimateServerNow(serverTimeOffset);
   const signalAt = session?.signalAt ?? null;
   const activeRoundId = session?.roundId ?? null;
@@ -255,7 +265,9 @@ const ReactionBattle = ({
       validReactions: validResults.length,
       winnerMetric: "reactionMs" as const,
       winnerScore: fastestReactionMs,
-      ...(winner?.username ? {winnerUsername: winner.username} : {})
+      ...(winner?.publishWin === true && winner.username
+        ? {winnerUsername: winner.username}
+        : {})
     };
 
     if (roomStats)
@@ -501,9 +513,7 @@ const ReactionBattle = ({
     setLocalSignalVisible(false);
     recordedRoundStatsSignalAtRef.current = null;
 
-    const roundId = `reaction-${Date.now()}-${Math.random()
-      .toString(36)
-      .slice(2, 10)}`;
+    const roundId = nextReactionRoundId();
     const nextRound = {
       ...createReactionRound({
         roundId,
@@ -665,6 +675,7 @@ const ReactionBattle = ({
           playerKey: localPlayerKey,
           username: gameUser.username,
           status: "valid",
+          ...(publishWin ? {publishWin: true} : {}),
           clickedAt,
           signalShownAt: signalShownAtRef.current,
           reactionMs: Math.round(
@@ -692,6 +703,7 @@ const ReactionBattle = ({
       localPlayerKey,
       localResult,
       localSignalVisible,
+      publishWin,
       logReactionInput,
       persistResult,
       session?.status
@@ -1167,6 +1179,27 @@ const ReactionBattle = ({
             rightLabel="Ms"
             rows={leaderboardRows}
           />
+          <label className="flex shrink-0 cursor-pointer items-start gap-2 rounded-xl border border-primary-300 p-3 text-sm leading-tight text-primary-600 dark:border-primary-400 dark:text-primary-100">
+            <input
+              type="checkbox"
+              className="h-5 w-5 shrink-0 cursor-pointer accent-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2"
+              checked={publishWin}
+              disabled={!!session && !isRoundFinished}
+              onChange={(event) =>
+                setPublicSeat(
+                  event.target.checked
+                    ? {room: currentGame.key, uid: localPlayerKey}
+                    : null
+                )
+              }
+            />
+            <span>
+              <span className="font-semibold">
+                {t("Show my name and winning times in the public ranking")}
+              </span>{" "}
+              {t("Applies to upcoming rounds in this room.")}
+            </span>
+          </label>
         </div>
       </div>
     </div>
