@@ -1,14 +1,12 @@
 "use client";
-import dynamic from "next/dynamic";
 import {usePathname} from "next/navigation";
-import {useEffect, useState, type ReactNode} from "react";
+import {lazy, useEffect, useState, type ReactNode} from "react";
 
-import {Loading} from "components-new/Loading";
 import {initializeSiteMeasurement} from "services/analytics";
 
-const PlayerProviders = dynamic(() => import("./PlayerProviders"), {
-  loading: Loading
-});
+// The root Suspense boundary already has a loading fallback. Avoid different
+// intermediate nodes during SSR and hydration of controls using useId.
+const PlayerProviders = lazy(() => import("./PlayerProviders"));
 
 const publicOnly = new Set([
   "/click-speed-test",
