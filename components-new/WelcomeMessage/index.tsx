@@ -1,5 +1,5 @@
-import React from "react";
 import {Transition} from "@headlessui/react";
+import React from "react";
 import {useTranslation} from "react-i18next";
 
 export const WelcomeMessage = () => {
@@ -14,9 +14,7 @@ export const WelcomeMessage = () => {
           </h1>
         </div>
         <p className="mt-2 max-w-[34rem] text-sm md:text-3xl">
-          {t(
-            "Create a room, invite friends, and start a match in seconds."
-          )}
+          {t("Create a room, invite friends, and start a match in seconds.")}
         </p>
       </section>
     </Transition>

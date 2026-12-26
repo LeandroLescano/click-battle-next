@@ -5,6 +5,8 @@ const {getRobotsHeadersForVercelEnv} = require("./lib/seo/noindexHeaders.cjs");
 const sentryEnabled = process.env.SENTRY_ENABLED === "true";
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // This repository deploys on its own, even if a parent has a lockfile.
+  outputFileTracingRoot: __dirname,
   reactStrictMode: false,
   // The indexed HTML for Googlebot placed canonical tags after </head>.
   // These localized tags are local lookups. Resolve them before streaming.

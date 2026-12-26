@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
+import {dirname} from "node:path";
 import process from "node:process";
 import test from "node:test";
 
@@ -25,6 +26,7 @@ for (const enabled of [false, true]) {
       try {
         const config = require(entry);
         assert.equal(config.env.SENTRY_ENABLED, String(enabled));
+      assert.equal(config.outputFileTracingRoot, dirname(entry));
         assert.equal(typeof config.webpack, "function");
         assert.equal(JSON.stringify(config.env).includes(secret), false);
         assert.ok(config.htmlLimitedBots.test("Googlebot"));

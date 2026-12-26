@@ -163,7 +163,7 @@ const Home = () => {
             const sessionId =
               typeof lease?.sessionId === "string" ? lease.sessionId : null;
             const disconnectedAt = sessionId
-              ? latestSignals?.[roomId]?.[sessionId]?.disconnectedAt ?? null
+              ? (latestSignals?.[roomId]?.[sessionId]?.disconnectedAt ?? null)
               : null;
 
             try {

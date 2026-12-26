@@ -1,7 +1,7 @@
-import React from "react";
 import {Field, Label, Switch as HeadLessSwitch} from "@headlessui/react";
-import {twMerge} from "tailwind-merge";
+import React from "react";
 import {useTranslation} from "react-i18next";
+import {twMerge} from "tailwind-merge";
 
 import {SwitchProps} from "./types";
 

@@ -1,5 +1,6 @@
 "use client";
 
+import chroma from "chroma-js";
 import React, {
   useState,
   useContext,
@@ -8,7 +9,7 @@ import React, {
   useCallback,
   memo
 } from "react";
-import chroma from "chroma-js";
+
 import {useDebouncedCallback} from "hooks/debounce";
 
 export type Theme = "blue" | "pink" | "custom";

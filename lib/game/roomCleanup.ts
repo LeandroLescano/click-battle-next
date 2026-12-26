@@ -118,7 +118,7 @@ export const partitionRoomSnapshots = <T extends RoomLifecycleSnapshot>(
       {
         ...room,
         hostDisconnectSignal: sessionId
-          ? disconnectSignals?.[key]?.[sessionId] ?? null
+          ? (disconnectSignals?.[key]?.[sessionId] ?? null)
           : null
       },
       now

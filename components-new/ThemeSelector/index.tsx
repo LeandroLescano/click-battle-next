@@ -1,10 +1,10 @@
-import React, {useEffect, useRef, useState} from "react";
 import {Input} from "@headlessui/react";
+import React, {useEffect, useRef, useState} from "react";
 
 import {useAuth} from "contexts/AuthContext";
 import {Theme, THEMES, useTheme} from "contexts/ThemeContext";
-import {stopPropagation} from "utils/events";
 import ChevronDown from "icons/ChevronDown";
+import {stopPropagation} from "utils/events";
 
 export const ThemeSelector = () => {
   const [isOpen, setIsOpen] = useState(false);

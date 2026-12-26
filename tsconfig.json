@@ -7,6 +7,8 @@
     "allowImportingTsExtensions": true,
     "skipLibCheck": true,
     "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "forceConsistentCasingInFileNames": true,
     "noEmit": true,
     "esModuleInterop": true,
@@ -22,7 +24,6 @@
       }
     ]
   },
-  "ignoreDeprecations": "6.0",
   "include": [
     "next-env.d.ts",
     "**/*.ts",

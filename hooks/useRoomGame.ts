@@ -372,7 +372,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
           {
             ...raw,
             hostDisconnectSignal: currentLeaseSessionId
-              ? signalMap?.[currentLeaseSessionId] ?? null
+              ? (signalMap?.[currentLeaseSessionId] ?? null)
               : null
           },
           getServerNow()
@@ -610,8 +610,8 @@ export const useRoomGame = (): UseRoomGameReturn => {
     const roomPath = localIsHost
       ? `games/${gameKey}`
       : gUser?.uid
-      ? `games/${gameKey}/listUsers/${gUser.uid}`
-      : null;
+        ? `games/${gameKey}/listUsers/${gUser.uid}`
+        : null;
 
     if (!roomPath) {
       router.push("/");

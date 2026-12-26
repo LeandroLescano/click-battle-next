@@ -1,12 +1,12 @@
-import React from "react";
 import {
   Field,
   Label,
   Input as HeadLessInput,
   Description
 } from "@headlessui/react";
+import {clsx} from "clsx";
+import React from "react";
 import {twMerge} from "tailwind-merge";
-import clsx from "clsx";
 
 import {InputProps} from "./types";
 

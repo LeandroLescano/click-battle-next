@@ -1,14 +1,8 @@
 export type ReactionSessionStatus =
-  | "waiting"
-  | "scheduled"
-  | "signal"
-  | "ended";
+  "waiting" | "scheduled" | "signal" | "ended";
 
 export type ReactionResultStatus =
-  | "waiting"
-  | "false-start"
-  | "valid"
-  | "unavailable";
+  "waiting" | "false-start" | "valid" | "unavailable";
 
 export type ReactionInputType = "click" | "tap" | "key";
 
@@ -41,9 +35,6 @@ export interface ReactionRound extends ReactionSession {
 }
 
 export type ReactionTransitionTarget =
-  | "scheduled"
-  | "signal"
-  | "ended"
-  | "lobby";
+  "scheduled" | "signal" | "ended" | "lobby";
 
 export type ReactionTransitionState = "idle" | "pending" | "failed";

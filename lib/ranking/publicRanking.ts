@@ -17,8 +17,7 @@ export interface PublicReactionRankingEntry {
 }
 
 export type PublicRankingEntry =
-  | PublicClassicRankingEntry
-  | PublicReactionRankingEntry;
+  PublicClassicRankingEntry | PublicReactionRankingEntry;
 
 export interface ReactionRankingRoom {
   gamesPlayed?: Array<{

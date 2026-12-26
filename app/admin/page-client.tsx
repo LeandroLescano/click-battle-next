@@ -300,8 +300,10 @@ const AdminClientPage = () => {
   const isAllRange = params.get("range") === "all";
   const defaultStartDate = formatDateInput(moment().subtract(6, "days"));
   const defaultEndDate = formatDateInput(moment());
-  const effectiveStartDate = isAllRange ? null : startDate ?? defaultStartDate;
-  const effectiveEndDate = isAllRange ? null : endDate ?? defaultEndDate;
+  const effectiveStartDate = isAllRange
+    ? null
+    : (startDate ?? defaultStartDate);
+  const effectiveEndDate = isAllRange ? null : (endDate ?? defaultEndDate);
   const isDefaultRange = !isAllRange && !startDate && !endDate;
   const isAuthorized = Boolean(
     user?.email && ALLOWED_EMAILS.includes(user.email)

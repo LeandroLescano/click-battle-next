@@ -1,4 +1,5 @@
 import React from "react";
+
 import {StarProps} from "./types";
 
 export const Full = ({color}: StarProps) => {

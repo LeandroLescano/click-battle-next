@@ -12,6 +12,7 @@
     "plugin:import/typescript"
   ],
   "settings": {
+    "react": {"version": "detect"},
     "import/parsers": {
       "@typescript-eslint/parser": [".ts", ".tsx"]
     },
@@ -23,7 +24,7 @@
   "parser": "@typescript-eslint/parser",
   "parserOptions": {
     "ecmaVersion": "latest",
-    "sourceslint-plugin-importeType": "module"
+    "sourceType": "module"
   },
   "plugins": ["@typescript-eslint", "react", "prettier"],
   "rules": {

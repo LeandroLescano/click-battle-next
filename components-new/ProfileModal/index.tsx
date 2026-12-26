@@ -112,8 +112,8 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
                 usernameError === "available"
                   ? t("Username not available")
                   : usernameError === "length"
-                  ? t("Username must be 3-25 characters")
-                  : ""
+                    ? t("Username must be 3-25 characters")
+                    : ""
               }
               onChange={(ref) => handleUpdateData({username: ref.target.value})}
             />

@@ -175,10 +175,10 @@ export const ClickSpeedTest = () => {
                 {showResult
                   ? t("Test complete")
                   : isCountingDown
-                  ? t("Get ready")
-                  : isRunning
-                  ? t("In progress")
-                  : t("Ready to play")}
+                    ? t("Get ready")
+                    : isRunning
+                      ? t("In progress")
+                      : t("Ready to play")}
               </span>
               <span className="cst-round-label">{t("5-second test")}</span>
             </div>
@@ -269,8 +269,8 @@ export const ClickSpeedTest = () => {
                     isCountingDown
                       ? "click-speed-test-countdown"
                       : isRunning
-                      ? "click-speed-test-button"
-                      : "click-speed-test-start"
+                        ? "click-speed-test-button"
+                        : "click-speed-test-start"
                   }
                   className="cst-pad"
                   disabled={isCountingDown}
@@ -299,15 +299,15 @@ export const ClickSpeedTest = () => {
                     {isCountingDown
                       ? countdown
                       : isRunning
-                      ? t("Click!")
-                      : t("Start test")}
+                        ? t("Click!")
+                        : t("Start test")}
                   </strong>
                   <span>
                     {isCountingDown
                       ? t("Get ready")
                       : isRunning
-                      ? t("Click or tap anywhere here")
-                      : t("The timer starts after 3–2–1")}
+                        ? t("Click or tap anywhere here")
+                        : t("The timer starts after 3–2–1")}
                   </span>
                 </Button>
               )}

@@ -34,7 +34,7 @@ export const AdCard = ({
     if (new AdblockDetector().detect() !== false) return;
     const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
     if (wide.matches || mobile) {
-      setPlacement(wide.matches ? desktop : mobile ?? null);
+      setPlacement(wide.matches ? desktop : (mobile ?? null));
       return;
     }
     // A desktop-only card must not emit impressions or diagnostics while hidden.

@@ -91,8 +91,8 @@ export const RoomLeaderboard = ({
           row.highlighted
             ? "text-primary-300"
             : row.muted
-            ? "text-primary-500 dark:text-primary-200"
-            : "text-primary-500 dark:text-primary-100"
+              ? "text-primary-500 dark:text-primary-200"
+              : "text-primary-500 dark:text-primary-100"
         }`}
       >
         {row.value}

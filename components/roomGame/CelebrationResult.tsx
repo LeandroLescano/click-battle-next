@@ -19,10 +19,10 @@ function CelebrationResult({celebrationContainer, timer, localUser}: Props) {
         timer && timer > 0
           ? "d-none"
           : [...game.listUsers].sort(
-              (a, b) => (b.clicks || 0) - (a.clicks || 0)
-            )[0]?.key === localUser?.key
-          ? "d-block"
-          : "d-none"
+                (a, b) => (b.clicks || 0) - (a.clicks || 0)
+              )[0]?.key === localUser?.key
+            ? "d-block"
+            : "d-none"
       } `}
       id="celebration"
     />

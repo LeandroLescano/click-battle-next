@@ -1,8 +1,8 @@
-import React, {MouseEvent, useEffect, useState} from "react";
+import {memo, MouseEvent, useEffect, useState} from "react";
 
+import {Empty} from "icons/Hearts/Empty";
 import {Full} from "icons/Hearts/Full";
 import {Half} from "icons/Hearts/Half";
-import {Empty} from "icons/Hearts/Empty";
 
 interface Props {
   position: number;
@@ -91,4 +91,4 @@ const Star = ({
   );
 };
 
-export default React.memo(Star);
+export default memo(Star);

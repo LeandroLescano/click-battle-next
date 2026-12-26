@@ -4,12 +4,7 @@ import {trackEvent} from "services/analytics";
 import {AdPlacement} from "./placements";
 
 export type AdLifecycleEvent =
-  | "filled"
-  | "hidden_by_size"
-  | "push"
-  | "push_error"
-  | "rendered"
-  | "unfilled";
+  "filled" | "hidden_by_size" | "push" | "push_error" | "rendered" | "unfilled";
 
 type AdLifecycleData = {
   availableWidth?: number;

@@ -124,11 +124,11 @@ const ReactionBattle = ({
         (left, right) => {
           const leftScore =
             left.status === "valid"
-              ? left.reactionMs ?? Number.MAX_SAFE_INTEGER
+              ? (left.reactionMs ?? Number.MAX_SAFE_INTEGER)
               : Number.MAX_SAFE_INTEGER;
           const rightScore =
             right.status === "valid"
-              ? right.reactionMs ?? Number.MAX_SAFE_INTEGER
+              ? (right.reactionMs ?? Number.MAX_SAFE_INTEGER)
               : Number.MAX_SAFE_INTEGER;
 
           if (leftScore !== rightScore) {
@@ -918,10 +918,10 @@ const ReactionBattle = ({
     arenaPhase === "lobby"
       ? 0
       : arenaPhase === "ready"
-      ? 1
-      : arenaPhase === "signal"
-      ? 2
-      : 3;
+        ? 1
+        : arenaPhase === "signal"
+          ? 2
+          : 3;
   const arenaEyebrow = (() => {
     if (session?.status === "ended") return t("Result");
     if (!session) return isHost ? t("Round setup") : t("Game lobby");

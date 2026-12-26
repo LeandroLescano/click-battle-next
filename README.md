@@ -1,34 +1,26 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Click Battle · web
 
-## Getting Started
+Partidas cortas multijugador de velocidad y reacción, con [prueba de clics](https://www.click-battle.com.ar/click-speed-test), clasificación e instrucciones. La web usa Next.js App Router, React, TypeScript y Firebase. Las reglas de juego reutilizables viven en el paquete privado `@leandrolescano/click-battle-core`. La app móvil y el núcleo tienen sus propios repositorios.
 
-First, run the development server:
+## Desarrollo local
 
-```bash
-npm run dev
-# or
-yarn dev
+Usá la versión de Node de `.nvmrc`, Yarn Classic, Firebase CLI y Java. El acceso al paquete privado requiere `GITHUB_TOKEN` con lectura de paquetes, configurado en el entorno del proceso. Mantenelo fuera de archivos versionados y de variables públicas de Next.
+
+```sh
+rtk yarn install --frozen-lockfile
+rtk yarn dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abrí [localhost:3000](http://localhost:3000). El modo de desarrollo conecta Auth, Realtime Database y Firestore al proyecto sintético `demo-click-battle-rules`. El proyecto arranca vacío. Las pruebas crean los datos necesarios. No hace falta descargar ni importar usuarios o salas reales.
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+## Dónde trabajar
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
+- `app/` contiene las páginas y las rutas del servidor. La portada y las salas usan `components-new/`.
+- `hooks/` y `lib/game/` coordinan la partida con el núcleo. `services/` y `contexts/` conectan los clientes con Firebase.
+- `app/legacy/` conserva la interfaz anterior. Las salas antiguas sin modo siguen siendo compatibles con la interfaz actual.
+- `tests/` contiene la cobertura por navegador, datos, autenticación y reglas. [Pruebas y publicación](TESTING.md) detalla el orden, variables, integraciones y límites.
+- `specs/` registra alcance, plan y verificación de funcionalidades.
 
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
+## Entrega
 
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+Usá una rama de trabajo. Verificá la vista previa y abrí el PR a `develop`. Probá la integración en [dev](https://dev.click-battle.com.ar/) antes de proponer el PR a `master`. Una vista previa puede usar servicios reales. Las pruebas que escriben necesitan emuladores o un proyecto de ensayo confirmado.
