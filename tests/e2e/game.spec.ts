@@ -1,4 +1,5 @@
 import {expect, test, type Page} from "./fixtures";
+import {observeAnalytics, readAnalytics} from "./observe-analytics";
 
 const uniqueRoomName = (prefix: string) =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -55,7 +56,8 @@ const finishReactionRoundWithHostWinner = async (
 };
 
 test.describe("Game", () => {
-  test.describe.configure({mode: "serial"});
+  // Keep room fixtures sequential but allow later independent cases after a failure.
+  test.describe.configure({mode: "default"});
 
   test("Should create classic-speed and reaction rooms with visible mode labels", async ({
     hostPage,
@@ -282,6 +284,21 @@ test.describe("Game", () => {
       timeout: 7000
     });
     await expect(userPage.getByText(/Your reaction was .* ms/i)).toBeVisible();
+    // Closing the host tab after a completed round must not lose that round
+    // or manufacture a normal host exit.
+    await expect
+      .poll(() => hostPage.getRoomHistory(roomID))
+      .toMatchObject({
+        roundsPlayed: 1,
+        hadAnyGame: true,
+        gamesPlayed: [
+          {gameMode: "reaction", winnerUsername: "guestuser1", falseStarts: 1}
+        ]
+      });
+    await hostPage.page.close();
+    const history = await hostPage.getRoomHistory(roomID);
+    expect(history?.closedReason).not.toBe("host-left");
+    expect(history?.removed).toBeUndefined();
   });
 
   test("Should keep reaction action stable and return to lobby after result", async ({
@@ -643,35 +660,70 @@ test.describe("Game", () => {
     hostPage,
     userPage
   }) => {
-    await hostPage.page
-      .context()
-      .grantPermissions(["clipboard-read", "clipboard-write"]);
-
-    await hostPage.createRoom({password: "123", keepInvitePrompt: true});
+    const roomID = await hostPage.createRoom({
+      password: "123",
+      keepInvitePrompt: true
+    });
+    await observeAnalytics(userPage.page);
+    let inviteLink = "";
+    await hostPage.page.exposeFunction("saveTestInvite", (value: string) => {
+      inviteLink = value;
+    });
+    await hostPage.page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        configurable: true,
+        value: {
+          writeText: (
+            window as Window & {
+              saveTestInvite?: (link: string) => Promise<void>;
+            }
+          ).saveTestInvite
+        }
+      });
+    });
     await hostPage.page
       .getByTestId("room-invite-prompt")
       .getByRole("button", {name: "Invite friends"})
       .click();
 
-    const inviteLink = await (
-      await hostPage.page.evaluateHandle(() => navigator.clipboard.readText())
-    ).jsonValue();
-
-    await userPage.page.goto(inviteLink);
+    await expect.poll(() => inviteLink).toContain(`/game/${roomID}?invite=`);
+    await expect(
+      hostPage.page.getByText("Link copied to clipboard!")
+    ).toBeVisible();
+    const invitation = new URL(inviteLink);
+    expect(invitation.searchParams.has("pwd")).toBe(false);
+    expect(invitation.hash).toMatch(/^#pwd=.+/);
+    const entry = await userPage.page.goto(inviteLink);
+    expect(entry?.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(entry?.request().url()).not.toContain("pwd=");
+    await expect
+      .poll(async () =>
+        (await readAnalytics(userPage.page))
+          .filter((event) => event.name === "room_joined")
+          .map((event) => event.params)
+      )
+      .toMatchObject([{viaInvite: 1, withPassword: 1}]);
+    expect(JSON.stringify(await readAnalytics(userPage.page))).not.toContain(
+      roomID
+    );
+    await expect(userPage.page).toHaveURL(
+      new URL(`/game/${roomID}`, inviteLink).href
+    );
+    await expect(hostPage.page.getByText("Players (2/2)")).toBeVisible();
 
     await expect(
       userPage.page.getByText("Enter the password")
     ).not.toBeVisible();
+    await hostPage.page.getByRole("button", {name: "Start!"}).click();
+    await expect(
+      userPage.page.getByRole("button", {name: "Click", exact: true})
+    ).toBeEnabled({timeout: 8000});
   });
 
   test("Should enter room with password by link asking for password", async ({
     hostPage,
     userPage
   }) => {
-    await hostPage.page
-      .context()
-      .grantPermissions(["clipboard-read", "clipboard-write"]);
-
     const pwd = "123";
     const roomID = await hostPage.createRoom({password: pwd});
 
@@ -681,6 +733,8 @@ test.describe("Game", () => {
 
     await userPage.page.locator("#swal2-input").fill(pwd);
     await userPage.page.getByRole("button", {name: "Enter"}).click();
+    await expect(hostPage.page.getByText("Players (2/2)")).toBeVisible();
+    await expect(userPage.page.getByText("Players (2/2)")).toBeVisible();
 
     await expect(
       userPage.page.getByText("Enter the password")

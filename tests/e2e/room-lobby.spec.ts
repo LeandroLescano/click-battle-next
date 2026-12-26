@@ -28,7 +28,6 @@ test.describe("Room lobby", () => {
   test("shows the invite prompt for a Reaction Battle host who needs a player", async ({
     hostPage
   }) => {
-    const roomName = uniqueRoomName("reaction-lobby");
     await hostPage.page.goto("/");
     const reactionMode = hostPage.page.getByTestId("home-mode-reaction");
     await reactionMode.click({force: true});

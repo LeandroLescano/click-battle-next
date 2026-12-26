@@ -23,7 +23,7 @@ test("Should go to 404 page on missing route and back to home", async ({
 
   await expect(page.getByText("404")).toBeVisible();
 
-  await page.getByRole("button", {name: "Back to home"}).click();
+  await page.getByRole("link", {name: "Back to home"}).click();
 
   await page.waitForURL((url) => url.pathname === "/");
 

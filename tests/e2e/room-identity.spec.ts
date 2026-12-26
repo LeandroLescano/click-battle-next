@@ -1,0 +1,84 @@
+import {expect, test} from "./fixtures";
+
+test("two different guests can share a display name without sharing host controls", async ({
+  hostPage,
+  userPage
+}) => {
+  const host = hostPage.page;
+  const guest = userPage.page;
+  const name = "names-" + Date.now().toString(36);
+  await guest.getByRole("button", {name: "Profile", exact: true}).click();
+  const profile = guest.getByRole("dialog", {name: "Profile"});
+  await profile.getByRole("textbox", {name: "Username"}).fill("guesthost1");
+  await profile.getByRole("button", {name: "Save", exact: true}).click();
+  await expect(profile).toBeHidden();
+  const id = await hostPage.createRoom({roomName: name});
+  await userPage.openRoomByName(name);
+  await expect(guest).toHaveURL(new RegExp("/game/" + id + "$"));
+  for (const page of [host, guest]) {
+    await expect(page.getByText("Players (2/2)")).toBeVisible();
+    await expect(page.locator(".opponent-row.local")).toHaveCount(1);
+  }
+  await expect(
+    guest.getByRole("button", {name: "Settings", exact: true})
+  ).toHaveCount(0);
+  await expect(guest.getByRole("button", {name: "Kick"})).toHaveCount(0);
+  const kick = host.getByRole("button", {name: "Kick"});
+  await expect(kick).toHaveCount(1);
+  await kick.click();
+  await expect(host.getByText("Players (1/2)")).toBeVisible();
+  await expect(
+    guest.getByText("You have been removed by the host")
+  ).toBeVisible();
+});
+
+test("a host can reopen their own room from the lobby after using browser Back", async ({
+  hostPage
+}) => {
+  const host = hostPage.page;
+  const name = "back-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName: name, password: "test"});
+  await host.goBack();
+  await expect(host).toHaveURL(/\/$/);
+  await hostPage.openRoomByName(name);
+  await expect(host).toHaveURL(new RegExp("/game/" + id + "$"));
+  await expect(host.locator("#swal2-input")).toBeHidden();
+  await expect(host.getByText("Players (1/2)")).toBeVisible();
+  await expect(
+    host.getByRole("button", {name: "Settings", exact: true})
+  ).toBeVisible();
+});
+
+test("a legacy invitation opens a modern room without duplicating the visitor", async ({
+  hostPage,
+  userPage
+}) => {
+  const id = await hostPage.createRoom({
+    password: "welcome",
+    gameMode: "reaction"
+  });
+  const initial = await hostPage.getRoom(id);
+  const guest = userPage.page;
+  const query = new URLSearchParams({
+    invite: String(Date.now() + 60000),
+    pwd: initial!.settings.password!
+  });
+  const requests: string[] = [];
+  guest.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === "/game/" + id) requests.push(url.search);
+  });
+  await guest.goto(`/legacy/game/${id}?${query}`);
+  await expect(guest).toHaveURL(new RegExp("/game/" + id + "$"));
+  expect(requests.join(" ")).not.toContain("pwd=");
+  await expect(guest.locator("#swal2-input")).toBeHidden();
+  await expect(
+    guest.getByRole("button", {name: "Waiting for host"})
+  ).toBeVisible();
+  await expect(hostPage.page.getByText("Players (2/2)")).toBeVisible();
+  await guest.getByRole("button", {name: "Go Back!"}).click();
+  await expect(hostPage.page.getByText("Players (1/2)")).toBeVisible();
+  await expect
+    .poll(async () => (await hostPage.getRoom(id))?.ownerUser.key)
+    .toBe(initial?.ownerUser.key);
+});

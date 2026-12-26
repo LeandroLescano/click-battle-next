@@ -20,30 +20,20 @@ import type {
   HostLease,
   RoomLifecycleSnapshot
 } from "interfaces";
-import {firebaseConfig} from "resources/config";
+import {emulatorConfig} from "resources/config";
 
 import {authenticate} from "./auth.utils";
 
-const TEST_DATABASE_URL =
-  process.env.databaseURL ||
-  process.env.DATABASE_URL ||
-  "https://click-battle-mp-default-rtdb.firebaseio.com";
-const databaseProjectId = new URL(TEST_DATABASE_URL).hostname
-  .split(".")[0]
-  .replace(/-default-rtdb$/, "");
-const TEST_PROJECT_ID =
-  process.env.projectId ||
-  firebaseConfig.projectId ||
-  databaseProjectId ||
-  "click-battle-emulator";
+const TEST_DATABASE_URL = emulatorConfig.databaseURL;
+const TEST_PROJECT_ID = emulatorConfig.projectId;
 
 const getTestDatabase = () => {
   const app =
     getApps().length === 0
       ? initializeApp({
-          ...firebaseConfig,
+          ...emulatorConfig,
           databaseURL: TEST_DATABASE_URL,
-          projectId: firebaseConfig.projectId || TEST_PROJECT_ID
+          projectId: TEST_PROJECT_ID
         })
       : getApp();
   const db = getDatabase(app, TEST_DATABASE_URL);
@@ -70,7 +60,7 @@ const getTestAdminApp = () => {
   );
 };
 
-const getTestAdminFirestore = () => {
+export const getTestAdminFirestore = () => {
   const app = getTestAdminApp();
 
   return getAdminFirestore(app);
@@ -321,17 +311,17 @@ type MyFixtures = {
 
 export * from "@playwright/test";
 export const test = base.extend<MyFixtures>({
-  hostPage: async ({browser}, use) => {
+  hostPage: async ({browser, baseURL}, use) => {
     const context = await browser.newContext();
     const hostPage = new HostPage(await context.newPage());
-    await authenticate(hostPage.page, "host");
+    await authenticate(hostPage.page, "host", baseURL);
     await use(hostPage);
     await context.close();
   },
-  userPage: async ({browser}, use) => {
+  userPage: async ({browser, baseURL}, use) => {
     const context = await browser.newContext();
     const userPage = new UserPage(await context.newPage());
-    await authenticate(userPage.page, "user");
+    await authenticate(userPage.page, "user", baseURL);
     await use(userPage);
     await context.close();
   }

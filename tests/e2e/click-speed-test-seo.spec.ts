@@ -1,7 +1,10 @@
 import {expect, test} from "@playwright/test";
 
+import {observeAnalytics, readAnalytics} from "./observe-analytics";
+
 // All interactions are local or preview-only. Block collection and backend writes.
 test.beforeEach(async ({page}) => {
+  await observeAnalytics(page);
   await page.route(
     /google-analytics\.com|analytics\.google\.com|identitytoolkit\.googleapis\.com|firestore\.googleapis\.com/,
     (route) => route.abort()
@@ -51,7 +54,7 @@ test("finishes a five-second test, preserves its score and can retry", async ({
   await expect(page.getByTestId("click-speed-test-challenge")).toHaveCount(0);
 });
 
-test("queues the real analytics funnel without sending test hits to Google", async ({
+test("emits the complete analytics funnel without sending test hits to Google", async ({
   page
 }) => {
   await page.goto("/click-speed-test");
@@ -66,18 +69,7 @@ test("queues the real analytics funnel without sending test hits to Google", asy
     })
   );
   await challenge.click();
-  const events = () =>
-    page.evaluate(() => {
-      const layer =
-        (window as Window & {dataLayer?: IArguments[]}).dataLayer ?? [];
-      return layer
-        .map((entry) => Array.from(entry))
-        .filter((entry) => entry[0] === "event")
-        .map((entry) => ({
-          name: entry[1],
-          params: entry[2] as Record<string, unknown>
-        }));
-    });
+  const events = () => readAnalytics(page);
   await expect
     .poll(async () => (await events()).map((event) => event.name))
     .toEqual([
@@ -189,7 +181,7 @@ test("short screens do not clip translated instructions or the play button", asy
 test("guide follows the language selector without a reload", async ({page}) => {
   await page.goto("/click-speed-test");
   await page.locator("#language-menu").click();
-  await page.getByRole("menuitem").filter({hasText: /^es$/}).click();
+  await page.getByRole("menuitem", {name: "Español"}).click();
   await expect(
     page.getByRole("heading", {
       name: "Cómo hacer el test de velocidad de clicks"
