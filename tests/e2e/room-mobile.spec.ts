@@ -39,9 +39,9 @@ test("the guest profile fits, validates a name and closes after an unchanged sav
   await reachable(save);
   await save.click();
   await expect(dialog).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem("user"))).toBe(
-    "guesthost1"
-  );
+  expect(await page.evaluate(() => localStorage.getItem("user"))).toBeNull();
+  await page.getByRole("button", {name: "Profile", exact: true}).click();
+  await expect(name).toHaveValue("guesthost1");
 });
 
 test("a landscape Classic host can read the winner, rematch and return without losing the header", async ({

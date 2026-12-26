@@ -21,6 +21,7 @@ import {ModalLoginProps} from "components/ModalLogin/types";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {Game} from "interfaces";
+import {readPreference, setPreference} from "lib/browser/preferences";
 import {trackEvent} from "services/analytics";
 
 const ModalLogin = dynamic<ModalLoginProps>(
@@ -75,7 +76,7 @@ const Home = () => {
       });
     }
 
-    if (!localStorage.getItem("newStyle")) {
+    if (!readPreference("newStyle")) {
       setShowNewStyleToast(true);
     }
   }, []);
@@ -209,14 +210,14 @@ const Home = () => {
 
   const handleOnConfirmStyling = () => {
     trackEvent("confirm_styling");
-    localStorage.setItem("newStyle", "true");
+    setPreference("newStyle", "true");
     setShowNewStyleToast(false);
     router.push("/");
   };
 
   const handleOnCancelStyling = () => {
     trackEvent("cancel_styling");
-    localStorage.setItem("newStyle", "false");
+    setPreference("newStyle", "false");
     setShowNewStyleToast(false);
   };
 

@@ -2,7 +2,7 @@
 "use client";
 import {getDatabase, onValue, ref} from "@firebase/database";
 import {assessRoomJoin} from "@leandrolescano/click-battle-core";
-import dynamic from "next/dynamic";
+import Link from "next/link";
 import {useRouter, useSearchParams} from "next/navigation";
 import {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -13,9 +13,8 @@ import {CardGame} from "components-new/CardGame";
 import {CardGameAd} from "components-new/CardGameAd";
 import {CreateSection} from "components-new/CreateSection";
 import {Footer} from "components-new/Footer";
+import {GuestHome} from "components-new/GuestHome";
 import {Header} from "components-new/Header";
-import {Loading} from "components-new/Loading";
-import {LoginModalProps} from "components-new/LoginModal/types";
 import {NotificationModal} from "components-new/NotificationModal";
 import {NotificationType} from "components-new/NotificationModal/types";
 import {WelcomeMessage} from "components-new/WelcomeMessage";
@@ -35,16 +34,6 @@ import {trackEvent} from "services/analytics";
 type ListedGameSnapshot = Partial<Game> & {
   hostDisconnectedAt?: number;
 };
-
-const LoginModal = dynamic<LoginModalProps>(
-  () =>
-    import("../components-new/LoginModal").then(
-      (component) => component.LoginModal
-    ),
-  {
-    ssr: false
-  }
-);
 
 const Home = () => {
   const [listGames, setListGames] = useState<Game[] | null>(null);
@@ -395,19 +384,8 @@ const Home = () => {
     }
   };
 
-  if (loading) {
-    return (
-      <>
-        <Loading />
-        <div className="sr-only">
-          <h1>{t("Start a room in seconds")}</h1>
-          <p>
-            {t("Create a room, invite friends, and start a match in seconds.")}
-          </p>
-        </div>
-      </>
-    );
-  }
+  if (loading || !user || (user.isAnonymous && !gameUser?.username))
+    return <GuestHome />;
 
   return (
     <main>
@@ -430,7 +408,19 @@ const Home = () => {
                   role="status"
                   className="pl-1 text-sm text-primary-500 dark:text-primary-200 md:pl-0 md:text-lg"
                 >
-                  {t("There are no open rooms right now.")}
+                  {t("There are no open rooms right now.")}{" "}
+                  <Link
+                    href="/click-speed-test"
+                    className="font-bold underline underline-offset-4"
+                    prefetch={false}
+                    onClick={() =>
+                      trackEvent("solo_test_open", {
+                        entry_point: "empty_room_list"
+                      })
+                    }
+                  >
+                    {t("Try the Click Speed Test")}
+                  </Link>
                 </p>
               )}
               <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(180px,180px))] justify-start gap-3 p-1.5 md:w-fit md:grid-cols-2 md:gap-6 md:p-2">
@@ -449,7 +439,6 @@ const Home = () => {
         </div>
         <Footer />
       </div>
-      <LoginModal />
       <NotificationModal
         show={notificationModal.show}
         onClose={() =>

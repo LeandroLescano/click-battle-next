@@ -190,8 +190,10 @@ test("a first-time visitor can decline a locked invitation without being counted
     const address = await decode(host);
     expect(address).toBeTruthy();
     await page.goto(address!);
-    await page.getByPlaceholder("Username", {exact: true}).fill("FirstGuest");
-    await page.getByRole("button", {name: "Choose", exact: true}).click();
+    await page
+      .getByRole("textbox", {name: "Username", exact: true})
+      .fill("FirstGuest");
+    await page.getByRole("button", {name: "Join room", exact: true}).click();
     await expect(page.getByText("Enter the password")).toBeVisible();
     await page.getByRole("button", {name: "Cancel", exact: true}).click();
     await expect(page).toHaveURL(new URL("/", address!).href);

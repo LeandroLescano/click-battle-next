@@ -31,6 +31,7 @@ import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
 import {useTheme} from "contexts/ThemeContext";
+import {clearOldProfileCache, setPreference} from "lib/browser/preferences";
 import {firebaseConfig} from "resources/config";
 import {initializeSiteMeasurement, trackEvent} from "services/analytics";
 import {loadAccount, updateUser} from "services/user";
@@ -130,11 +131,7 @@ function useAuthProvider(): AuthContextState {
       return;
     if (!login && identity && activeIdentity.current === identity.uid) return;
     activeIdentity.current = identity?.uid ?? null;
-    // Older clients cached a full Firestore profile in sessionStorage. Do
-    // not hydrate a different account from that tab's stale cache.
-    sessionStorage.removeItem("userKey");
-    sessionStorage.removeItem("objUser");
-    sessionStorage.removeItem("pending-credential");
+    clearOldProfileCache();
     if (!identity) {
       setUser(null);
       setGameUser(undefined);
@@ -143,7 +140,7 @@ function useAuthProvider(): AuthContextState {
     }
 
     if (identity.isAnonymous) {
-      const username = localStorage.getItem("user") || identity.displayName;
+      const username = identity.displayName;
       setUser(identity);
       setGameUser(username ? {username} : undefined);
       setLoading(false);
@@ -159,7 +156,6 @@ function useAuthProvider(): AuthContextState {
       guestToSave.current = undefined;
       setGameUser(profile);
       setUser(identity);
-      localStorage.setItem("user", profile.username);
       if (login) {
         if (created)
           trackEvent("sign_up", {
@@ -189,6 +185,7 @@ function useAuthProvider(): AuthContextState {
     if (providerPending.current) return;
     providerPending.current = true;
     if (user?.isAnonymous) guestToSave.current = gameUser;
+    else guestToSave.current = undefined;
     try {
       const response = await signInWithPopup(
         auth,
@@ -238,7 +235,6 @@ function useAuthProvider(): AuthContextState {
   const signInAnonymously = async () => {
     if (providerPending.current) return;
     if (!auth.currentUser?.isAnonymous) {
-      localStorage.removeItem("user");
       guestToSave.current = undefined;
     }
     await authSignInAnonymously(auth);
@@ -249,9 +245,8 @@ function useAuthProvider(): AuthContextState {
     guestToSave.current = undefined;
     if (auth.currentUser) await authSignOut(auth);
     clear();
-    localStorage.removeItem("user");
-    localStorage.removeItem("newStyle");
-    localStorage.removeItem("feedbackGiven");
+    clearOldProfileCache();
+    setPreference("newStyle", null);
   };
 
   const createUsername = async (username: string, isAnonymously: boolean) => {
@@ -266,7 +261,6 @@ function useAuthProvider(): AuthContextState {
       if (auth.currentUser?.uid !== account.uid) return false;
       setGameUser((prev) => ({...prev, username}));
       trackEvent("login", {action: "login", isAnonymously});
-      localStorage.setItem("user", username);
       return true;
     } catch {
       return false;

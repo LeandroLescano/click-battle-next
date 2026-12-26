@@ -2,6 +2,7 @@
 
 import {useState, useContext, createContext, useEffect, memo} from "react";
 
+import {readPreference, setPreference} from "lib/browser/preferences";
 import {customPalette, DEFAULT_COLOR, normalizeColor} from "lib/theme";
 
 export type Theme = "blue" | "pink" | "custom";
@@ -27,9 +28,9 @@ export const ThemeProvider = memo(({children}: {children: JSX.Element}) => {
   const [customColor, setCustomColor] = useState(DEFAULT_COLOR);
 
   useEffect(() => {
-    const stored = localStorage.getItem("theme");
+    const stored = readPreference("theme");
     if (stored === "pink" || stored === "custom") setTheme(stored);
-    setCustomColor(normalizeColor(localStorage.getItem("customColor")));
+    setCustomColor(normalizeColor(readPreference("customColor")));
   }, []);
 
   // Headless UI portals also inherit the body palette. Only touch the tokens
@@ -48,20 +49,20 @@ export const ThemeProvider = memo(({children}: {children: JSX.Element}) => {
 
   function changeTheme(next: Theme) {
     setTheme(next);
-    localStorage.setItem("theme", next);
+    setPreference("theme", next);
   }
 
   function changeCustomColor(value: string) {
     const next = normalizeColor(value);
     setCustomColor(next);
-    localStorage.setItem("customColor", next);
+    setPreference("customColor", next);
   }
 
   function clear() {
     setTheme("blue");
     setCustomColor(DEFAULT_COLOR);
-    localStorage.removeItem("customColor");
-    localStorage.removeItem("theme");
+    setPreference("customColor", null);
+    setPreference("theme", null);
   }
 
   return (

@@ -14,8 +14,12 @@ for (const role of ["host", "user"] as const) {
     await page.reload();
     await expect(page.getByRole("button", {name: "Create game"})).toBeEnabled();
     await expect(page.getByRole("dialog")).toBeHidden();
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem("user")))
-      .toBe(role === "host" ? "guesthost1" : "guestuser1");
+    await page.getByRole("button", {name: "Profile", exact: true}).click();
+    await expect(
+      page
+        .getByRole("dialog", {name: "Profile"})
+        .getByLabel("Username", {exact: true})
+    ).toHaveValue(role === "host" ? "guesthost1" : "guestuser1");
+    expect(await page.evaluate(() => localStorage.getItem("user"))).toBeNull();
   });
 }

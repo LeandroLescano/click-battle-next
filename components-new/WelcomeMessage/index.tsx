@@ -13,7 +13,7 @@ export const WelcomeMessage = () => {
             {t("Start a room in seconds")}
           </h1>
         </div>
-        <p className="mt-2 max-w-[34rem] text-sm md:text-3xl">
+        <p className="mt-2 max-w-[34rem] text-primary-500 dark:text-primary-200 text-sm md:text-3xl">
           {t("Create a room, invite friends, and start a match in seconds.")}
         </p>
       </section>

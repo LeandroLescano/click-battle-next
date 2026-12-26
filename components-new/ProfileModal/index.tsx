@@ -5,6 +5,7 @@ import {
   DialogTitle
 } from "@headlessui/react";
 import {GameUser} from "@leandrolescano/click-battle-core";
+import {getAuth, updateProfile} from "firebase/auth";
 import {Timestamp} from "firebase/firestore";
 import React, {useEffect, useState} from "react";
 import {useTranslation} from "react-i18next";
@@ -59,7 +60,11 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
       }
       if (Object.keys(changes).length > 0) {
         if (gameUser.key) await updateUser(gameUser.key, changes);
-        if (changes.username) localStorage.setItem("user", changes.username);
+        if (changes.username && user?.isAnonymous) {
+          if (getAuth().currentUser?.uid !== user.uid) return;
+          await updateProfile(user, {displayName: changes.username});
+        }
+        if (!user || getAuth().currentUser?.uid !== user.uid) return;
         updateGameUser(changes);
       }
       handleOnClose();
@@ -82,7 +87,7 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
   useEffect(() => {
     setLocalData(gameUser);
     setUsernameError(undefined);
-  }, [show]);
+  }, [show, user?.uid]);
 
   return (
     <Dialog

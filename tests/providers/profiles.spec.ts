@@ -161,7 +161,9 @@ test("new accounts can name their profile and persist their contact preference",
     await page.goto("/");
     await provider(page, email);
     const dialog = page.getByRole("dialog", {name: "Enter your username"});
-    await dialog.getByPlaceholder("Username").fill(username);
+    await dialog
+      .getByRole("textbox", {name: "Username", exact: true})
+      .fill(username);
     await dialog.getByRole("button", {name: "Choose"}).click();
     await page.getByRole("button", {name: "Decline"}).click();
     await expect

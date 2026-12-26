@@ -4,239 +4,49 @@ import {
   DialogPanel,
   DialogTitle
 } from "@headlessui/react";
-import {clsx} from "clsx";
-import React, {ChangeEvent, useCallback, useState} from "react";
+import {useRouter} from "next/navigation";
 import {useTranslation} from "react-i18next";
-import Swal from "sweetalert2";
-import {twMerge} from "tailwind-merge";
 
-import {Button} from "components-new/Button";
-import {Input} from "components-new/Input";
-import {AuthProviders, useAuth} from "contexts/AuthContext";
-import {isUsernameAvailable} from "services/user";
-import {timeout} from "utils/timeout";
+import {useAuth} from "contexts/AuthContext";
 
-import SocialButton from "./components/SocialButton";
-import {LoginModalProps} from "./types";
+import {EntryOptions} from "./EntryOptions";
+import type {LoginModalProps} from "./types";
 
 export const LoginModal = ({
   allowAnonymous = true,
-  onClose,
-  show
+  show,
+  onClose
 }: LoginModalProps) => {
-  const [name, setName] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [loginError, setLoginError] = useState(false);
-  const [incorrectLength, setIncorrectLength] = useState(false);
-
-  const {
-    signInWithProvider,
-    signInAnonymously,
-    user,
-    gameUser,
-    createUsername
-  } = useAuth();
+  const router = useRouter();
+  const {user, gameUser} = useAuth();
   const {t} = useTranslation();
-
-  const handleLogin = async (provider: AuthProviders = "google") => {
-    if (loading) return;
-    setLoginError(false);
-    setLoading(true);
-    try {
-      await signInWithProvider(provider);
-    } catch {
-      setLoginError(true);
-    } finally {
-      setLoading(false);
-    }
+  const exit = () => {
+    if (onClose) onClose();
+    else if (allowAnonymous) router.replace("/");
   };
-
-  const handleOnClose = useCallback(
-    (_?: boolean) => {
-      onClose?.();
-    },
-    [onClose]
-  );
-
-  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
-    if (e.target.value.length <= 25) {
-      setLoginError(false);
-      setName(e.target.value);
-    }
-  };
-
-  const handleCreateUsername = async (
-    e?: React.MouseEvent<HTMLButtonElement, MouseEvent>
-  ) => {
-    e?.preventDefault();
-    if (loading) return;
-    setLoginError(false);
-    const trimmedName = name.trim();
-
-    if (trimmedName.length >= 3 && trimmedName.length <= 25) {
-      setLoading(true);
-      try {
-        if (!user) {
-          await signInAnonymously();
-        }
-
-        if (await isUsernameAvailable(trimmedName)) {
-          const saved = await createUsername(
-            trimmedName,
-            user?.isAnonymous ?? true
-          );
-          if (!saved) {
-            setLoginError(true);
-            return;
-          }
-          setName("");
-        } else {
-          Swal.fire({
-            title: t("Username not available"),
-            icon: "error",
-            toast: true,
-            position: "bottom-right",
-            timer: 2000,
-            timerProgressBar: true,
-            showConfirmButton: false
-          });
-        }
-      } catch {
-        setLoginError(true);
-      } finally {
-        setLoading(false);
-      }
-    } else {
-      setIncorrectLength(true);
-      await timeout(1000).then(() => setIncorrectLength(false));
-    }
-  };
-
+  const open = allowAnonymous
+    ? !user || (user.isAnonymous && !gameUser?.username)
+    : Boolean(show && (!user || user.isAnonymous));
   return (
     <Dialog
-      open={
-        allowAnonymous
-          ? !user || (user.isAnonymous && !gameUser?.username)
-          : Boolean(show && (!user || user.isAnonymous))
-      }
-      onClose={handleOnClose}
-      className="relative z-10 focus:outline-none"
+      open={open}
+      onClose={exit}
+      className="relative z-20 focus:outline-none"
     >
       <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex items-start justify-center overflow-y-auto overscroll-contain dark:text-white">
-        <DialogPanel className="my-auto min-w-0 mx-3 sm:mx-0 flex items-center content-center min-h-64 rounded-md px-4 py-7 sm:p-16 bg-primary-50 dark:bg-primary-600">
-          <div
-            className={twMerge(
-              clsx(
-                "flex",
-                allowAnonymous
-                  ? "w-full flex-col md:flex-row"
-                  : "flex-col gap-6",
-                "md:gap-11"
-              )
-            )}
+      <div className="fixed inset-0 flex items-start justify-center overflow-y-auto overscroll-contain p-3">
+        <DialogPanel className="my-auto w-full max-w-sm min-w-0 rounded-xl bg-primary-50 p-5 text-primary-700 dark:bg-primary-600 dark:text-white sm:p-7">
+          <DialogTitle as="h2" className="mb-4 text-center text-3xl font-bold">
+            {allowAnonymous ? t("Play as a guest") : t("Login with")}
+          </DialogTitle>
+          <EntryOptions entry={allowAnonymous ? "room" : "account"} />
+          <button
+            type="button"
+            className="mt-3 min-h-10 w-full text-center text-lg font-bold underline underline-offset-4"
+            onClick={exit}
           >
-            <div className="gap-4 flex flex-col justify-between flex-1">
-              <DialogTitle
-                as="h2"
-                className={twMerge(
-                  "text-2xl font-bold",
-                  !allowAnonymous ? "text-center" : "text-center md:text-start"
-                )}
-              >
-                {t("Login with")}
-              </DialogTitle>
-              <div
-                className={twMerge(
-                  clsx(
-                    "flex gap-4 center",
-                    !allowAnonymous
-                      ? "justify-center"
-                      : "justify-center md:justify-start"
-                  )
-                )}
-              >
-                <SocialButton
-                  disabled={loading}
-                  variant="google"
-                  onClick={() => handleLogin("google")}
-                />
-                <SocialButton
-                  disabled={loading}
-                  variant="github"
-                  onClick={() => handleLogin("github")}
-                />
-                <SocialButton
-                  disabled={loading}
-                  variant="twitter-new"
-                  onClick={() => handleLogin("twitter")}
-                />
-              </div>
-              <p
-                className={twMerge(
-                  clsx(
-                    "mb-2 text-lg text-balance",
-                    !allowAnonymous
-                      ? "mb-0 text-center"
-                      : "text-center md:text-start"
-                  )
-                )}
-              >
-                {t(
-                  "Log in with your account to save your name, score and more!"
-                )}
-              </p>
-            </div>
-            {allowAnonymous ? (
-              <div
-                className={`flex-1 mt-4 pt-4 border-t border-primary-700 dark:border-white/60 md:border-l-2 md:border-t-0 md:pl-11 md:pt-0 md:mt-0
-
-                  `}
-              >
-                <h2 className="text-2xl font-bold">
-                  {t("Enter your username")}
-                </h2>
-                <Input
-                  type="text"
-                  label={t("Username")}
-                  labelClassName="sr-only"
-                  disabled={loading}
-                  data-label="username"
-                  value={name}
-                  onChange={handleChange}
-                  descriptionClassName={incorrectLength ? "animate-shake" : ""}
-                  placeholder={t("Username")}
-                  description={t("Username must be 3-25 characters")}
-                  onKeyUp={(e) => e.key === "Enter" && handleCreateUsername()}
-                />
-                {loginError && (
-                  <p role="alert" className="mt-2 text-sm font-medium">
-                    {t("Couldn't sign in. Please try again.")}
-                  </p>
-                )}
-                <Button
-                  className="py-2 px-3 mb-3 mt-5 w-full"
-                  onClick={handleCreateUsername}
-                  type="submit"
-                  loading={loading}
-                >
-                  {t("Choose")}
-                </Button>
-              </div>
-            ) : (
-              <>
-                {loginError && (
-                  <p role="alert">{t("Couldn't sign in. Please try again.")}</p>
-                )}
-                <Button
-                  className="w-full text-2xl py-2"
-                  onClick={handleOnClose}
-                >
-                  {t("Cancel")}
-                </Button>
-              </>
-            )}
-          </div>
+            {allowAnonymous ? t("Back to home") : t("Cancel")}
+          </button>
         </DialogPanel>
       </div>
     </Dialog>
