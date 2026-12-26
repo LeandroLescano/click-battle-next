@@ -21,6 +21,7 @@ import {WelcomeMessage} from "components-new/WelcomeMessage";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {Game, HostDisconnectSignal} from "interfaces";
+import {readRealtimeRoom} from "lib/game/readRealtimeRoom";
 import {
   deleteRoomIfStillStale,
   partitionRoomSnapshots
@@ -223,15 +224,7 @@ const Home = () => {
             return null;
           }
 
-          const parsed = assessRoomJoin(
-            {
-              key,
-              ...rawGame
-            },
-            {
-              snapshotKey: key
-            }
-          );
+          const parsed = readRealtimeRoom(rawGame, key);
 
           if (!parsed) {
             return null;

@@ -1,7 +1,4 @@
-import {
-  ParsedGameSnapshot,
-  parseGameSnapshot
-} from "@leandrolescano/click-battle-core";
+import type {ParsedGameSnapshot} from "@leandrolescano/click-battle-core";
 
 import {
   diagnosticsEnabled,
@@ -11,6 +8,7 @@ import {
 } from "observability/sentry";
 
 import {reportParseTime, reportSnapshotSize} from "./metrics";
+import {readRealtimeRoom} from "./readRealtimeRoom";
 
 interface ProcessSnapshotResult {
   parsed: ParsedGameSnapshot | null;
@@ -22,7 +20,7 @@ export const processSnapshot = (
   key: string | null,
   uid: string | undefined
 ): ProcessSnapshotResult => {
-  if (!diagnosticsEnabled) return {parsed: parseGameSnapshot(raw, key, uid)};
+  if (!diagnosticsEnabled) return {parsed: readRealtimeRoom(raw, key, uid)};
   if (raw && Math.random() < 0.1)
     reportSnapshotSize(
       new TextEncoder().encode(JSON.stringify(raw)).byteLength
@@ -32,7 +30,7 @@ export const processSnapshot = (
 
   const startParse = performance.now();
   const parsedGame = withSpanMin("parse_snapshot", 8, () =>
-    parseGameSnapshot(raw, key, uid)
+    readRealtimeRoom(raw, key, uid)
   );
 
   reportParseTime(performance.now() - startParse);

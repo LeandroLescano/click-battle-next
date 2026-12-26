@@ -82,3 +82,46 @@ test("a legacy invitation opens a modern room without duplicating the visitor", 
     .poll(async () => (await hostPage.getRoom(id))?.ownerUser.key)
     .toBe(initial?.ownerUser.key);
 });
+
+test("an old kicked record cannot reserve the replacement seat or change the host identity", async ({
+  hostPage,
+  userPage
+}) => {
+  const name = "seat-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName: name});
+  const room = await hostPage.getRoom(id);
+  const owner = room?.ownerUser.key;
+  if (!room || !owner) throw Error("Missing test room");
+  await hostPage.setRawRoomAsAdmin(id, {
+    ...room,
+    key: "outdated",
+    listUsers: {
+      [owner]: {
+        username: room.ownerUser.username,
+        rol: "owner",
+        key: "old-copy",
+        clicks: 0
+      },
+      removed: {
+        username: "Old visitor",
+        rol: "visitor",
+        kickOut: true,
+        clicks: 0,
+        enterDate: {seconds: 1, nanoseconds: 0}
+      }
+    }
+  });
+  await userPage.openRoomByName(name);
+  await expect(userPage.page).toHaveURL(new RegExp("/game/" + id + "$"));
+  for (const page of [hostPage.page, userPage.page]) {
+    await expect(page.getByText("Players (2/2)")).toBeVisible();
+    await expect(page.locator(".opponent-row.local")).toHaveCount(1);
+    await expect(page.getByText("Old visitor")).toHaveCount(0);
+  }
+  await expect(hostPage.page.getByRole("button", {name: "Kick"})).toHaveCount(
+    1
+  );
+  await expect(userPage.page.getByRole("button", {name: "Kick"})).toHaveCount(
+    0
+  );
+});
