@@ -1,30 +1,20 @@
 "use client";
 
-import React, {useEffect} from "react";
+import {useEffect} from "react";
+import {useTranslation} from "react-i18next";
 
-import {Button} from "components-new/Button";
+import {Recovery} from "components-new/Recovery";
 
-export default function ErrorPage({error}: {error: Error & {digest?: string}}) {
+export default function ErrorPage({
+  error,
+  reset
+}: {
+  error: Error & {digest?: string};
+  reset: VoidFunction;
+}) {
+  const {t} = useTranslation();
   useEffect(() => {
     console.error(error);
   }, [error]);
-
-  return (
-    <div className="flex flex-col items-center justify-center h-dvh">
-      <h2 className="text-4xl text-primary-200 dark:text-primary-100 font-bold">
-        Sorry, Something went wrong!
-      </h2>
-      <div className="flex gap-4">
-        <Button className="p-2 mt-3" onClick={() => window.location.reload()}>
-          Reload
-        </Button>
-        <Button
-          className="p-2 mt-3"
-          onClick={() => (window.location.href = "/")}
-        >
-          Back to home
-        </Button>
-      </div>
-    </div>
-  );
+  return <Recovery message={t("We couldn’t load this page.")} retry={reset} />;
 }

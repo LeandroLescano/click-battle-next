@@ -1,4 +1,10 @@
 {
+  "New opponent!": "¡Llegó un rival!",
+  "Couldn’t load rooms.": "No pudimos cargar las salas.",
+  "Couldn’t load this room.": "No pudimos cargar esta sala.",
+  "We couldn’t load this page.": "No pudimos cargar esta página.",
+  "Couldn’t save that click. Try again.": "No pudimos guardar ese clic. Probá de nuevo.",
+  "Loading rooms…": "Cargando salas…",
   "e.g. BlueFlash": "Ej. RayoAzul",
   "Enter lobby": "Entrar al lobby",
   "Join room": "Entrar a la sala",

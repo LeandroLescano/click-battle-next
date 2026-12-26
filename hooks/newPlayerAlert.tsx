@@ -1,61 +1,38 @@
-import {GameUser} from "@leandrolescano/click-battle-core";
-import {useEffect, useRef, useState} from "react";
+import type {GameUser} from "@leandrolescano/click-battle-core";
+import {useEffect, useState} from "react";
+import {useTranslation} from "react-i18next";
 
 import {useTabFocus} from "./tabFocus";
-
-const TITLE_NEW_USER = "New opponent!";
-const TITLE_DEFAULT = "Click Battle";
 
 export const useNewPlayerAlert = (
   listUsers: GameUser[],
   localUser: GameUser
 ) => {
+  const {t} = useTranslation();
+  const title = t("New opponent!");
   const [newUser, setNewUser] = useState(false);
-
-  const audioPlayer = useRef<HTMLAudioElement>();
   const isFocused = useTabFocus();
+  const shouldAlert =
+    !isFocused && listUsers.length > 1 && localUser.rol === "owner";
 
   useEffect(() => {
-    let shouldToggleTitle = true;
-    if (!audioPlayer.current) {
-      audioPlayer.current = new Audio("/sounds/new-player.mp3");
+    if (!shouldAlert) {
+      setNewUser(false);
+      return;
     }
-    audioPlayer.current.volume = 0.2;
-
-    if (isFocused) setNewUser(false);
-
-    const showAlert =
-      !isFocused &&
-      newUser &&
-      listUsers.length > 1 &&
-      localUser.rol === "owner";
-
-    if (showAlert) {
-      document.title = shouldToggleTitle ? TITLE_NEW_USER : TITLE_DEFAULT;
-      if (shouldToggleTitle) {
-        audioPlayer.current.play();
-      }
-    } else {
-      document.title = TITLE_DEFAULT;
-    }
-
-    const intervalId = setInterval(() => {
-      if (showAlert) {
-        shouldToggleTitle = !shouldToggleTitle;
-
-        if (audioPlayer.current && shouldToggleTitle) {
-          audioPlayer.current.play();
-        }
-
-        document.title = shouldToggleTitle ? TITLE_NEW_USER : TITLE_DEFAULT;
-      }
-    }, 2500);
-
+    if (!newUser) return;
+    const previous = document.title;
+    document.title = title;
+    // One optional cue. Browsers can block playback on a background tab.
+    const audio = new Audio("/sounds/new-player.mp3");
+    audio.volume = 0.2;
+    void audio.play().catch(() => {
+      /* The tab title remains available. */
+    });
     return () => {
-      clearInterval(intervalId);
-      document.title = TITLE_DEFAULT;
+      audio.pause();
+      if (document.title === title) document.title = previous;
     };
-  }, [newUser, isFocused, listUsers.length, localUser.rol]);
-
+  }, [shouldAlert, newUser, title]);
   return {setNewUser};
 };

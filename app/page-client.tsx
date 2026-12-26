@@ -9,6 +9,7 @@ import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
 import {requestPassword} from "components/Alerts";
+import {Button} from "components-new/Button";
 import {CardGame} from "components-new/CardGame";
 import {CardGameAd} from "components-new/CardGameAd";
 import {CreateSection} from "components-new/CreateSection";
@@ -35,6 +36,8 @@ type ListedGameSnapshot = Partial<Game> & {
 };
 
 const Home = () => {
+  const [listError, setListError] = useState(false);
+  const [listAttempt, setListAttempt] = useState(0);
   const [listGames, setListGames] = useState<Game[] | null>(null);
   const [notificationModal, setNotificationModal] = useState<{
     show: boolean;
@@ -82,6 +85,8 @@ const Home = () => {
 
   useEffect(() => {
     let mounted = true;
+    let receivedRooms = false;
+    setListError(false);
     let latestList: Record<string, ListedGameSnapshot> | null = null;
     let latestSignals: Record<
       string,
@@ -254,14 +259,31 @@ const Home = () => {
       }
     };
 
-    const unsubscribeRooms = onValue(refGames, (snapshot) => {
-      evaluateList(snapshot.val(), latestSignals);
-    });
+    const failList = () => {
+      if (!mounted) return;
+      mounted = false;
+      clearEvaluationTimeout();
+      clearCleanupRetryTimeout();
+      setListGames(null);
+      setListError(true);
+    };
+    const unsubscribeRooms = onValue(
+      refGames,
+      (snapshot) => {
+        if (!mounted) return;
+        receivedRooms = true;
+        evaluateList(snapshot.val(), latestSignals);
+      },
+      failList
+    );
     const unsubscribeSignals = onValue(
       ref(db, "roomHostDisconnects"),
       (snapshot) => {
-        evaluateList(latestList, snapshot.val());
-      }
+        if (!mounted) return;
+        latestSignals = snapshot.val();
+        if (receivedRooms) evaluateList(latestList, latestSignals);
+      },
+      failList
     );
 
     return () => {
@@ -271,7 +293,7 @@ const Home = () => {
       unsubscribeRooms();
       unsubscribeSignals();
     };
-  }, [db, gameUser?.username, serverTimeOffset, user]);
+  }, [db, gameUser?.username, serverTimeOffset, user, listAttempt]);
 
   //Function for enter room
   const handleEnterGame = (game: Game) => {
@@ -391,6 +413,29 @@ const Home = () => {
               <h2 className="pl-1 text-base font-bold text-primary-600 dark:text-primary-100 md:pl-0 md:text-4xl">
                 {t("Available rooms")}
               </h2>
+              {gameUser?.username &&
+                listGames === null &&
+                (listError ? (
+                  <div
+                    role="alert"
+                    className="flex flex-wrap items-center gap-3 text-primary-600 dark:text-primary-100 text-lg"
+                  >
+                    <span>{t("Couldn’t load rooms.")}</span>
+                    <Button
+                      onClick={() => setListAttempt((prev) => prev + 1)}
+                      className="px-4 py-2"
+                    >
+                      {t("Try again")}
+                    </Button>
+                  </div>
+                ) : (
+                  <p
+                    role="status"
+                    className="text-primary-600 dark:text-primary-100 text-lg"
+                  >
+                    {t("Loading rooms…")}
+                  </p>
+                ))}
               {gameUser?.username && listGames?.length === 0 && (
                 <p
                   role="status"

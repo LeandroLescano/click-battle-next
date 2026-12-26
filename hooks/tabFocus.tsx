@@ -8,6 +8,7 @@ export const useTabFocus = () => {
   };
 
   useEffect(() => {
+    handleVisibilityChange();
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
     return () => {

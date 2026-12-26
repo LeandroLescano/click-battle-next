@@ -3,8 +3,6 @@ import {Flipped, Flipper} from "react-flip-toolkit";
 
 import {Button} from "components-new/Button";
 
-import "components-new/OpponentSection/styles.scss";
-
 type LeaderboardRow = {
   key: string;
   primary: string;

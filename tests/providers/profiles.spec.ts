@@ -451,3 +451,30 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     if (uid) await auth.setCustomUserClaims(uid, null);
   }
 });
+
+test("a duplicated legacy email never signs in to an arbitrary profile", async ({
+  page,
+  baseURL
+}) => {
+  await setup(page, baseURL);
+  const first = await account();
+  const duplicate = await getTestAdminFirestore()
+    .collection("users")
+    .add({username: "other" + unique(), email: first.email});
+  try {
+    await page.goto("/");
+    await provider(page, first.email);
+    await expect(
+      page.getByText("Couldn't sign in. Please try again.")
+    ).toBeVisible({timeout: 15000});
+    await expect(
+      page.getByRole("button", {name: "Profile", exact: true})
+    ).toBeHidden();
+    for (const doc of [first.ref, duplicate]) {
+      expect((await doc.get()).data()).not.toHaveProperty("lastLogin");
+    }
+  } finally {
+    await first.ref.delete();
+    await duplicate.delete();
+  }
+});

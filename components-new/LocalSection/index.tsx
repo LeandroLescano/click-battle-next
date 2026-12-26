@@ -1,5 +1,5 @@
 import {AntiClickCheat, GameUser} from "@leandrolescano/click-battle-core";
-import {getDatabase, ref, update} from "firebase/database";
+import {getDatabase, ref, update, increment} from "firebase/database";
 import {useRouter} from "next/navigation";
 import {useMemo, useRef, useState} from "react";
 import {Trans, useTranslation} from "react-i18next";
@@ -28,6 +28,9 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
   const db = getDatabase();
   const {user: gUser} = useAuth();
   const {t, i18n} = useTranslation();
+  const [clickFailure, setClickFailure] = useState<GameUser["key"] | null>(
+    null
+  );
   const [disableUI, setDisableUI] = useState(false);
   const {game, isHost} = useGame();
   // 1000ms / 20 clicks = 50ms
@@ -40,6 +43,7 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
   const {canStart, startRound} = useClassicStart();
 
   const handleClick = () => {
+    if (!start || remainingTime <= 0 || disableUI) return;
     withSpan("handle_click", () => {
       const {shouldKick, interval, suspicionCounter} =
         antiCheat.current.registerClick();
@@ -84,11 +88,16 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
             clicksBefore: localUser.clicks
           });
 
-          await update(refGame, {clicks: localUser.clicks + 1});
+          try {
+            await update(refGame, {clicks: increment(1)});
+            setClickFailure(null);
+          } catch {
+            setClickFailure(gUser.uid);
+            metricCounter("click_save_error");
+            return;
+          }
 
-          breadcrumb("firebase", "update_click_success", {
-            clicksAfter: localUser.clicks + 1
-          });
+          breadcrumb("firebase", "update_click_success");
         }
       });
     });
@@ -144,7 +153,7 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
           {(!isHost || start || showCountdown) && (
             <Button
               className="text-xl md:text-4xl w-full md:w-9/12 px-3.5 md:px-5 py-3 md:py-4"
-              disabled={!start || disableUI}
+              disabled={!start || disableUI || remainingTime <= 0}
               onClick={handleClick}
             >
               Click
@@ -158,6 +167,14 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
             >
               {t("Start!")}
             </Button>
+          )}
+          {start && clickFailure && clickFailure === gUser?.uid && (
+            <p
+              role="alert"
+              className="text-lg text-primary-600 dark:text-primary-100"
+            >
+              {t("Couldn’t save that click. Try again.")}
+            </p>
           )}
           <h2 className="flex items-center gap-3 md:gap-6 font-semibold text-3xl md:text-6xl mt-5 md:mt-10 justify-center md:justify-start">
             <Watch /> 00:{String(remainingTime).padStart(2, "0")}

@@ -184,6 +184,8 @@ export const useRoomGame = (): UseRoomGameReturn => {
   useEffect(() => {
     if (!isAuthenticated || !gameID) return;
 
+    let cancelled = false;
+    setError(null);
     let latestRoomRaw: RawRoomSnapshot = null;
     let latestSignalRaw: DisconnectSignalMap = null;
     let unsubscribeRoom: Unsubscribe | undefined;
@@ -216,7 +218,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
 
       staleHostRemovalTimeoutRef.current = window.setTimeout(
         () => {
-          applyRoomSnapshot(latestRoomRaw, latestSignalRaw);
+          safelyApply(latestRoomRaw, latestSignalRaw);
         },
         Math.max(0, cleanupAt - getServerNow())
       );
@@ -266,6 +268,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
           return null;
         });
 
+        if (cancelled) return;
         if (!replacement?.committed) {
           stopHostHeartbeat();
           return;
@@ -280,7 +283,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
         await clearHostDisconnectSignal(db, gameID, sessionId).catch(
           console.error
         );
-        stopHostHeartbeat();
+        if (!cancelled) stopHostHeartbeat();
         return;
       }
 
@@ -288,13 +291,14 @@ export const useRoomGame = (): UseRoomGameReturn => {
         console.error
       );
 
-      if (hostHeartbeatIntervalRef.current !== null) {
+      if (cancelled || hostHeartbeatIntervalRef.current !== null) {
         return;
       }
 
       hostHeartbeatIntervalRef.current = window.setInterval(() => {
         renewHostLease(db, gameID, gUser.uid, sessionId)
           .then((result) => {
+            if (cancelled) return;
             if (!result.committed) {
               stopHostHeartbeat();
               return;
@@ -305,6 +309,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
             );
           })
           .catch((renewError) => {
+            if (cancelled) return;
             console.error(renewError);
             stopHostHeartbeat();
           });
@@ -315,6 +320,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
       raw: RawRoomSnapshot,
       signalMap: DisconnectSignalMap
     ) => {
+      if (cancelled) return;
       latestRoomRaw = raw;
       latestSignalRaw = signalMap;
 
@@ -475,33 +481,48 @@ export const useRoomGame = (): UseRoomGameReturn => {
       });
     };
 
+    const failRoom = (reason: unknown) => {
+      if (cancelled) return;
+      cancelled = true;
+      clearStaleHostRemoval();
+      dismissPasswordPrompt();
+      stopHostHeartbeat();
+      setError(
+        reason instanceof Error ? reason : new Error("Room unavailable")
+      );
+    };
+    const safelyApply = (
+      raw: RawRoomSnapshot,
+      signals: DisconnectSignalMap
+    ) => {
+      try {
+        applyRoomSnapshot(raw, signals);
+      } catch (reason) {
+        failRoom(reason);
+      }
+    };
     try {
-      unsubscribeRoom = onValue(ref(db, `games/${gameID}/`), (snapshot) => {
-        applyRoomSnapshot(snapshot.val() as RawRoomSnapshot, latestSignalRaw);
-      });
-
+      unsubscribeRoom = onValue(
+        ref(db, `games/${gameID}/`),
+        (snapshot) => {
+          safelyApply(snapshot.val() as RawRoomSnapshot, latestSignalRaw);
+        },
+        failRoom
+      );
       unsubscribeSignals = onValue(
         ref(db, `roomHostDisconnects/${gameID}`),
         (snapshot: DataSnapshot) => {
           latestSignalRaw = snapshot.val() as DisconnectSignalMap;
-          // A disconnect snapshot can arrive before the room was read.
-          if (latestRoomRaw) applyRoomSnapshot(latestRoomRaw, latestSignalRaw);
-        }
+          if (latestRoomRaw) safelyApply(latestRoomRaw, latestSignalRaw);
+        },
+        failRoom
       );
     } catch (err) {
-      console.error(err);
-      setError(err as Error);
-      Swal.fire({
-        icon: "error",
-        title: "Error",
-        text: "Sorry, something went wrong. Please try again.",
-        heightAuto: false
-      }).then(() => {
-        router.push("/");
-      });
+      failRoom(err);
     }
 
     return () => {
+      cancelled = true;
       clearStaleHostRemoval();
       dismissPasswordPrompt();
       stopHostHeartbeat();

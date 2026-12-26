@@ -3,10 +3,12 @@
 import {GameMode, GameUser} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
 import {ReactNode, useState} from "react";
+import {useTranslation} from "react-i18next";
 
 import {GameHeader} from "components-new/GameHeader";
 import {Loading} from "components-new/Loading";
 import {LoginModalProps} from "components-new/LoginModal/types";
+import {Recovery} from "components-new/Recovery";
 import {RoomInvitePrompt} from "components-new/RoomInvitePrompt";
 import {SettingsSidebar} from "components-new/SettingsSidebar";
 import {useAuth} from "contexts/AuthContext";
@@ -18,6 +20,7 @@ import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {getReactionRound, getReactionWinner} from "lib/game/reactionBattle";
 
 // Load arena geometry with the route, before a guest can see the first signal.
+import "components-new/OpponentSection/styles.scss";
 import "components-new/ReactionBattle/styles.scss";
 import "./room.scss";
 
@@ -116,6 +119,7 @@ const getModeView = (mode?: GameMode | null) =>
   modeViews[mode || DEFAULT_GAME_MODE] || modeViews[DEFAULT_GAME_MODE]!;
 
 const RoomGameClientPage = () => {
+  const {t} = useTranslation();
   const [showSideBar, setShowSideBar] = useState(false);
   const {isAuthenticated, loading: authLoading} = useAuth();
 
@@ -126,7 +130,8 @@ const RoomGameClientPage = () => {
     roomStats,
     serverTimeOffset,
     handleBackNavigation,
-    handleInvite
+    handleInvite,
+    error
   } = useRoomGame();
   const modeView = getModeView(currentGame?.gameMode);
   const shouldCelebrate = modeView.getShouldCelebrate({
@@ -135,11 +140,20 @@ const RoomGameClientPage = () => {
     roomStats
   });
 
-  const {countdown, remainingTime} = useGameTimer({
+  const {countdown, remainingTime, roundError, retryRound} = useGameTimer({
     serverTimeOffset,
-    disabled: !modeView.usesClassicTimer,
+    disabled: Boolean(error) || !modeView.usesClassicTimer,
     roomStats
   });
+
+  if (error) return <Recovery message={t("Couldn’t load this room.")} />;
+  if (roundError)
+    return (
+      <Recovery
+        message={t("Unable to update the round. Try again.")}
+        retry={retryRound}
+      />
+    );
 
   return (
     <main>

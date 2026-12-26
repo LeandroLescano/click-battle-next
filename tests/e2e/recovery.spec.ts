@@ -1,0 +1,318 @@
+import {restrictToLocalEmulators} from "./auth.utils";
+import {expect, test, type Page} from "./fixtures";
+import {observeAnalytics, readAnalytics} from "./observe-analytics";
+
+// Simulate a cancelled subscription or a rejected write on this page only.
+// Never replace the shared emulator's rules or affect another player.
+async function denyRequest(
+  page: Page,
+  verb: "q" | "p" | "m",
+  target: RegExp,
+  status?: string,
+  stillBlocked?: () => boolean
+) {
+  let denied = false;
+  await page.routeWebSocket(
+    (url) =>
+      ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "9000",
+    (client) => {
+      const server = client.connectToServer();
+      client.onMessage((frame) => {
+        if (
+          (stillBlocked ? stillBlocked() : !denied) &&
+          typeof frame === "string" &&
+          frame.startsWith("{")
+        ) {
+          const packet = JSON.parse(frame) as {
+            t?: string;
+            d?: {a?: string; r?: number; b?: {p?: string; d?: unknown}};
+          };
+          const request = packet.d;
+          if (
+            packet.t === "d" &&
+            request?.a === verb &&
+            request.b?.p &&
+            target.test(request.b.p) &&
+            (!status ||
+              request.b.d === status ||
+              (verb === "m" &&
+                (request.b.d as {status?: string})?.status === status))
+          ) {
+            denied = true;
+            client.send(
+              JSON.stringify({
+                t: "d",
+                d: {
+                  r: request.r,
+                  b: {s: "permission_denied", d: "Test cancellation"}
+                }
+              })
+            );
+            return;
+          }
+        }
+        server.send(frame);
+      });
+    }
+  );
+  return () => denied;
+}
+
+test("a cancelled room list offers a retry instead of pretending there are no rooms", async ({
+  hostPage,
+  userPage
+}) => {
+  const page = userPage.page;
+  const name = "recover-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName: name});
+  // The server clock can refresh subscriptions on first connection.
+  let blockList = true;
+  const denied = await denyRequest(
+    page,
+    "q",
+    /^\/games\/?$/,
+    undefined,
+    () => blockList
+  );
+  await page.reload();
+  await expect.poll(denied).toBe(true);
+  const alert = page
+    .getByRole("alert")
+    .filter({hasText: "Couldn’t load rooms"});
+  await expect(alert).toBeVisible();
+  await expect(
+    page.getByText("There are no open rooms right now.", {exact: false})
+  ).toBeHidden();
+  blockList = false;
+  await alert.getByRole("button", {name: "Try again"}).click();
+  await expect(
+    page.getByRole("button", {name: new RegExp(name)})
+  ).toBeVisible();
+  await expect(alert).toBeHidden();
+  await hostPage.removeRoom(id);
+});
+
+test("a cancelled room subscription lets a guest return to the lobby", async ({
+  hostPage,
+  userPage
+}) => {
+  const page = userPage.page;
+  const id = await hostPage.createRoom();
+  const denied = await denyRequest(
+    page,
+    "q",
+    new RegExp("^/games/" + id + "/?$")
+  );
+  await page.goto("/game/" + id);
+  await expect.poll(denied).toBe(true);
+  await expect(page.getByText("Couldn’t load this room.")).toBeVisible();
+  await page.getByRole("link", {name: "Back to home"}).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", {name: "Create game"})).toBeEnabled();
+  await hostPage.removeRoom(id);
+});
+
+for (const status of ["playing", "ended"]) {
+  test(
+    "a denied " +
+      status +
+      " transition never records a phantom finish and can be retried",
+    async ({hostPage, userPage}) => {
+      const page = hostPage.page;
+      const name = "status-" + Date.now().toString(36);
+      const id = await hostPage.createRoom({roomName: name});
+      const errors: string[] = [];
+      page.on("pageerror", (error) =>
+        errors.push(
+          [
+            error.name,
+            error.message,
+            error.stack?.split("\n").slice(0, 3).join(" ")
+          ].join(" ")
+        )
+      );
+      const denied = await denyRequest(
+        page,
+        "p",
+        new RegExp("^/games/" + id + "/status$"),
+        status
+      );
+      await observeAnalytics(page);
+      await page.reload();
+      await userPage.openRoomByName(name);
+      await page.getByRole("button", {name: "Start!"}).click();
+      await expect.poll(denied, {timeout: 23000}).toBe(true);
+      const alert = page.getByText("Unable to update the round. Try again.");
+      await expect(alert).toBeVisible();
+      expect(
+        (await readAnalytics(page)).filter(({name}) => name === "game_finish")
+      ).toHaveLength(0);
+      expect(await hostPage.getRoomHistory(id)).toBeFalsy();
+      expect((await hostPage.getRoom(id))?.status).toBe(
+        status === "ended" ? "playing" : "countdown"
+      );
+      await page.getByRole("button", {name: "Try again", exact: true}).click();
+      await expect(page.locator("#result")).toBeVisible({timeout: 20000});
+      await expect
+        .poll(() => hostPage.getRoomHistory(id))
+        .toMatchObject({roundsPlayed: 1});
+      expect(
+        (await readAnalytics(page)).filter(({name}) => name === "game_finish")
+      ).toHaveLength(1);
+      expect(errors).toEqual([]);
+      await hostPage.removeRoom(id);
+    }
+  );
+}
+
+test("clicks roll back visibly when one write is rejected and the next two inputs count", async ({
+  hostPage,
+  userPage
+}) => {
+  const page = userPage.page;
+  const name = "retry-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName: name});
+  const errors: string[] = [];
+  page.on("pageerror", (error) =>
+    errors.push(
+      [
+        error.name,
+        error.message,
+        error.stack?.split("\n").slice(0, 3).join(" ")
+      ].join(" ")
+    )
+  );
+  const denied = await denyRequest(
+    page,
+    "m",
+    new RegExp("^/games/" + id + "/listUsers/[^/]+$")
+  );
+  await page.reload();
+  await userPage.openRoomByName(name);
+  await hostPage.page.getByRole("button", {name: "Start!"}).click();
+  const button = page.getByRole("button", {name: "Click", exact: true});
+  await button.click({timeout: 10000});
+  await expect.poll(denied).toBe(true);
+  const alert = page.getByText("Couldn’t save that click. Try again.");
+  await expect(alert).toBeVisible();
+  await button.evaluate((target: HTMLButtonElement) => {
+    target.click();
+    target.click();
+  });
+  await expect(alert).toBeHidden();
+  await expect
+    .poll(
+      async () =>
+        Object.values((await hostPage.getRoom(id))?.listUsers ?? {}).find(
+          (player) => player.username === "guestuser1"
+        )?.clicks
+    )
+    .toBe(2);
+  expect(errors).toEqual([]);
+  await hostPage.removeRoom(id);
+});
+
+test("an offline username check cannot approve a name based on an empty cache", async ({
+  page,
+  baseURL
+}) => {
+  await restrictToLocalEmulators(page, baseURL);
+  const offline = (url: URL) => url.port === "8080";
+  await page.route(offline, (r) => r.abort());
+  await page.goto("/");
+  const field = page.getByRole("textbox", {name: "Username", exact: true});
+  const submit = page.getByRole("button", {name: "Enter lobby"});
+  await field.fill("cache-empty");
+  await submit.click();
+  await expect(
+    page.getByRole("region", {name: "Play as a guest"}).getByRole("alert")
+  ).toHaveText(/try again/i, {timeout: 18000});
+  await expect(field).toHaveValue("cache-empty");
+  await expect(submit).toBeEnabled();
+  await page.unroute(offline);
+  await submit.click();
+  await expect(page.getByRole("button", {name: "Create game"})).toBeEnabled({
+    timeout: 18000
+  });
+});
+
+test("a background host can receive a new opponent even with playback blocked and keeps the page title on return", async ({
+  hostPage,
+  userPage
+}) => {
+  const host = hostPage.page;
+  const errors: string[] = [];
+  host.on("pageerror", (err) => errors.push(err.message));
+  const roomName = "tab-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName});
+  await host.evaluate(() => {
+    document.title = "Original room title";
+    HTMLMediaElement.prototype.play = () => {
+      document.documentElement.dataset.plays = String(
+        1 + Number(document.documentElement.dataset.plays ?? 0)
+      );
+      return Promise.reject(
+        new DOMException("Blocked by test", "NotAllowedError")
+      );
+    };
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: true
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await userPage.openRoomByName(roomName);
+  await expect
+    .poll(() => host.evaluate(() => document.documentElement.dataset.plays))
+    .toBe("1");
+  await expect(host).toHaveTitle("New opponent!");
+  await host.evaluate(() => {
+    Object.defineProperty(document, "hidden", {
+      configurable: true,
+      value: false
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect.soft(host).toHaveTitle("Original room title");
+  expect(errors).toEqual([]);
+  await hostPage.removeRoom(id);
+});
+
+test("a rejected return leaves the round visible, offers a second attempt and never awards it twice", async ({
+  hostPage,
+  userPage
+}) => {
+  const host = hostPage.page;
+  const roomName = "return-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName});
+  const denied = await denyRequest(
+    host,
+    "m",
+    new RegExp("^/games/" + id + "/?$"),
+    "lobby"
+  );
+  await observeAnalytics(host);
+  await host.reload();
+  await userPage.openRoomByName(roomName);
+  await host.getByRole("button", {name: "Start!"}).click();
+  const back = host.getByRole("button", {name: "Back to lobby"});
+  await back.click({timeout: 22000});
+  await expect.poll(denied).toBe(true);
+  await expect(
+    host.getByText("Unable to return to the lobby. Try again.")
+  ).toBeVisible();
+  await host.getByRole("button", {name: "OK", exact: true}).click();
+  await expect(host.locator("#result")).toBeVisible();
+  await back.click();
+  await expect(host.getByRole("button", {name: "Start!"})).toBeEnabled();
+  await expect
+    .poll(async () => (await hostPage.getRoom(id))?.status)
+    .toBe("lobby");
+  expect(
+    (await readAnalytics(host)).filter((e) => e.name === "game_finish")
+  ).toHaveLength(1);
+  await expect
+    .poll(() => hostPage.getRoomHistory(id))
+    .toMatchObject({roundsPlayed: 1});
+  await hostPage.removeRoom(id);
+});

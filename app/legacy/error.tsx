@@ -1,21 +1,26 @@
 "use client";
 
-import React, {useEffect} from "react";
+import {useEffect} from "react";
+import {useTranslation} from "react-i18next";
 
-export default function ErrorPage({error}: {error: Error & {digest?: string}}) {
+import {Recovery} from "components-new/Recovery";
+
+export default function LegacyError({
+  error,
+  reset
+}: {
+  error: Error & {digest?: string};
+  reset: VoidFunction;
+}) {
+  const {t} = useTranslation();
   useEffect(() => {
     console.error(error);
   }, [error]);
-
   return (
-    <div className="d-flex flex-column align-items-center justify-content-center vh-100">
-      <h2>Sorry, Something went wrong!</h2>
-      <button
-        className="btn-click small mt-3"
-        onClick={() => (window.location.href = "/legacy")}
-      >
-        Reload
-      </button>
-    </div>
+    <Recovery
+      message={t("We couldn’t load this page.")}
+      retry={reset}
+      home="/legacy"
+    />
   );
 }

@@ -1,6 +1,7 @@
 import {getDatabase, ref, update} from "firebase/database";
 import React from "react";
 import {useTranslation} from "react-i18next";
+import Swal from "sweetalert2";
 
 import {Button} from "components-new/Button";
 import {Card} from "components-new/Card";
@@ -26,6 +27,11 @@ const ResultSection = () => {
       ...getResetClicks(),
       startTime: null,
       status: "lobby"
+    }).catch(() => {
+      void Swal.fire({
+        icon: "error",
+        title: t("Unable to return to the lobby. Try again.")
+      });
     });
   };
 

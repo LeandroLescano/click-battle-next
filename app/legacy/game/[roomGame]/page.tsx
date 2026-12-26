@@ -22,6 +22,7 @@ import {
 } from "components";
 import {ModalLoginProps} from "components/ModalLogin/types";
 import {Loading} from "components-new/Loading";
+import {Recovery} from "components-new/Recovery";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import useGameTimer from "hooks/gameTimer";
@@ -86,7 +87,7 @@ function RoomGame() {
   const localUserRef = useRef<GameUser>();
   const isMobileDevice = useIsMobileDevice();
   const {t} = useTranslation();
-  const {remainingTime, countdown} = useGameTimer({
+  const {remainingTime, countdown, roundError, retryRound} = useGameTimer({
     roomStats
   });
 
@@ -294,6 +295,14 @@ function RoomGame() {
     handleInvite(isMobileDevice, t, currentGame?.settings.password);
   };
 
+  if (roundError)
+    return (
+      <Recovery
+        message={t("Unable to update the round. Try again.")}
+        retry={retryRound}
+        home="/legacy"
+      />
+    );
   return (
     <div className="vw-100 overflow-x-hidden">
       {loading || !currentGame ? (

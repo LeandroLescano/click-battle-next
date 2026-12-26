@@ -1,4 +1,10 @@
 {
+  "New opponent!": "New opponent!",
+  "Couldn’t load rooms.": "Couldn’t load rooms.",
+  "Couldn’t load this room.": "Couldn’t load this room.",
+  "We couldn’t load this page.": "We couldn’t load this page.",
+  "Couldn’t save that click. Try again.": "Couldn’t save that click. Try again.",
+  "Loading rooms…": "Loading rooms…",
   "Loading...": "Loading...",
   "e.g. BlueFlash": "e.g. BlueFlash",
   "Enter lobby": "Enter lobby",

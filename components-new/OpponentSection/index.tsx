@@ -8,8 +8,6 @@ import Swal from "sweetalert2";
 import {RoomLeaderboard} from "components-new/RoomLeaderboard";
 import {useGame} from "contexts/GameContext";
 
-import "./styles.scss";
-
 interface OpponentSectionProps {
   localUserKey: string;
   maxUsers: number;

@@ -6,7 +6,8 @@ import {
   doc,
   runTransaction,
   Timestamp,
-  getDocs,
+  getDocsFromServer,
+  limit,
   getFirestore,
   query,
   updateDoc,
@@ -19,10 +20,11 @@ const PATH = "users";
 
 const getUserByEmail = async (email: string): Promise<GameUser | null> => {
   const usersCollection = collection(getFirestore(), PATH);
-  const q = query(usersCollection, where("email", "==", email));
+  const q = query(usersCollection, where("email", "==", email), limit(2));
 
-  return await getDocs(q).then((snapshot) => {
+  return await getDocsFromServer(q).then((snapshot) => {
     if (snapshot.empty) return null;
+    if (snapshot.size !== 1) throw Error("Ambiguous profile");
 
     return {
       ...(snapshot.docs[0].data() as GameUser),
@@ -35,9 +37,9 @@ export const isUsernameAvailable = async (
   username: string
 ): Promise<boolean> => {
   const usersCollection = collection(getFirestore(), PATH);
-  const q = query(usersCollection, where("username", "==", username));
+  const q = query(usersCollection, where("username", "==", username), limit(1));
 
-  return await getDocs(q).then((snapshot) => {
+  return await getDocsFromServer(q).then((snapshot) => {
     return snapshot.empty;
   });
 };

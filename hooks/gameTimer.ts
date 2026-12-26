@@ -1,3 +1,4 @@
+import {getAuth} from "firebase/auth";
 import {getDatabase, ref, set} from "firebase/database";
 import {Timestamp} from "firebase/firestore";
 import {useEffect, useRef, useState} from "react";
@@ -39,6 +40,8 @@ const useGameTimer = ({
   const {game, calculatePosition, localUser, isHost} = useGame();
   const [remainingTime, setRemainingTime] = useState(game.settings.timer);
   const [countdown, setCountdown] = useState(COUNTDOWN);
+  const [failedRound, setFailedRound] = useState<string | null>(null);
+  const startingRef = useRef<string | null>(null);
   const observedRoundRef = useRef<string | null>(null);
   const handledFinishRef = useRef<string | null>(null);
   const db = getDatabase();
@@ -61,11 +64,25 @@ const useGameTimer = ({
     key,
     settings: {timer}
   } = game;
+  const roundKey = [key, startMs].join(":");
   const owner = isHost && !!gUser?.uid && game.ownerUser?.key === gUser.uid;
+
+  const roundError =
+    owner &&
+    !disabled &&
+    failedRound === roundKey &&
+    (status === "playing" || status === "countdown");
+  const retryRound = () => {
+    if (!roundError) return;
+    handledFinishRef.current = null;
+    startingRef.current = null;
+    setFailedRound(null);
+  };
 
   useEffect(() => {
     if (
       disabled ||
+      roundError ||
       startMs == null ||
       (status !== "countdown" && status !== "playing")
     )
@@ -88,8 +105,11 @@ const useGameTimer = ({
       }
       if (ms <= 0) {
         completed = true;
-        if (countingDown && owner && key) {
-          void set(ref(db, `games/${key}/status`), "playing");
+        if (countingDown && owner && key && startingRef.current !== roundKey) {
+          startingRef.current = roundKey;
+          void set(ref(db, `games/${key}/status`), "playing").catch(() =>
+            setFailedRound(roundKey)
+          );
         }
         return;
       }
@@ -101,11 +121,22 @@ const useGameTimer = ({
       clearTimeout(timeout);
       document.removeEventListener("visibilitychange", tick);
     };
-  }, [db, disabled, key, owner, serverTimeOffset, startMs, status, timer]);
+  }, [
+    db,
+    disabled,
+    key,
+    owner,
+    serverTimeOffset,
+    startMs,
+    status,
+    timer,
+    roundKey,
+    roundError
+  ]);
 
   // useEffect for update timer in state and show result
   useEffect(() => {
-    if (disabled) return;
+    if (disabled || roundError) return;
     if (game) {
       if (game.status !== "ended" && game.status !== "playing") {
         handledFinishRef.current = null;
@@ -152,16 +183,6 @@ const useGameTimer = ({
           const winner = results[0];
           const maxClicks = winner?.clicks ?? 0;
 
-          trackEvent("game_finish", {
-            gameMode,
-            users: results.length,
-            maxClicks
-          });
-          metricCounter("game_finished", undefined, {
-            game_mode: gameMode,
-            is_host: "1"
-          });
-
           const startedAt = toGameDate(game.startTime);
           const gamePlayed = {
             roundId: `classic:${startMs}`,
@@ -177,10 +198,26 @@ const useGameTimer = ({
             ...(winner?.username ? {winnerUsername: winner.username} : {})
           };
 
-          if (roomStats) recordCompletedRound(roomStats.current, gamePlayed);
+          // The SDK emits an optimistic "ended" snapshot before the server
+          // accepts the transition. History and profile points need the ACK.
+          const stats = roomStats?.current;
+          void set(ref(db, `games/${game.key}/status`), "ended").then(
+            () => {
+              if (stats) recordCompletedRound(stats, gamePlayed);
+              trackEvent("game_finish", {
+                gameMode,
+                users: results.length,
+                maxClicks
+              });
+              metricCounter("game_finished", undefined, {
+                game_mode: gameMode,
+                is_host: "1"
+              });
 
-          void set(ref(db, `games/${game.key}/status`), "ended");
-          updateLocalMaxScore(localPosition);
+              updateLocalMaxScore(localPosition);
+            },
+            () => setFailedRound(roundKey)
+          );
         }
       }
     }
@@ -197,11 +234,19 @@ const useGameTimer = ({
     startMs,
     serverTimeOffset,
     timer,
-    roomStats
+    roomStats,
+    roundKey,
+    roundError
   ]);
 
   const updateLocalMaxScore = (position: number) => {
-    if (!localUser.clicks || !gameUser || !game) return;
+    if (
+      !localUser.clicks ||
+      !gameUser ||
+      !game ||
+      getAuth().currentUser?.uid !== gUser?.uid
+    )
+      return;
     const score = {
       clicks: localUser.clicks,
       time: game.settings.timer,
@@ -218,7 +263,7 @@ const useGameTimer = ({
     updateGameUser({maxScores, points: (gameUser.points ?? 0) + earned});
   };
 
-  return {remainingTime, countdown};
+  return {remainingTime, countdown, roundError, retryRound};
 };
 
 export default useGameTimer;
