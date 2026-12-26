@@ -4,12 +4,6 @@
   background-color: red;
 }
 
-#celebration {
-  transform: scale(3.2);
-  height: 100%;
-  width: 100%;
-}
-
 .btn-kick {
   cursor: pointer;
   transition: all ease 0.5s;
@@ -89,10 +83,6 @@ section {
 /* ==== SETTINGS ==== */
 
 @media screen and (min-width: 640px) {
-  #celebration {
-    transform: scale(1);
-  }
-
   .sidebar {
     width: 30vw;
   }

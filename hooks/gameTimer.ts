@@ -29,13 +29,11 @@ const toGameDate = (value: unknown) => {
 const useGameTimer = ({
   disabled = false,
   serverTimeOffset = 0,
-  roomStats,
-  onFinish
+  roomStats
 }: {
   disabled?: boolean;
   serverTimeOffset?: number;
   roomStats?: {current: RoomStats};
-  onFinish?: VoidFunction;
 }) => {
   const {user: gUser, gameUser, updateGameUser} = useAuth();
   const {game, calculatePosition, localUser, isHost} = useGame();
@@ -134,7 +132,6 @@ const useGameTimer = ({
         const restoreOnly = owner || observedRoundRef.current !== finishKey;
         const {localPosition} = calculatePosition(restoreOnly);
         if (!restoreOnly) {
-          onFinish?.();
           updateLocalMaxScore(localPosition);
         }
         return;
@@ -183,7 +180,6 @@ const useGameTimer = ({
           if (roomStats) recordCompletedRound(roomStats.current, gamePlayed);
 
           void set(ref(db, `games/${game.key}/status`), "ended");
-          onFinish?.();
           updateLocalMaxScore(localPosition);
         }
       }
@@ -197,7 +193,6 @@ const useGameTimer = ({
     gUser?.uid,
     owner,
     localUser,
-    onFinish,
     remainingTime,
     startMs,
     serverTimeOffset,

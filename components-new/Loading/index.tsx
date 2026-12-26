@@ -1,49 +1,21 @@
 "use client";
 
-import React, {useEffect, useRef} from "react";
+import Image from "next/image";
+import {useTranslation} from "react-i18next";
 
-import logoAnim from "lotties/logo-animated.json";
-
-export const Loading = () => {
-  const loadingContainer = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    let disposed = false;
-    let animation: {destroy: () => void} | undefined;
-
-    void import("lottie-web").then(({default: Lottie}) => {
-      if (
-        disposed ||
-        !loadingContainer.current ||
-        loadingContainer.current.innerHTML !== ""
-      ) {
-        return;
-      }
-
-      animation = Lottie.loadAnimation({
-        container: loadingContainer.current,
-        animationData: logoAnim,
-        loop: true,
-        autoplay: true,
-        renderer: "svg"
-      });
-
-      if (disposed) {
-        animation.destroy();
-      }
-    });
-
-    return () => {
-      disposed = true;
-      animation?.destroy();
-    };
-  }, []);
-
+export function Loading() {
+  const {t} = useTranslation();
   return (
-    <main>
-      <section className="flex justify-center items-center overflow-y-hidden h-dvh">
-        <div className="h-1/3 w-1/3" ref={loadingContainer} />
-      </section>
-    </main>
+    <div role="status" className="grid h-dvh w-full place-items-center">
+      <Image
+        alt=""
+        src="/logo/logo.svg"
+        width={144}
+        height={146}
+        unoptimized
+        className="h-auto w-[min(35vw,30dvh,144px)] motion-safe:animate-pulse"
+      />
+      <span className="sr-only">{t("Loading…")}</span>
+    </div>
   );
-};
+}

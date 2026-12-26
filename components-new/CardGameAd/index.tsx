@@ -1,4 +1,3 @@
-import {AdblockDetector} from "adblock-detector";
 import {useEffect, useState} from "react";
 
 import {Card} from "components-new/Card";
@@ -10,6 +9,7 @@ import {
   ADSENSE_PUBLISHER_ID
 } from "lib/ads/placements";
 
+import {canDisplayAds} from "./adVisibility";
 import GoogleAdUnit from "./GoogleAdUnit";
 
 type AdCardProps = {
@@ -31,7 +31,7 @@ export const AdCard = ({
   // neither refresh a live ad nor change the attributes of a filled slot.
   useEffect(() => {
     if (!adsEnabledForHost(window.location.host)) return;
-    if (new AdblockDetector().detect() !== false) return;
+    if (!canDisplayAds()) return;
     const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
     if (wide.matches || mobile) {
       setPlacement(wide.matches ? desktop : (mobile ?? null));

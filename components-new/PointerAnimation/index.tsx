@@ -1,83 +1,69 @@
 "use client";
-import {clsx} from "clsx";
-import {motion} from "framer-motion";
+
 import Image from "next/image";
-import React, {useEffect, useState} from "react";
+import {useEffect, useRef} from "react";
 
 import {Prohibited} from "icons/Prohibited";
-import {timeout} from "utils/timeout";
+
+import "./styles.scss";
 
 const PointerAnimation = () => {
-  const [clicked, setClicked] = useState(false);
-  const [position, setPosition] = useState({
-    x: 30,
-    y: 30
-  });
-
-  const MINUTE_MS = 1500;
-
+  const cursor = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const interval = setInterval(() => {
-      pointerAnimation();
-    }, MINUTE_MS);
-    return () => clearInterval(interval);
+    const target = cursor.current;
+    if (!target) return;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer: number | undefined;
+    const move = () => {
+      const x = Math.floor(
+        Math.random() * Math.max(0, window.innerWidth - 100)
+      );
+      const y = Math.floor(
+        Math.random() * Math.max(0, window.innerHeight - 140)
+      );
+      target.style.transform = "translate(" + x + "px," + y + "px)";
+    };
+    const pause = () => {
+      window.clearInterval(timer);
+      target.removeAttribute("data-active");
+    };
+    const sync = () => {
+      pause();
+      if (motion.matches || document.hidden) return;
+      move();
+      target.dataset.active = "true";
+      timer = window.setInterval(move, 1500);
+    };
+    sync();
+    motion.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      pause();
+      motion.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
-
-  const pointerAnimation = async () => {
-    setPosition(getRandomPosition());
-    await timeout(500);
-    setClicked(true);
-    await timeout(200);
-    setClicked(false);
-    await timeout(1000);
-  };
-
-  const getRandomPosition = () => {
-    if (typeof window !== "undefined") {
-      return {
-        x: Math.floor(Math.random() * (window.innerWidth - 100)),
-        y: Math.floor(Math.random() * (window.innerHeight - 140))
-      };
-    } else {
-      return {
-        x: 30,
-        y: 30
-      };
-    }
-  };
-
   return (
     <div
       aria-hidden="true"
       className="fixed inset-0 -z-10 overflow-hidden pointer-events-none motion-reduce:hidden"
     >
-      <motion.div
-        animate={{x: position.x, y: position.y}}
-        transition={{duration: 0.4}}
+      <div
+        ref={cursor}
+        className="missing-page-pointer relative w-[100px] dark:invert"
       >
         <Image
           alt=""
-          src={"/img-pointer.png"}
+          src="/img-pointer.png"
           width={100}
           height={140}
-          className={clsx("select-none opacity-100 transition dark:invert", {
-            "scale-75": clicked
-          })}
+          className="select-none"
         />
-        <div className="icon-container relative right-1 -top-40 -z-10">
-          <div
-            className={clsx(
-              "transition dark:invert",
-              clicked ? "opacity-50" : "opacity-0"
-            )}
-          >
-            <Prohibited />
-          </div>
+        <div className="icon-container absolute -left-1 -top-5">
+          <Prohibited />
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 };
-
 export default PointerAnimation;

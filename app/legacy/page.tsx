@@ -13,11 +13,11 @@ import {
   CardGame,
   Footer,
   requestPassword,
-  ModalCreateUsername,
-  Loading
+  ModalCreateUsername
 } from "components";
 import CreateSection from "components/CreateSection/CreateSection";
 import {ModalLoginProps} from "components/ModalLogin/types";
+import {Loading} from "components-new/Loading";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {Game} from "interfaces";

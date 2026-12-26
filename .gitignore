@@ -48,6 +48,9 @@ yarn-error.log*
 /backups/
 /firebase-export-*/
 
+# Source animations and unrelated documents kept outside the web build
+/lotties/
+
 # firebase cache
 .firebase/
 

@@ -17,11 +17,11 @@ import Swal from "sweetalert2";
 
 import {
   ModalCreateUsername,
-  Loading,
   requestPassword,
   SettingsSideBar
 } from "components";
 import {ModalLoginProps} from "components/ModalLogin/types";
+import {Loading} from "components-new/Loading";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import useGameTimer from "hooks/gameTimer";
@@ -30,7 +30,6 @@ import {useNewPlayerAlert} from "hooks/newPlayerAlert";
 import {LeftArrow} from "icons/LeftArrow";
 import {Game, RoomStats} from "interfaces";
 import {modernRoomPath, readInvitationPassword} from "lib/game/invitation";
-import celebrationAnim from "lotties/celebrationAnim.json";
 import {addRoomStats} from "services/rooms";
 import {handleInvite} from "utils/invite";
 
@@ -41,7 +40,7 @@ const LocalSection = dynamic(
   () => import("../../../../components/roomGame/LocalSection")
 );
 const CelebrationResult = dynamic(
-  () => import("../../../../components/roomGame/CelebrationResult")
+  () => import("../../../../components-new/CelebrationResult")
 );
 const ResultSection = dynamic(
   () => import("../../../../components/roomGame/ResultSection")
@@ -68,7 +67,6 @@ function RoomGame() {
     withPassword: false
   });
   const flagEnter = useRef(false);
-  const celebrationContainer = useRef<HTMLDivElement>(null);
 
   const router = useRouter();
   const query = useSearchParams();
@@ -89,8 +87,7 @@ function RoomGame() {
   const isMobileDevice = useIsMobileDevice();
   const {t} = useTranslation();
   const {remainingTime, countdown} = useGameTimer({
-    roomStats,
-    onFinish: () => void loadCelebrationAnimation()
+    roomStats
   });
 
   let unsubscribe: Unsubscribe;
@@ -275,27 +272,6 @@ function RoomGame() {
     }
   }, [currentGame.listUsers]);
 
-  const celebration = useRef<{destroy: () => void}>();
-  const preparing = currentGame.status === "countdown";
-  useEffect(
-    () => () => {
-      celebration.current?.destroy();
-      celebration.current = undefined;
-    },
-    [preparing]
-  );
-  const loadCelebrationAnimation = async () => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const {default: lottie} = await import("lottie-web");
-    const container = celebrationContainer.current;
-    if (container && !container.childElementCount) {
-      celebration.current = lottie.loadAnimation({
-        container,
-        animationData: celebrationAnim
-      });
-    }
-  };
-
   const clearPath = (id: string) => {
     router.replace(`/game/${id}`);
   };
@@ -327,11 +303,7 @@ function RoomGame() {
           {currentGame.status === "countdown" && (
             <div className="start-countdown">{countdown}</div>
           )}
-          <CelebrationResult
-            celebrationContainer={celebrationContainer}
-            timer={remainingTime}
-            localUser={localUser}
-          />
+          <CelebrationResult />
           <div className="container-fluid vh-100">
             {isHost && (
               <SettingsSideBar
