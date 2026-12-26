@@ -89,7 +89,7 @@ test("emits the complete analytics funnel without sending test hits to Google", 
 
 for (const scenario of [
   {locale: "en", heading: "5-Second Click Speed Test"},
-  {locale: "es", heading: "Test de velocidad de clicks de 5 segundos"},
+  {locale: "es", heading: "Test de velocidad de clics de 5 segundos"},
   {locale: "pr", heading: "Teste de velocidade de cliques de 5 segundos"}
 ]) {
   for (const width of [375, 1440]) {
@@ -184,13 +184,13 @@ test("guide follows the language selector without a reload", async ({page}) => {
   await page.getByRole("menuitem", {name: "Español"}).click();
   await expect(
     page.getByRole("heading", {
-      name: "Cómo hacer el test de velocidad de clicks"
+      name: "Cómo hacer el test de velocidad de clics"
     })
   ).toBeAttached();
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: "Test de velocidad de clicks de 5 segundos"
+      name: "Test de velocidad de clics de 5 segundos"
     })
   ).toBeVisible();
 });
