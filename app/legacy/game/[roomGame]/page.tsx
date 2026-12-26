@@ -8,9 +8,6 @@ import {
   set,
   Unsubscribe
 } from "@firebase/database";
-import {IconProp} from "@fortawesome/fontawesome-svg-core";
-import {faArrowLeft} from "@fortawesome/free-solid-svg-icons";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {GameUser} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
 import {useParams, useRouter, useSearchParams} from "next/navigation";
@@ -30,6 +27,7 @@ import {useGame} from "contexts/GameContext";
 import useGameTimer from "hooks/gameTimer";
 import {useIsMobileDevice} from "hooks/mobileDevice";
 import {useNewPlayerAlert} from "hooks/newPlayerAlert";
+import {LeftArrow} from "icons/LeftArrow";
 import {Game, RoomStats} from "interfaces";
 import {modernRoomPath, readInvitationPassword} from "lib/game/invitation";
 import celebrationAnim from "lotties/celebrationAnim.json";
@@ -316,12 +314,6 @@ function RoomGame() {
     }
   };
 
-  const closeSideBar = () => {
-    if (showSideBar) {
-      setShowSideBar(false);
-    }
-  };
-
   const handleOnInvite = () => {
     handleInvite(isMobileDevice, t, currentGame?.settings.password);
   };
@@ -344,7 +336,7 @@ function RoomGame() {
             {isHost && (
               <SettingsSideBar
                 showSideBar={showSideBar}
-                handleSideBar={(val: boolean) => setShowSideBar(val)}
+                handleSideBar={setShowSideBar}
                 idGame={roomID}
                 options={{
                   maxUsers: currentGame?.settings.maxUsers || 2,
@@ -354,7 +346,7 @@ function RoomGame() {
                 }}
               />
             )}
-            <main className="main" onClick={closeSideBar}>
+            <main className="main">
               <div className="room-name position-absolute d-none d-md-block">
                 {currentGame?.roomName || ""}
               </div>
@@ -363,11 +355,12 @@ function RoomGame() {
                   className="btn-click p-2 btn-back me-auto mb-4"
                   onClick={() => router.push("/legacy")}
                 >
-                  <FontAwesomeIcon
-                    icon={faArrowLeft as IconProp}
-                    size="xs"
-                    className="me-2"
-                  />
+                  <span
+                    aria-hidden="true"
+                    className="d-inline-block align-middle me-2"
+                  >
+                    <LeftArrow />
+                  </span>
                   {t("Go back")}
                 </button>
                 <span className="d-block d-md-none m-auto">

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import React from "react";
 
 interface TwitterButtonProps {
@@ -7,11 +8,13 @@ interface TwitterButtonProps {
 const TwitterButton = ({onClick}: TwitterButtonProps) => {
   return (
     <button
+      type="button"
+      aria-label="X"
       className="login-button d-flex justify-content-center align-items-center"
       onClick={onClick}
     >
       <div className="login-button-icon d-flex justify-content-center align-items-center">
-        <img src="/icons/twitter.svg" />
+        <Image width={28} height={28} alt="" src="/icons/twitter.svg" />
       </div>
     </button>
   );

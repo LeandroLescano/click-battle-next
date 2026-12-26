@@ -7,6 +7,8 @@
     "eslint:recommended",
     "plugin:@typescript-eslint/recommended",
     "plugin:react/recommended",
+    "plugin:@next/next/recommended",
+    "plugin:jsx-a11y/recommended",
     "plugin:prettier/recommended",
     "plugin:import/recommended",
     "plugin:import/typescript"
@@ -28,6 +30,10 @@
   },
   "plugins": ["@typescript-eslint", "react", "prettier"],
   "rules": {
+    "jsx-a11y/no-noninteractive-tabindex": [
+      "error",
+      {"roles": ["tabpanel", "region"]}
+    ],
     "react/react-in-jsx-scope": "off",
     "semi": ["error", "always"],
     "no-var": 1,

@@ -41,7 +41,7 @@ test("the language menu closes when focus or a pointer leaves it", async ({
   page
 }) => {
   await page.goto("/how-to-play");
-  const button = page.locator("#language-menu");
+  const button = page.getByRole("button", {name: /^(Language|Idioma),/});
   await button.click();
   await expect(page.getByRole("menuitem", {name: "English"})).toBeFocused();
   await page.keyboard.press("ArrowUp");

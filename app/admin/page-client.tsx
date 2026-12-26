@@ -1,17 +1,5 @@
 "use client";
 
-import {IconDefinition} from "@fortawesome/fontawesome-svg-core";
-import {
-  faChartLine,
-  faBolt,
-  faDoorClosed,
-  faDoorOpen,
-  faGamepad,
-  faLayerGroup,
-  faMousePointer,
-  faKeyboard
-} from "@fortawesome/free-solid-svg-icons";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -44,6 +32,8 @@ import {getRoomGameModeBreakdown} from "lib/game/roomGameModes";
 import {getDesignPreferences} from "services/experience";
 import {getRoomStats} from "services/rooms";
 import {minutesBetween} from "utils/date";
+
+import {MetricIcon, MetricSymbol} from "./MetricIcon";
 
 const ALLOWED_EMAILS = [
   "tatilescano11@gmail.com",
@@ -223,7 +213,7 @@ const getModeLabel = (mode?: string) =>
 
 type StatCardProps = {
   helper: string;
-  icon: IconDefinition;
+  icon: MetricSymbol;
   label: string;
   tone: "blue" | "green" | "pink" | "violet";
   value: number | string;
@@ -233,7 +223,7 @@ type ChartPanelProps = {
   children: React.ReactNode;
   className?: string;
   helper: string;
-  icon?: IconDefinition;
+  icon?: MetricSymbol;
   tall?: boolean;
   title: string;
 };
@@ -781,14 +771,14 @@ const AdminClientPage = () => {
         <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           <StatCard
             helper="Realtime database"
-            icon={faDoorOpen}
+            icon="open"
             label="Current rooms"
             tone="blue"
             value={currentRooms}
           />
           <StatCard
             helper={`${todayRooms.length} created today`}
-            icon={faDoorClosed}
+            icon="closed"
             label="Saved rooms"
             tone="green"
             value={rooms.length}
@@ -797,14 +787,14 @@ const AdminClientPage = () => {
             helper={`${todayGames.length} today / ${formatMetric(
               avgGamesPerRoom
             )} per room`}
-            icon={faGamepad}
+            icon="game"
             label="Games in range"
             tone="pink"
             value={allGames.length}
           />
           <StatCard
             helper={`${formatMetric(avgPlayersPerGame)} avg players/game`}
-            icon={faChartLine}
+            icon="chart"
             label="Avg closed duration"
             tone="violet"
             value={
@@ -815,7 +805,7 @@ const AdminClientPage = () => {
           />
           <StatCard
             helper={`${reactionGames.length} reaction games`}
-            icon={faBolt}
+            icon="bolt"
             label="Avg reaction"
             tone="blue"
             value={
@@ -826,7 +816,7 @@ const AdminClientPage = () => {
           />
           <StatCard
             helper="Reaction Battle early inputs"
-            icon={faGamepad}
+            icon="game"
             label="False starts"
             tone="green"
             value={falseStartTotal}
@@ -835,7 +825,7 @@ const AdminClientPage = () => {
 
         <section className="grid gap-4 xl:grid-cols-2">
           <ChartPanel
-            icon={faChartLine}
+            icon="chart"
             helper="Rooms closed and games completed, grouped by day."
             tall
             title="Rooms vs games"
@@ -848,7 +838,7 @@ const AdminClientPage = () => {
           </ChartPanel>
 
           <ChartPanel
-            icon={faGamepad}
+            icon="game"
             helper="Average number of players per finished game."
             tall
             title="Player density"
@@ -864,7 +854,7 @@ const AdminClientPage = () => {
         <section className="grid gap-4 xl:grid-cols-3">
           <ChartPanel
             helper="Classic clicks per second, player count, and timer."
-            icon={faMousePointer}
+            icon="cursor"
             title="Classic game data"
           >
             {gamesData.labels.length > 0 ? (
@@ -876,7 +866,7 @@ const AdminClientPage = () => {
 
           <ChartPanel
             helper="Finished games by mode."
-            icon={faLayerGroup}
+            icon="layers"
             title="Games by mode"
           >
             {gamesByModeData.labels.length > 0 ? (
@@ -888,7 +878,7 @@ const AdminClientPage = () => {
 
           <ChartPanel
             helper="Stored feedback from the design preference prompt."
-            icon={faChartLine}
+            icon="chart"
             title="Design feedback"
           >
             {designPreferences.length > 0 ? (
@@ -905,7 +895,7 @@ const AdminClientPage = () => {
         <section className="grid gap-4 xl:grid-cols-3">
           <ChartPanel
             helper="Player outcomes across finished Reaction Battle rounds."
-            icon={faBolt}
+            icon="bolt"
             title="Reaction outcomes"
           >
             {hasChartValues(reactionOutcomesData) ? (
@@ -920,7 +910,7 @@ const AdminClientPage = () => {
 
           <ChartPanel
             helper="How players reacted: mouse, touch, or keyboard."
-            icon={faKeyboard}
+            icon="keyboard"
             title="Reaction inputs"
           >
             {hasChartValues(reactionInputData) ? (
@@ -935,7 +925,7 @@ const AdminClientPage = () => {
 
           <ChartPanel
             helper="Configured room capacity in closed sessions."
-            icon={faDoorClosed}
+            icon="closed"
             title="Room capacity"
           >
             {hasChartValues(roomCapacityData) ? (
@@ -1087,7 +1077,7 @@ function StatCard({helper, icon, label, tone, value}: StatCardProps) {
           </p>
         </div>
         <div className="flex size-11 items-center justify-center rounded-md border border-current/25 bg-current/10">
-          <FontAwesomeIcon className="text-lg" icon={icon} />
+          <MetricIcon className="text-lg" icon={icon} />
         </div>
       </div>
       <p className="mt-4 text-sm font-bold opacity-75">{helper}</p>
@@ -1099,7 +1089,7 @@ function ChartPanel({
   children,
   className = "",
   helper,
-  icon = faLayerGroup,
+  icon = "layers",
   tall = false,
   title
 }: ChartPanelProps) {
@@ -1112,7 +1102,7 @@ function ChartPanel({
           </h2>
           <p className="text-sm text-primary-100/60">{helper}</p>
         </div>
-        <FontAwesomeIcon className="mt-1 text-primary-200/70" icon={icon} />
+        <MetricIcon className="mt-1 text-primary-200/70" icon={icon} />
       </div>
       <div className={tall ? "h-[330px] min-h-0" : "h-[280px] min-h-0"}>
         {children}

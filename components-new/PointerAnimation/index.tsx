@@ -1,12 +1,10 @@
 "use client";
-import {IconProp} from "@fortawesome/fontawesome-svg-core";
-import {faBan} from "@fortawesome/free-solid-svg-icons";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {clsx} from "clsx";
 import {motion} from "framer-motion";
+import Image from "next/image";
 import React, {useEffect, useState} from "react";
 
-// Utils
+import {Prohibited} from "icons/Prohibited";
 import {timeout} from "utils/timeout";
 
 const PointerAnimation = () => {
@@ -58,7 +56,7 @@ const PointerAnimation = () => {
         animate={{x: position.x, y: position.y}}
         transition={{duration: 0.4}}
       >
-        <img
+        <Image
           alt=""
           src={"/img-pointer.png"}
           width={100}
@@ -68,14 +66,14 @@ const PointerAnimation = () => {
           })}
         />
         <div className="icon-container relative right-1 -top-40 -z-10">
-          <FontAwesomeIcon
-            icon={faBan as IconProp}
-            height={600}
-            size="5x"
-            className={clsx("opacity-0 transition dark:invert", {
-              "opacity-50": clicked
-            })}
-          />
+          <div
+            className={clsx(
+              "transition dark:invert",
+              clicked ? "opacity-50" : "opacity-0"
+            )}
+          >
+            <Prohibited />
+          </div>
         </div>
       </motion.div>
     </div>

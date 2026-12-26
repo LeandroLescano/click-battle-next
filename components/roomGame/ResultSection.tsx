@@ -1,12 +1,10 @@
-import {IconProp} from "@fortawesome/fontawesome-svg-core";
-import {faTrophy} from "@fortawesome/free-solid-svg-icons";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import {GameUser} from "@leandrolescano/click-battle-core";
 import {get, getDatabase, ref, update} from "firebase/database";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
 import {useGame} from "contexts/GameContext";
+import {Trophy} from "icons/Trophy";
 import {Game} from "interfaces";
 
 interface ResultSectionProps {
@@ -55,18 +53,22 @@ function ResultSection({localUser, currentGame}: ResultSectionProps) {
                 }`}
               >
                 {i === 0 && (
-                  <FontAwesomeIcon
-                    icon={faTrophy as IconProp}
-                    className="mx-1"
-                  />
+                  <span
+                    className="mx-1 d-inline-block align-middle"
+                    aria-hidden="true"
+                  >
+                    <Trophy />
+                  </span>
                 )}
                 <b>{user.username}</b>{" "}
                 {t("with n clicks!", {clicks: user.clicks})}
                 {i === 0 && (
-                  <FontAwesomeIcon
-                    icon={faTrophy as IconProp}
-                    className="mx-1"
-                  />
+                  <span
+                    className="mx-1 d-inline-block align-middle"
+                    aria-hidden="true"
+                  >
+                    <Trophy />
+                  </span>
                 )}
               </p>
             );

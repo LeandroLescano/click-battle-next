@@ -1,51 +1,14 @@
 "use client";
 
-import chroma from "chroma-js";
-import React, {
-  useState,
-  useContext,
-  createContext,
-  useEffect,
-  useCallback,
-  memo
-} from "react";
+import {useState, useContext, createContext, useEffect, memo} from "react";
 
-import {useDebouncedCallback} from "hooks/debounce";
+import {customPalette, DEFAULT_COLOR, normalizeColor} from "lib/theme";
 
 export type Theme = "blue" | "pink" | "custom";
 
-type Themes = {
-  theme: Theme;
-  requiresLogin: boolean;
-}[];
-
-export const THEMES: Themes = [
-  {
-    theme: "blue",
-    requiresLogin: false
-  },
-  {
-    theme: "pink",
-    requiresLogin: false
-  },
-  {
-    theme: "custom",
-    requiresLogin: true
-  }
-];
-
-type CafecitoVariant = 2 | 6;
-
-const CAFECITO_VARIANTS: {[key in Theme]: CafecitoVariant} = {
-  blue: 6,
-  pink: 2,
-  custom: 6
-};
-
 interface ThemeContextState {
   theme: Theme;
-  cafecitoVariant: CafecitoVariant;
-  customColor?: string;
+  customColor: string;
   clear: VoidFunction;
   changeTheme: (theme: Theme) => void;
   changeCustomColor: (color: string) => void;
@@ -53,129 +16,63 @@ interface ThemeContextState {
 
 const ThemeContext = createContext<ThemeContextState>({
   theme: "blue",
-  cafecitoVariant: 6,
+  customColor: DEFAULT_COLOR,
   clear: () => {},
   changeTheme: () => {},
   changeCustomColor: () => {}
 });
 
-interface Props {
-  children: JSX.Element;
-}
-
-export const ThemeProvider = memo(({children}: Props) => {
-  const theme = useThemeProvider();
-
-  let body: HTMLElement;
-  // Get the root element (HTML tag)
-  if (typeof document !== "undefined") {
-    body = document?.body;
-  }
+export const ThemeProvider = memo(({children}: {children: JSX.Element}) => {
+  const [theme, setTheme] = useState<Theme>("blue");
+  const [customColor, setCustomColor] = useState(DEFAULT_COLOR);
 
   useEffect(() => {
-    // Update the class on the root element whenever the theme changes
-    if (theme.theme !== "custom") {
-      body.className = `theme-${theme.theme}`;
-    }
-  }, [theme.theme]);
+    const stored = localStorage.getItem("theme");
+    if (stored === "pink" || stored === "custom") setTheme(stored);
+    setCustomColor(normalizeColor(localStorage.getItem("customColor")));
+  }, []);
+
+  // Headless UI portals also inherit the body palette. Only touch the tokens
+  // we own so a color change cannot remove unrelated styles or scroll locks.
+  useEffect(() => {
+    const body = document.body;
+    const name = "theme-" + theme;
+    const entries = theme === "custom" ? customPalette(customColor) : [];
+    body.classList.add(name);
+    for (const [key, value] of entries) body.style.setProperty(key, value);
+    return () => {
+      body.classList.remove(name);
+      for (const [key] of entries) body.style.removeProperty(key);
+    };
+  }, [theme, customColor]);
+
+  function changeTheme(next: Theme) {
+    setTheme(next);
+    localStorage.setItem("theme", next);
+  }
+
+  function changeCustomColor(value: string) {
+    const next = normalizeColor(value);
+    setCustomColor(next);
+    localStorage.setItem("customColor", next);
+  }
+
+  function clear() {
+    setTheme("blue");
+    setCustomColor(DEFAULT_COLOR);
+    localStorage.removeItem("customColor");
+    localStorage.removeItem("theme");
+  }
 
   return (
-    <ThemeContext.Provider value={theme}>
-      <div className={`theme-provider transition-all`}>{children}</div>
+    <ThemeContext.Provider
+      value={{theme, customColor, clear, changeTheme, changeCustomColor}}
+    >
+      <div className="theme-provider transition-all">{children}</div>
     </ThemeContext.Provider>
   );
 });
 
 ThemeProvider.displayName = "ThemeProvider";
 
-export const useTheme = () => {
-  return useContext(ThemeContext);
-};
-
-const generatePalette = (baseColor: string) => {
-  return {
-    "--color-primary-50": chroma(baseColor).brighten(3).hex(),
-    "--color-primary-100": chroma(baseColor).brighten(2).hex(),
-    "--color-primary-200": chroma(baseColor).brighten(1).hex(),
-    "--color-primary-250": chroma(baseColor).brighten(0.5).hex(),
-    "--color-primary-300": chroma(baseColor).hex(),
-    "--color-primary-400": chroma(baseColor).darken(1).hex(),
-    "--color-primary-500": chroma(baseColor).darken(2).hex(),
-    "--color-primary-600": chroma(baseColor).darken(3).hex(),
-    "--color-primary-700": chroma(baseColor).darken(4).hex()
-  };
-};
-
-function useThemeProvider(): ThemeContextState {
-  const [theme, setTheme] = useState<Theme>("blue");
-  const [customColor, setCustomColor] = useState<string>();
-  const [cafecitoVariant, setCafecitoVariant] = useState<CafecitoVariant>(6);
-
-  const handleChangeTheme = useCallback((newTheme: Theme) => {
-    setTheme(newTheme);
-    localStorage.setItem("theme", newTheme);
-    setCafecitoVariant(CAFECITO_VARIANTS[newTheme]);
-
-    if (newTheme !== "custom") {
-      const customThemeElement = document.querySelector<HTMLElement>("body");
-
-      if (customThemeElement) {
-        customThemeElement.setAttribute("style", "");
-      }
-    } else {
-      setCustomColor("#5463e6");
-    }
-  }, []);
-
-  const debouncedSetCustomColor = useDebouncedCallback((newColor: string) => {
-    setCustomColor(newColor);
-    localStorage.setItem("customColor", newColor);
-  }, 500);
-
-  const handleChangeCustomColor = useCallback(
-    (newColor: string) => {
-      debouncedSetCustomColor(newColor);
-      const palette = generatePalette(newColor);
-
-      const customThemeElement = document.querySelector<HTMLElement>("body");
-
-      if (customThemeElement) {
-        Object.entries(palette).forEach(([key, value]) => {
-          customThemeElement.style.setProperty(key, value);
-        });
-      }
-    },
-    [debouncedSetCustomColor]
-  );
-
-  const clear = () => {
-    handleChangeTheme("blue");
-    localStorage.removeItem("customColor");
-    localStorage.removeItem("theme");
-  };
-
-  useEffect(() => {
-    const storedTheme = localStorage.getItem("theme") as Theme | undefined;
-
-    if (storedTheme === "custom") {
-      const storedCustomColor = localStorage.getItem("customColor");
-      if (storedCustomColor) {
-        handleChangeCustomColor(storedCustomColor);
-      }
-    }
-
-    if (storedTheme) {
-      setTheme(storedTheme);
-      setCafecitoVariant(CAFECITO_VARIANTS[storedTheme]);
-    }
-  }, []);
-
-  return {
-    theme,
-    customColor,
-    cafecitoVariant,
-    clear,
-    changeTheme: handleChangeTheme,
-    changeCustomColor: handleChangeCustomColor
-  };
-}
+export const useTheme = () => useContext(ThemeContext);

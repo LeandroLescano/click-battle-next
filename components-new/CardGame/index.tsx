@@ -1,10 +1,8 @@
-import {IconProp} from "@fortawesome/fontawesome-svg-core";
-import {faLock} from "@fortawesome/free-solid-svg-icons";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
 import {Button} from "components-new/Button";
+import {Lock} from "icons/Lock";
 import {User} from "icons/User";
 import {Game} from "interfaces";
 import {getGameModeLabel} from "lib/game/gameModes";
@@ -32,16 +30,14 @@ export const CardGame = ({
         <div className="flex h-full min-w-0 flex-col justify-between gap-2 text-left md:gap-3">
           <div className="flex min-w-0 items-start justify-between gap-2">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-bold leading-tight md:text-2xl">
-                {game.roomName !== ""
-                  ? game.roomName
-                  : t("Room N°", {roomName: roomNumber})}
+              <p className="flex items-center text-sm font-bold leading-tight md:text-2xl">
+                <span className="truncate">
+                  {game.roomName !== ""
+                    ? game.roomName
+                    : t("Room N°", {roomName: roomNumber})}
+                </span>
                 {game.settings.password && (
-                  <FontAwesomeIcon
-                    icon={faLock as IconProp}
-                    className="mx-1.5 md:mx-2"
-                    size="sm"
-                  />
+                  <Lock label={t("Password required")} />
                 )}
               </p>
               <span className="mt-0.5 block truncate text-[11px] leading-tight md:mt-1 md:text-lg">

@@ -1,101 +1,37 @@
-import {Input} from "@headlessui/react";
-import React, {useEffect, useRef, useState} from "react";
+import {useTranslation} from "react-i18next";
 
 import {useAuth} from "contexts/AuthContext";
-import {Theme, THEMES, useTheme} from "contexts/ThemeContext";
-import ChevronDown from "icons/ChevronDown";
-import {stopPropagation} from "utils/events";
+import {Theme, useTheme} from "contexts/ThemeContext";
 
 export const ThemeSelector = () => {
-  const [isOpen, setIsOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-
   const {changeCustomColor, changeTheme, theme, customColor} = useTheme();
   const {user} = useAuth();
-
-  const toggleDropdown = () => setIsOpen(!isOpen);
-
-  const handleOnChange = (theme: Theme) => {
-    changeTheme(theme);
-    setIsOpen(false);
-  };
-
-  const handleOnChangeColor = (e: React.ChangeEvent<HTMLInputElement>) => {
-    changeCustomColor(e.target.value);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
-
+  const {t} = useTranslation();
+  const canCustomize = !!user && !user.isAnonymous;
   return (
-    <div
-      className="relative inline-block self-stretch md:self-center flex-1"
-      ref={dropdownRef}
-    >
-      <button
-        type="button"
-        className="language-menu inline-flex justify-between gap-1 md:gap-3 items-center w-full h-9 md:h-12 rounded-md shadow-sm uppercase text-xs md:text-2xl leading-none font-bold bg-white dark:bg-primary-400 dark:text-white"
-        id="language-menu"
-        aria-haspopup="true"
-        aria-expanded={isOpen}
-        onClick={toggleDropdown}
+    <div className="flex flex-1 gap-1 items-center min-w-0">
+      <select
+        aria-label={t("Theme")}
+        className="w-full min-w-0 h-9 md:h-12 px-1 rounded-md shadow-sm uppercase text-xs md:text-xl font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
+        value={theme}
+        onChange={(event) => changeTheme(event.target.value as Theme)}
       >
-        {theme === "custom" && (
-          <Input
-            type="color"
-            className="size-4 md:size-6 rounded cursor-pointer"
-            defaultValue={customColor}
-            onClick={stopPropagation}
-            onChange={handleOnChangeColor}
-          />
+        <option value="blue">{t("Blue")}</option>
+        <option value="pink">{t("Pink")}</option>
+        {(canCustomize || theme === "custom") && (
+          <option value="custom" disabled={!canCustomize}>
+            {t("Custom")}
+          </option>
         )}
-        {theme}
-        <ChevronDown />
-      </button>
-
-      {isOpen && (
-        <div
-          className="origin-top-right absolute right-0 mt-2 w-40 rounded-md shadow-lg bg-white ring-1 ring-black ring-opacity-5 divide-y divide-gray-100 focus:outline-none z-50"
-          role="menu"
-          aria-orientation="vertical"
-          aria-labelledby="language-menu"
-        >
-          <div className="py-1" role="none">
-            {THEMES.map((themeData) => {
-              if (themeData.requiresLogin && user?.isAnonymous) {
-                return null;
-              }
-
-              return (
-                <button
-                  key={themeData.theme}
-                  className={`${
-                    theme === themeData.theme
-                      ? "bg-gray-100 text-gray-900"
-                      : "text-gray-700"
-                  } group flex items-center w-full px-4 py-2 text-base hover:bg-gray-100 hover:text-gray-900`}
-                  role="menuitem"
-                  onClick={() => handleOnChange(themeData.theme)}
-                >
-                  {themeData.theme}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+      </select>
+      {canCustomize && theme === "custom" && (
+        <input
+          type="color"
+          aria-label={t("Theme color")}
+          className="size-9 md:size-12 shrink-0 rounded cursor-pointer"
+          value={customColor}
+          onChange={(event) => changeCustomColor(event.target.value)}
+        />
       )}
     </div>
   );

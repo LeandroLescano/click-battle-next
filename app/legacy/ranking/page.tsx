@@ -1,6 +1,3 @@
-import {IconProp} from "@fortawesome/fontawesome-svg-core";
-import {faArrowLeft} from "@fortawesome/free-solid-svg-icons";
-import {FontAwesomeIcon} from "@fortawesome/react-fontawesome";
 import Link from "next/link";
 import React from "react";
 import {Card, CardBody, CardHeader, Container} from "react-bootstrap";
@@ -8,6 +5,7 @@ import {Card, CardBody, CardHeader, Container} from "react-bootstrap";
 import {RankingList} from "components/RankingList";
 import UpdatedTime from "components/UpdatedTime";
 import {getServerTranslations} from "i18n/server";
+import {LeftArrow} from "icons/LeftArrow";
 import {customInitApp} from "lib/firebase-admin-config";
 import {loadClassicRanking} from "lib/ranking/loadClassic";
 
@@ -28,11 +26,12 @@ const Ranking = async () => {
                 aria-label={t("Go Back!")}
                 className="btn-click small p-2 btn-back mb-2 float-lg-start"
               >
-                <FontAwesomeIcon
-                  icon={faArrowLeft as IconProp}
-                  size="xs"
-                  className="mx-2"
-                />
+                <span
+                  aria-hidden="true"
+                  className="d-inline-block align-middle mx-2"
+                >
+                  <LeftArrow />
+                </span>
               </Link>
               <h1 className="mb-0">Click masters</h1>
             </span>

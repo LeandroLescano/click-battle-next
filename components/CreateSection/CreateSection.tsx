@@ -4,7 +4,6 @@ import {
 } from "@leandrolescano/click-battle-core";
 import {
   child,
-  get,
   getDatabase,
   push,
   ref,
@@ -12,13 +11,14 @@ import {
   set
 } from "firebase/database";
 import {useRouter} from "next/navigation";
-import React, {useEffect, useState} from "react";
+import React, {useState} from "react";
 import {Spinner} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
+import {useRoomCapacity} from "hooks/useRoomSettings";
 import {Game, Room} from "interfaces";
 import {AVAILABLE_TIMES, DEFAULT_VALUES} from "resources/constants";
 import {trackEvent} from "services/analytics";
@@ -32,9 +32,7 @@ const CreateSection = () => {
     maxUsers: DEFAULT_VALUES.MIN_USERS,
     timer: DEFAULT_VALUES.DEFAULT_TIMER
   });
-  const [config, setConfig] = useState({
-    maxUsers: 10
-  });
+  const capacity = useRoomCapacity(Boolean(gameUser?.username), true);
   const db = getDatabase();
   const router = useRouter();
   const {t} = useTranslation();
@@ -73,7 +71,7 @@ const CreateSection = () => {
             minTimer: DEFAULT_VALUES.MIN_TIMER,
             maxTimer: DEFAULT_VALUES.MAX_TIMER,
             minUsers: DEFAULT_VALUES.MIN_USERS,
-            maxUsers: config.maxUsers
+            maxUsers: capacity
           },
           {
             created: serverTimestamp(),
@@ -112,8 +110,6 @@ const CreateSection = () => {
             key: objRoom.key
           });
 
-          sessionStorage.setItem("gameUserKey", "0");
-
           router.push("/legacy/game/" + objRoom.key);
         } else {
           Swal.fire({
@@ -128,18 +124,6 @@ const CreateSection = () => {
       console.error(error);
     }
   };
-
-  useEffect(() => {
-    if (gameUser?.username) {
-      get(ref(db, "config")).then((snapshot) => {
-        const defaultConfig = snapshot.val();
-        if (defaultConfig) {
-          setConfig(defaultConfig);
-          sessionStorage.setItem("config", JSON.stringify(defaultConfig));
-        }
-      });
-    }
-  }, [gameUser?.username]);
 
   return (
     <>
@@ -159,7 +143,7 @@ const CreateSection = () => {
         type="text"
         className="form-name mb-2"
         data-label="Room name"
-        value={room?.name}
+        value={room.name ?? ""}
         onChange={(ref) => handleUpdateRoom({name: ref.target.value})}
         placeholder={
           gameUser?.username
@@ -185,13 +169,13 @@ const CreateSection = () => {
           handleUpdateRoom({maxUsers: Number(ref.target.value)})
         }
       >
-        {[
-          ...Array.from(range(DEFAULT_VALUES.MIN_USERS, config.maxUsers + 1))
-        ].map((val, i) => (
-          <option key={i} value={val}>
-            {val}
-          </option>
-        ))}
+        {[...Array.from(range(DEFAULT_VALUES.MIN_USERS, capacity + 1))].map(
+          (val, i) => (
+            <option key={i} value={val}>
+              {val}
+            </option>
+          )
+        )}
       </select>
       <span>{t("Timer")}</span>
       <select

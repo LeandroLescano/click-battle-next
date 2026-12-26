@@ -180,7 +180,7 @@ test("short screens do not clip translated instructions or the play button", asy
 
 test("guide follows the language selector without a reload", async ({page}) => {
   await page.goto("/click-speed-test");
-  await page.locator("#language-menu").click();
+  await page.getByRole("button", {name: /^(Language|Idioma),/}).click();
   await page.getByRole("menuitem", {name: "Español"}).click();
   await expect(
     page.getByRole("heading", {

@@ -24,6 +24,7 @@ test("ranking keyboard selection moves focus and labels the panel", async ({
   await page.goto("/ranking");
   const classic = page.getByRole("tab", {name: /Speed Battle/});
   const reaction = page.getByRole("tab", {name: /Reaction Battle/});
+  await expect(classic).toBeEnabled();
   await classic.focus();
   await page.keyboard.press("ArrowLeft");
   await expect(reaction).toBeFocused();
@@ -42,7 +43,8 @@ test("the language menu supports keyboard changes, Escape and correctly sets the
   page
 }) => {
   await page.goto("/how-to-play");
-  const button = page.locator("#language-menu");
+  const button = page.getByRole("button", {name: /^(Language|Idioma),/});
+  await expect(button).toBeEnabled();
   await button.focus();
   await page.keyboard.press("ArrowDown");
   await expect(page.getByRole("menu")).toBeVisible();
@@ -78,4 +80,30 @@ test("public pages have a single main landmark and no nested interactive control
     ).toHaveCount(0);
     await expect(page.getByRole("heading", {level: 1}), path).toHaveCount(1);
   }
+});
+
+test("while scripts are blocked the ranking is readable and interactive controls wait for hydration", async ({
+  page
+}) => {
+  await page.route("**/*", (route) =>
+    route.request().resourceType() === "script"
+      ? route.abort()
+      : route.continue()
+  );
+  await page.goto("/ranking");
+  const language = page.getByRole("button", {name: /^Language,/});
+  const speed = page.getByRole("tab", {name: /Speed Battle/});
+  await expect(
+    page.getByRole("heading", {name: "Click masters"})
+  ).toBeVisible();
+  await expect(speed).toBeDisabled();
+  await expect(language).toBeDisabled();
+  await expect(page.getByRole("link", {name: /Go Back/})).toHaveAttribute(
+    "href",
+    "/"
+  );
+  await page.unroute("**/*");
+  await page.reload();
+  await expect(speed).toBeEnabled();
+  await expect(language).toBeEnabled();
 });

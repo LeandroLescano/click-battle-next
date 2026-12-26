@@ -3,16 +3,9 @@ import {
   GameUser,
   normalizeRoomCreation
 } from "@leandrolescano/click-battle-core";
-import {
-  get,
-  getDatabase,
-  push,
-  ref,
-  serverTimestamp,
-  set
-} from "firebase/database";
+import {getDatabase, push, ref, serverTimestamp, set} from "firebase/database";
 import {useRouter} from "next/navigation";
-import React, {useEffect, useState} from "react";
+import React, {useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -22,6 +15,7 @@ import {Input} from "components-new/Input";
 import {Select} from "components-new/Select";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
+import {useRoomCapacity} from "hooks/useRoomSettings";
 import {Game, Room} from "interfaces";
 import {DEFAULT_GAME_MODE, isReactionMode} from "lib/game/gameModes";
 import {buildInitialHostLease, createHostSessionId} from "lib/game/hostLease";
@@ -41,9 +35,7 @@ export const CreateSection = () => {
     maxUsers: DEFAULT_VALUES.MIN_USERS,
     timer: DEFAULT_VALUES.DEFAULT_TIMER
   });
-  const [config, setConfig] = useState({
-    maxUsers: 10
-  });
+  const capacity = useRoomCapacity(Boolean(gameUser?.username), true);
   const db = getDatabase();
   const router = useRouter();
   const {t} = useTranslation();
@@ -103,7 +95,7 @@ export const CreateSection = () => {
             minTimer: DEFAULT_VALUES.MIN_TIMER,
             maxTimer: DEFAULT_VALUES.MAX_TIMER,
             minUsers: DEFAULT_VALUES.MIN_USERS,
-            maxUsers: config.maxUsers
+            maxUsers: capacity
           },
           {
             created: serverTimestamp(),
@@ -152,8 +144,6 @@ export const CreateSection = () => {
             key: roomId
           });
 
-          sessionStorage.setItem("gameUserKey", "0");
-
           router.push("/game/" + roomId);
         } else {
           Swal.fire({
@@ -174,24 +164,6 @@ export const CreateSection = () => {
     }
   };
 
-  useEffect(() => {
-    let disposed = false;
-
-    if (gameUser?.username) {
-      get(ref(db, "config")).then((snapshot) => {
-        const defaultConfig = snapshot.val();
-        if (defaultConfig && !disposed) {
-          setConfig(defaultConfig);
-          sessionStorage.setItem("config", JSON.stringify(defaultConfig));
-        }
-      });
-    }
-
-    return () => {
-      disposed = true;
-    };
-  }, [gameUser?.username]);
-
   return (
     <>
       <h2 className="text-2xl md:text-5xl font-extrabold self-start text-primary-600 dark:text-primary-100">
@@ -211,7 +183,7 @@ export const CreateSection = () => {
               className="mb-2 h-11 md:h-12 text-sm md:text-lg min-w-48"
               containerClassName="flex-1"
               data-label="Room name"
-              value={room?.name}
+              value={room.name ?? ""}
               onChange={(ref) => handleUpdateRoom({name: ref.target.value})}
               placeholder={
                 gameUser?.username
@@ -244,9 +216,7 @@ export const CreateSection = () => {
               }
             >
               {[
-                ...Array.from(
-                  range(DEFAULT_VALUES.MIN_USERS, config.maxUsers + 1)
-                )
+                ...Array.from(range(DEFAULT_VALUES.MIN_USERS, capacity + 1))
               ].map((val, i) => (
                 <option key={i} value={val}>
                   {val}

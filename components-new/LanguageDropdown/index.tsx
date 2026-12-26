@@ -1,6 +1,8 @@
-import {useEffect, useRef, useState} from "react";
+import Image from "next/image";
+import {useEffect, useId, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
 
+import {useHydrated} from "hooks/useHydrated";
 import {languages} from "i18n/settings";
 import ChevronDown from "icons/ChevronDown";
 
@@ -13,7 +15,10 @@ const names: Record<string, string> = {
 };
 
 export const LanguageDropdown = () => {
+  const menuId = useId();
+  const triggerId = useId();
   const {t, i18n} = useTranslation();
+  const hydrated = useHydrated();
   const current = i18n.resolvedLanguage || i18n.language;
   const [active, setActive] = useState<number | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -37,6 +42,36 @@ export const LanguageDropdown = () => {
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
 
+  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const count = languages.length;
+    switch (event.key) {
+      case "ArrowDown":
+        setActive(active === null ? 0 : (active + 1) % count);
+        break;
+      case "ArrowUp":
+        setActive(active === null ? count - 1 : (active + count - 1) % count);
+        break;
+      case "Home":
+        if (!open) return;
+        setActive(0);
+        break;
+      case "End":
+        if (!open) return;
+        setActive(count - 1);
+        break;
+      case "Tab":
+        if (open) close();
+        return;
+      case "Escape":
+        if (!open) return;
+        close();
+        break;
+      default:
+        return;
+    }
+    event.stopPropagation();
+    event.preventDefault();
+  };
   return (
     <div
       ref={container}
@@ -44,52 +79,28 @@ export const LanguageDropdown = () => {
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setActive(null);
       }}
-      onKeyDown={(event) => {
-        const count = languages.length;
-        switch (event.key) {
-          case "ArrowDown":
-            setActive(active === null ? 0 : (active + 1) % count);
-            break;
-          case "ArrowUp":
-            setActive(
-              active === null ? count - 1 : (active + count - 1) % count
-            );
-            break;
-          case "Home":
-            if (!open) return;
-            setActive(0);
-            break;
-          case "End":
-            if (!open) return;
-            setActive(count - 1);
-            break;
-          case "Tab":
-            if (open) close();
-            return;
-          case "Escape":
-            if (!open) return;
-            close();
-            break;
-          default:
-            return;
-        }
-        event.stopPropagation();
-        event.preventDefault();
-      }}
     >
       <button
+        disabled={!hydrated}
         type="button"
         ref={trigger}
+        onKeyDown={onKeyDown}
         onClick={() => setActive(open ? null : 0)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-controls={open ? "language-options" : undefined}
+        aria-controls={open ? menuId : undefined}
         className="language-menu inline-flex justify-between items-center w-full h-9 md:h-12 rounded-md shadow-sm uppercase text-xs md:text-2xl leading-none font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
-        id="language-menu"
+        id={triggerId}
         aria-label={`${t("Language")}, ${names[current]}`}
       >
         <span className="flex items-center gap-3">
-          <img src={`/flags/${current}.svg`} alt="" className="flag-img" />
+          <Image
+            src={`/flags/${current}.svg`}
+            alt=""
+            width={36}
+            height={26}
+            className="flag-img"
+          />
           {current === "pr" ? "pt" : current}
         </span>
         <ChevronDown />
@@ -97,8 +108,8 @@ export const LanguageDropdown = () => {
       {open && (
         <div
           role="menu"
-          id="language-options"
-          aria-labelledby="language-menu"
+          id={menuId}
+          aria-labelledby={triggerId}
           className="absolute right-0 top-full mt-2 z-[1100] w-36 rounded-md bg-white py-1 shadow-lg ring-1 ring-black/10"
         >
           {languages.map((language, index) => (
@@ -106,6 +117,7 @@ export const LanguageDropdown = () => {
               key={language}
               type="button"
               role="menuitem"
+              onKeyDown={onKeyDown}
               tabIndex={-1}
               ref={(element) => {
                 options.current[index] = element;
@@ -120,9 +132,11 @@ export const LanguageDropdown = () => {
                 void i18n.changeLanguage(language);
               }}
             >
-              <img
+              <Image
                 src={`/flags/${language}.svg`}
                 alt=""
+                width={20}
+                height={16}
                 className="w-5 h-4 mr-3 object-cover"
               />
               {names[language]}

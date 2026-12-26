@@ -3,6 +3,7 @@ import React from "react";
 import {useTranslation} from "react-i18next";
 
 import {moveModeFocus} from "components-new/gameModeKeyboard";
+import {useHydrated} from "hooks/useHydrated";
 import {HOME_MODE_SELECTION} from "lib/game/gameModes";
 
 type GameModeSelectionProps = {
@@ -17,6 +18,7 @@ export const GameModeSelection = ({
   selectedGameMode
 }: GameModeSelectionProps) => {
   const {t} = useTranslation();
+  const hydrated = useHydrated();
 
   return (
     <section aria-labelledby="mode-selection-heading" className="w-full">
@@ -43,6 +45,7 @@ export const GameModeSelection = ({
 
           return (
             <button
+              disabled={!hydrated}
               aria-checked={selected}
               className={`${
                 compact

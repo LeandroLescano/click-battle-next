@@ -1,3 +1,4 @@
+import Image from "next/image";
 import React from "react";
 
 import "./styles.scss";
@@ -20,7 +21,7 @@ const SocialButton = ({variant, onClick, disabled}: SocialButtonProps) => {
       onClick={onClick}
     >
       <div className="login-button-icon flex justify-center items-center">
-        <img alt="" src={`/icons/${variant}.svg`} width={40} />
+        <Image alt="" src={`/icons/${variant}.svg`} width={40} height={40} />
       </div>
     </button>
   );

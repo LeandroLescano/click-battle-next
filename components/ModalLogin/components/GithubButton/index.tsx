@@ -1,3 +1,4 @@
+import Image from "next/image";
 import React from "react";
 
 interface GithubButtonProps {
@@ -7,11 +8,13 @@ interface GithubButtonProps {
 const GithubButton = ({onClick}: GithubButtonProps) => {
   return (
     <button
+      type="button"
+      aria-label="GitHub"
       className="login-button d-flex justify-content-center align-items-center"
       onClick={onClick}
     >
       <div className="login-button-icon d-flex justify-content-center align-items-center">
-        <img src="/icons/github.svg" />
+        <Image width={28} height={28} alt="" src="/icons/github.svg" />
       </div>
     </button>
   );

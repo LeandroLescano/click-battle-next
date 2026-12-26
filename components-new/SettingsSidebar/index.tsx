@@ -8,6 +8,7 @@ import {Button} from "components-new/Button";
 import {GameModeSelection} from "components-new/GameModeSelection";
 import {Input} from "components-new/Input";
 import {Select} from "components-new/Select";
+import {useRoomCapacity, useSettingsPanel} from "hooks/useRoomSettings";
 import {Cross} from "icons/Cross";
 import {getWebModeSettings, isReactionMode} from "lib/game/gameModes";
 import {AVAILABLE_TIMES} from "resources/constants";
@@ -39,9 +40,8 @@ export const SettingsSidebar = ({
     password: ""
   });
   const [saving, setSaving] = useState(false);
-  const [config, setConfig] = useState({
-    maxUsers: 10
-  });
+  const capacity = useRoomCapacity(showSideBar);
+  const panel = useSettingsPanel(showSideBar, handleSideBar);
   const db = getDatabase();
   const {t} = useTranslation();
   const showTimerField = !isReactionMode(settings.gameMode);
@@ -55,10 +55,6 @@ export const SettingsSidebar = ({
       roomName: options.roomName,
       timer: options.timer
     });
-    const config = sessionStorage.getItem("config");
-    if (config) {
-      setConfig(JSON.parse(config));
-    }
   }, [
     idGame,
     showSideBar,
@@ -79,7 +75,7 @@ export const SettingsSidebar = ({
       } else {
         const {roomName, maxUsers, timer, gameMode} = adjustRoomSettings({
           settings,
-          maxUsers: config.maxUsers
+          maxUsers: capacity
         });
         // Omitting a path preserves it in RTDB. A blank password is not a deletion.
         const password = settings.password
@@ -113,6 +109,7 @@ export const SettingsSidebar = ({
 
   return (
     <aside
+      ref={panel}
       aria-label={t("Settings")}
       inert={!showSideBar}
       className={clsx("sidebar", {active: showSideBar})}
@@ -192,7 +189,7 @@ export const SettingsSidebar = ({
               setSettings({...settings, maxUsers: Number(ref.target.value)})
             }
           >
-            {[...Array.from(range(2, config.maxUsers + 1))].map((val, i) => (
+            {[...Array.from(range(2, capacity + 1))].map((val, i) => (
               <option key={i} value={val}>
                 {val}
               </option>

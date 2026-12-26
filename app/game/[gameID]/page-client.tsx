@@ -145,12 +145,6 @@ const RoomGameClientPage = () => {
     roomStats
   });
 
-  const closeSideBar = () => {
-    if (showSideBar) {
-      setShowSideBar(false);
-    }
-  };
-
   return (
     <main>
       <div className="room-shell dark:text-primary-200 h-dvh flex flex-col overflow-y-auto relative">
@@ -175,7 +169,7 @@ const RoomGameClientPage = () => {
                   !currentGame.reactionCurrentRoundId
                 }
                 showSideBar={showSideBar}
-                handleSideBar={(val: boolean) => setShowSideBar(val)}
+                handleSideBar={setShowSideBar}
                 idGame={currentGame.key || ""}
                 options={{
                   maxUsers: currentGame?.settings.maxUsers || 2,
@@ -204,10 +198,7 @@ const RoomGameClientPage = () => {
                 currentGame.listUsers.length < 2
               }
             />
-            <div
-              onClick={closeSideBar}
-              className="room-stage flex flex-col gap-4 h-full shrink-0"
-            >
+            <div className="room-stage flex flex-col gap-4 h-full shrink-0">
               <GameHeader
                 onOpenSettings={() => setShowSideBar(true)}
                 onBack={handleBackNavigation}

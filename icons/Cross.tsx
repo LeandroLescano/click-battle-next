@@ -1,14 +1,13 @@
 import React from "react";
 
 interface CrossProps {
-  onClick?: () => void;
   className?: string;
 }
 
-export const Cross = ({className, onClick = () => {}}: CrossProps) => {
+export const Cross = ({className = ""}: CrossProps) => {
   return (
     <svg
-      onClick={onClick}
+      aria-hidden="true"
       className={`cursor-pointer ${className}`}
       width="107"
       height="119"

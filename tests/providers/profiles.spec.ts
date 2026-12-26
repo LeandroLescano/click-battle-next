@@ -178,3 +178,150 @@ test("new accounts can name their profile and persist their contact preference",
     await Promise.all(docs.docs.map((doc) => doc.ref.delete()));
   }
 });
+
+test("custom color is keyboard reachable, restores and only clears its own theme", async ({
+  page,
+  baseURL
+}) => {
+  await setup(page, baseURL);
+  const seed = await account();
+  try {
+    await page.setViewportSize({width: 320, height: 568});
+    await page.goto("/");
+    await provider(page, seed.email);
+    await verifyProfile(page, seed);
+    const profile = page.getByRole("button", {name: "Profile", exact: true});
+    await profile.click();
+    const dialog = page.getByRole("dialog", {name: "Profile"});
+    const theme = dialog.getByRole("combobox", {name: "Theme"});
+    const color = dialog.getByLabel("Theme color");
+    await theme.selectOption("custom");
+    await theme.focus();
+    await page.keyboard.press("Tab");
+    await expect(color).toBeFocused();
+    await expect(dialog.locator("button input")).toHaveCount(0);
+    await color.fill("#ffffff");
+    await expect(color).toHaveValue("#ffffff");
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("customColor")))
+      .toBe("#ffffff");
+    await page.reload();
+    await profile.click();
+    await expect(theme).toHaveValue("custom");
+    await expect(color).toHaveValue("#ffffff");
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          document.body.style.getPropertyValue("--color-primary-700")
+        )
+      )
+      .toMatch(/^#[0-9a-f]{6}$/);
+    await theme.selectOption("pink");
+    await expect(color).toHaveCount(0);
+    expect(
+      await page.evaluate(() =>
+        document.body.style.getPropertyValue("--color-primary-700")
+      )
+    ).toBe("");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", {name: "Log out", exact: true}).click();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("customColor")))
+      .toBeNull();
+    await expect(page.locator("body")).toHaveClass(/theme-blue/);
+  } finally {
+    await seed.ref.delete();
+  }
+});
+
+test("a failed rating keeps its half-heart selection and contact retries send only the message", async ({
+  page,
+  baseURL
+}) => {
+  await setup(page, baseURL);
+  const seed = await account();
+  try {
+    await page.goto("/");
+    await provider(page, seed.email);
+    await verifyProfile(page, seed);
+    await page.setViewportSize({width: 320, height: 568});
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.name));
+    const requests: Array<{authorized: boolean; data: unknown}> = [];
+    await page.route("**/api/sendEmail", (route) => {
+      const req = route.request();
+      requests.push({
+        authorized: /^Bearer .+/.test(req.headers().authorization ?? ""),
+        data: req.postDataJSON()
+      });
+      return route.fulfill({
+        status: requests.length === 1 ? 503 : 200,
+        json: {}
+      });
+    });
+    await page.getByRole("button", {name: "Feedback", exact: true}).click();
+    const dialog = page.getByRole("dialog", {name: "Feedback"});
+    const send = dialog.getByRole("button", {name: "Send feedback"});
+    await expect(send).toBeDisabled();
+    await expect(dialog.getByRole("radio")).toHaveCount(10);
+    const half = dialog.getByRole("radio", {name: /^2\.5 \//});
+    await half.check();
+    await half.press("ArrowRight");
+    await expect(dialog.getByRole("radio", {name: /^3 \//})).toBeChecked();
+    await page.keyboard.press("ArrowLeft");
+    await expect(half).toBeChecked();
+    const data = (await seed.ref.get()).data()!;
+    await seed.ref.delete();
+    await send.click();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+    await expect(half).toBeChecked();
+    await seed.ref.set(data);
+    await send.click();
+    const contact = page.getByRole("dialog", {name: /We are sorry/i});
+    await expect(
+      contact.getByRole("heading", {name: /We are sorry/i})
+    ).toBeVisible();
+    expect((await seed.ref.get()).get("rating")).toBe(2.5);
+    const submit = contact.getByRole("button", {name: "Send message"});
+    const message = contact.getByRole("textbox", {name: "Comments"});
+    await message.fill("   ");
+    await expect(submit).toBeDisabled();
+    await message.fill("  Reduce delay  ");
+    await submit.click();
+    await expect(contact.getByRole("alert")).toBeVisible();
+    await expect(message).toHaveValue("  Reduce delay  ");
+    await submit.click();
+    await expect(contact).toHaveCount(0);
+    expect(requests).toEqual(
+      Array(2).fill({authorized: true, data: {message: "Reduce delay"}})
+    );
+    await page.getByRole("button", {name: "Contact", exact: true}).click();
+    await expect(page.getByRole("textbox", {name: "Comments"})).toHaveValue("");
+    expect(errors).toEqual([]);
+  } finally {
+    await seed.ref.delete();
+  }
+});
+
+test("the previous footer saves the same rating without asking for contact on high scores", async ({
+  page,
+  baseURL
+}) => {
+  await setup(page, baseURL);
+  const seed = await account();
+  try {
+    await page.goto("/");
+    await provider(page, seed.email);
+    await verifyProfile(page, seed);
+    await page.goto("/legacy");
+    await page.getByRole("button", {name: "Feedback", exact: true}).click();
+    const dialog = page.getByRole("dialog", {name: "Feedback"});
+    await dialog.getByRole("radio", {name: /^5 \//}).check();
+    await dialog.getByRole("button", {name: "Send feedback"}).click();
+    await expect(dialog).toHaveCount(0);
+    expect((await seed.ref.get()).get("rating")).toBe(5);
+    await expect(page.getByRole("textbox", {name: "Comments"})).toHaveCount(0);
+  } finally {
+    await seed.ref.delete();
+  }
+});

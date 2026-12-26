@@ -1,5 +1,10 @@
-import {Dialog, DialogBackdrop, DialogPanel} from "@headlessui/react";
-import React, {useState} from "react";
+import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle
+} from "@headlessui/react";
+import {useEffect, useRef, useState} from "react";
 import {Trans, useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -16,28 +21,54 @@ export const FeedbackModal = ({
   onRequestContact
 }: FeedbackModalProps) => {
   const [rating, setRating] = useState(0);
-  const [loadingFeedback, setloadingFeedback] = useState(false);
-
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
   const {t} = useTranslation();
   const {gameUser} = useAuth();
 
-  const sendRating = async () => {
-    setloadingFeedback(true);
-    if (gameUser?.key) {
-      await updateUser(gameUser.key, {rating: rating});
-    }
+  const version = useRef(0);
+  useEffect(
+    () => () => {
+      version.current++;
+    },
+    []
+  );
+  const close = () => {
+    version.current++;
+    setSaving(false);
+    setRating(0);
+    setFailed(false);
+    onClose();
+  };
 
-    if (rating > 0 && rating < 3) {
-      setloadingFeedback(false);
+  const sendRating = async () => {
+    if (saving || !rating) return;
+    if (!gameUser?.key) {
+      setFailed(true);
+      return;
+    }
+    const request = ++version.current;
+    setSaving(true);
+    setFailed(false);
+    try {
+      await updateUser(gameUser.key, {rating});
+    } catch {
+      if (version.current === request) setFailed(true);
+      return;
+    } finally {
+      if (version.current === request) setSaving(false);
+    }
+    if (version.current !== request) return;
+    close();
+    if (rating < 3) {
       onRequestContact({
         title: t("We are sorry to hear that your experience was not the best"),
         text: t(
           "Tell us what we can improve. Your opinion will help us to offer you a better service."
         )
       });
-      handleOnClose();
     } else {
-      Swal.fire({
+      void Swal.fire({
         icon: "success",
         title: t("Thanks for your time!"),
         toast: true,
@@ -47,49 +78,47 @@ export const FeedbackModal = ({
         showConfirmButton: false,
         showCloseButton: true
       });
-      setloadingFeedback(false);
-      handleOnClose();
     }
   };
-
-  const handleOnClose = () => {
-    setRating(0);
-    onClose();
-  };
-
   return (
     <Dialog
       open={show}
-      className="relative z-10 focus:outline-none"
-      onClose={handleOnClose}
+      className="relative z-30 focus:outline-none"
+      onClose={close}
     >
-      <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
-      <div className="fixed inset-0 flex w-screen items-center justify-center dark:text-white">
-        <DialogPanel className="flex items-center content-center rounded-md mx-3 sm:mx-0 px-7 py-16 md:px-36 bg-primary-50 dark:bg-primary-600">
-          <div className="px-4 flex flex-col gap-3 md:gap-6">
-            <h2 className="text-3xl md:text-5xl text-center font-extrabold text-primary-700 dark:text-primary-200">
-              Feedback
-            </h2>
-            <h3 className="md:text-3xl text-center font-semibold text-primary-700 dark:text-primary-200">
-              <Trans
-                i18nKey="rateUs"
-                components={{1: <br key="rate-us-break" />}}
-              />
-            </h3>
-            <RatingStars
-              onSelect={setRating}
-              initialValue={rating > 0 ? rating : undefined}
+      <DialogBackdrop className="fixed inset-0 bg-black/40 backdrop-blur-sm" />
+      <div className="fixed inset-0 flex items-start overflow-y-auto overscroll-contain justify-center p-3 dark:text-white">
+        <DialogPanel className="my-auto w-full max-w-md min-w-0 p-4 sm:p-8 flex flex-col items-stretch gap-4 rounded-xl bg-primary-50 dark:bg-primary-600 text-primary-700 dark:text-primary-100">
+          <DialogTitle
+            as="h2"
+            className="text-3xl md:text-5xl text-center font-extrabold"
+          >
+            {t("Feedback")}
+          </DialogTitle>
+          <p className="md:text-xl text-center font-semibold">
+            <Trans
+              i18nKey="rateUs"
+              components={{1: <br key="rate-us-break" />}}
             />
-            <Button
-              className="p-1 md:p-2 text-primary-500 text-sm md:text-2xl font-semibold w-full mt-2"
-              disabled={!rating}
-              onClick={sendRating}
-              loading={loadingFeedback}
-              loadingText={t("Sending feedback...")}
-            >
-              {t("Send feedback")}
-            </Button>
-          </div>
+          </p>
+          <RatingStars value={rating} onSelect={setRating} disabled={saving} />
+          {failed && (
+            <p role="alert" className="text-center">
+              {t("Could not save your rating. Try again.")}
+            </p>
+          )}
+          <Button
+            className="p-2 text-sm md:text-2xl font-semibold w-full"
+            disabled={!rating || saving}
+            onClick={sendRating}
+            loading={saving}
+            loadingText={t("Sending feedback...")}
+          >
+            {t("Send feedback")}
+          </Button>
+          <button type="button" className="underline p-2" onClick={close}>
+            {saving ? t("Close") : t("Cancel")}
+          </button>
         </DialogPanel>
       </div>
     </Dialog>

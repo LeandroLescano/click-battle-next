@@ -3,6 +3,7 @@ import React from "react";
 import {useTranslation} from "react-i18next";
 
 import {moveModeFocus} from "components-new/gameModeKeyboard";
+import {useHydrated} from "hooks/useHydrated";
 import {HOME_MODE_SELECTION} from "lib/game/gameModes";
 
 type GameModeTabsProps = {
@@ -15,6 +16,7 @@ export const GameModeTabs = ({
   selectedGameMode
 }: GameModeTabsProps) => {
   const {t} = useTranslation();
+  const hydrated = useHydrated();
 
   return (
     <div
@@ -27,6 +29,7 @@ export const GameModeTabs = ({
 
         return (
           <button
+            disabled={!hydrated}
             id={`ranking-tab-${mode.gameMode}`}
             aria-controls="ranking-results"
             aria-selected={selected}

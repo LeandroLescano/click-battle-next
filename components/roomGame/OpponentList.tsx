@@ -55,14 +55,15 @@ const OpponentList = ({countPositions, localUserKey}: Props) => {
           >
             <div className="col text-start">{username}</div>
             {isHost && userKey && localUserKey !== userKey && (
-              <div
+              <button
+                type="button"
                 className="col-auto btn-kick"
                 onClick={() => {
                   kickUser(userKey || null);
                 }}
               >
                 {t("Kick")}
-              </div>
+              </button>
             )}
           </div>
         </div>

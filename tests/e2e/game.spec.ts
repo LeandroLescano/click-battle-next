@@ -619,9 +619,11 @@ test.describe("Game", () => {
     const roomName = uniqueRoomName("password-room");
     const roomID = await hostPage.createRoom({password: pwd, roomName});
 
-    await userPage
-      .getByRole("button", {name: new RegExp(roomName, "i")})
-      .click();
+    const card = userPage.getByRole("button", {
+      name: new RegExp(roomName, "i")
+    });
+    await expect(card).toHaveAccessibleName(/Password required/);
+    await card.click();
     await userPage.locator("#swal2-input").fill(pwd);
     await userPage.getByRole("button", {name: "Enter"}).click();
     await userPage.waitForURL(/\/game\//);

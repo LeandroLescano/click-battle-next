@@ -6,6 +6,6 @@
   "singleQuote": false,
   "trailingComma": "none",
   "semi": true,
-  "jsxBracketSameLine": false,
+  "bracketSameLine": false,
   "endOfLine": "auto"
 }
