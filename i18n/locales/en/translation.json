@@ -1,4 +1,13 @@
 {
+  "Share a link": "Share a link",
+  "Show QR code": "Show QR code",
+  "Scan to join": "Scan to join",
+  "QR code for this room": "QR code for this room",
+  "Point your camera at the code to enter this room.": "Point your camera at the code to enter this room.",
+  "Scan with your camera, then enter the room password.": "Scan with your camera, then enter the room password.",
+  "The link skips the password for 5 minutes.": "The link skips the password for 5 minutes.",
+  "Back to invitation": "Back to invitation",
+  "Could not load the QR code.": "Could not load the QR code.",
   "Password required": "Password required",
   "Feedback": "Feedback",
   "Could not save your rating. Try again.": "Could not save your rating. Try again.",

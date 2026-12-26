@@ -3,9 +3,7 @@
 import {GameMode, GameUser} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
 import {ReactNode, useState} from "react";
-import {useTranslation} from "react-i18next";
 
-import {Button} from "components-new/Button";
 import {GameHeader} from "components-new/GameHeader";
 import {Loading} from "components-new/Loading";
 import {LoginModalProps} from "components-new/LoginModal/types";
@@ -119,8 +117,6 @@ const getModeView = (mode?: GameMode | null) =>
 
 const RoomGameClientPage = () => {
   const [showSideBar, setShowSideBar] = useState(false);
-  const [showInvitePrompt, setShowInvitePrompt] = useState(true);
-  const {t} = useTranslation();
   const {isAuthenticated, loading: authLoading} = useAuth();
 
   const {
@@ -183,21 +179,6 @@ const RoomGameClientPage = () => {
                 }}
               />
             )}
-            <RoomInvitePrompt
-              game={currentGame}
-              onDismiss={() => setShowInvitePrompt(false)}
-              onInvite={handleInvite}
-              onOpenSettings={() => {
-                setShowInvitePrompt(false);
-                setShowSideBar(true);
-              }}
-              show={
-                showInvitePrompt &&
-                isHost &&
-                currentGame.status === "lobby" &&
-                currentGame.listUsers.length < 2
-              }
-            />
             <div className="room-stage flex flex-col gap-4 h-full shrink-0">
               <GameHeader
                 onOpenSettings={() => setShowSideBar(true)}
@@ -214,13 +195,13 @@ const RoomGameClientPage = () => {
                 localUser,
                 roomStats
               })}
-              <Button
-                variant="outlined"
-                className="room-invite text-xl md:text-2xl py-0.5 px-3 md:py-1 md:px-6 self-center md:self-end z-10"
-                onClick={handleInvite}
-              >
-                {t("Invite friends")}
-              </Button>
+              <RoomInvitePrompt
+                key={currentGame.key}
+                game={currentGame}
+                isHost={isHost}
+                onInvite={handleInvite}
+                onOpenSettings={() => setShowSideBar(true)}
+              />
             </div>
           </>
         )}

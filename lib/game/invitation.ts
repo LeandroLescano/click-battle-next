@@ -1,11 +1,26 @@
 const INVITE_WINDOW_MS = 5 * 60 * 1000;
 
+function roomUrl({origin, pathname}: Pick<Location, "pathname" | "origin">) {
+  const url = new URL(origin);
+  url.pathname = pathname;
+  return url;
+}
+
+// Only a route and fixed attribution. A QR may stay on screen indefinitely.
+export function createQrInvitationUrl(
+  location: Pick<Location, "pathname" | "origin">
+) {
+  const url = roomUrl(location);
+  url.searchParams.set("via", "qr");
+  return url.href;
+}
+
 export function createInvitationUrl(
   location: Pick<Location, "pathname" | "origin">,
   password?: string | null,
   now = Date.now()
 ) {
-  const url = new URL(location.pathname, location.origin);
+  const url = roomUrl(location);
   url.searchParams.set("invite", String(now + INVITE_WINDOW_MS));
   // The fragment is consumed in the browser. Do not put a credential into
   // HTTP request targets, access logs or referrers on newly shared links.
@@ -18,6 +33,7 @@ export function readInvitationPassword(
   fragment: string,
   now = Date.now()
 ) {
+  if (query.get("via") === "qr") return null;
   const until = query.get("invite");
   if (until !== null) {
     const expiry = Number(until);

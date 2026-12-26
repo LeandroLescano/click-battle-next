@@ -1,4 +1,13 @@
 {
+  "Share a link": "Compartir enlace",
+  "Show QR code": "Mostrar QR",
+  "Scan to join": "Escaneá para entrar",
+  "QR code for this room": "Código QR de esta sala",
+  "Point your camera at the code to enter this room.": "Apuntá la cámara al código para entrar a esta sala.",
+  "Scan with your camera, then enter the room password.": "Escaneá con la cámara e ingresá la contraseña de la sala.",
+  "The link skips the password for 5 minutes.": "El enlace permite entrar sin clave por 5 minutos.",
+  "Back to invitation": "Volver a la invitación",
+  "Could not load the QR code.": "No se pudo cargar el QR.",
   "Password required": "Requiere contraseña",
   "Feedback": "Opinión",
   "Could not save your rating. Try again.": "No pudimos guardar tu valoración. Volvé a intentarlo.",

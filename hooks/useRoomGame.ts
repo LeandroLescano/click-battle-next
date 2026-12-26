@@ -403,6 +403,8 @@ export const useRoomGame = (): UseRoomGameReturn => {
             readInvitationPassword(query, window.location.hash, getServerNow())
           );
 
+          if (parsedIsHost && query.get("via") === "qr")
+            router.replace("/game/" + gameID);
           if (!action.showPasswordPrompt) dismissPasswordPrompt();
           if (action.redirect) {
             router.push(action.redirect);
@@ -446,6 +448,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
             if (
               query.has("pwd") ||
               query.has("invite") ||
+              query.get("via") === "qr" ||
               window.location.hash.startsWith("#pwd=")
             ) {
               router.replace(`/game/${gameID}`);
@@ -530,7 +533,8 @@ export const useRoomGame = (): UseRoomGameReturn => {
       }
 
       joiningRoomRef.current = joinKey;
-      const viaInvite = query.has("invite");
+      const viaQr = query.get("via") === "qr";
+      const viaInvite = viaQr || query.has("invite");
       const refUser = ref(db, `games/${game.key}/listUsers/${gUser.uid}`);
       void set(refUser, {
         clicks: 0,
@@ -541,6 +545,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
         .then(() => {
           trackEvent("room_joined", {
             viaInvite,
+            ...(viaQr ? {method: "qr"} : {}),
             gameMode: game.gameMode ?? DEFAULT_GAME_MODE,
             withPassword: Boolean(game.settings.password)
           });

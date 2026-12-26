@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   createInvitationUrl,
+  createQrInvitationUrl,
   modernRoomPath,
   readInvitationPassword
 } from "../../lib/game/invitation.ts";
@@ -50,4 +51,19 @@ test("an old link forwards the original expiry without repeating credentials in 
   old.hash = "#pwd=new";
   assert.equal(modernRoomPath("test", old), "/game/test?invite=100#pwd=new");
   assert.equal(modernRoomPath("other", {search: "", hash: ""}), "/game/other");
+});
+
+test("a QR contains only a same-origin room path and cannot carry password access", () => {
+  const url = new URL(
+    "https://example.org/game/safe?pwd=secret&invite=1899999999999&utm_id=private#pwd=secret"
+  );
+  assert.equal(
+    createQrInvitationUrl(url),
+    "https://example.org/game/safe?via=qr"
+  );
+  url.searchParams.set("via", "qr");
+  assert.equal(readInvitationPassword(url.searchParams, url.hash, 0), null);
+  url.pathname = "//example.net/game/abc";
+  for (const link of [createQrInvitationUrl(url), createInvitationUrl(url)])
+    assert.equal(new URL(link).origin, url.origin);
 });
