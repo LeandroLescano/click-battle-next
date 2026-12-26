@@ -29,7 +29,9 @@ test("reloading a completed Classic round keeps the winner and rematch without r
   await expect(visitor.locator(winner)).toHaveText("guestuser1");
   await expect(visitor.locator("#result")).toHaveText(/1st place/i);
   expect(
-    (await readAnalytics(host)).filter((e) => e.name === "game_finish")
+    (await readAnalytics(host)).filter(
+      (e) => e.name === "game_finish" || e.name === "room_ready"
+    )
   ).toHaveLength(0);
   await expect
     .poll(() => hostPage.getRoomHistory(id))
@@ -38,5 +40,26 @@ test("reloading a completed Classic round keeps the winner and rematch without r
   await expect
     .poll(async () => (await hostPage.getRoom(id))?.status)
     .toBe("countdown");
+  await hostPage.removeRoom(id);
+});
+
+test("a host reload before a second player records readiness without timing a partial wait", async ({
+  hostPage,
+  userPage
+}) => {
+  const roomName = "interrupted-" + Date.now().toString(36);
+  const host = hostPage.page;
+  await observeAnalytics(host);
+  const id = await hostPage.createRoom({roomName});
+  await host.reload();
+  await expect(host.getByRole("button", {name: "Start!"})).toBeDisabled();
+  await userPage.openRoomByName(roomName);
+  await expect(host.getByRole("button", {name: "Start!"})).toBeEnabled();
+  const events = (await readAnalytics(host)).filter(
+    (e) => e.name === "room_ready"
+  );
+  expect(events).toHaveLength(1);
+  expect(events[0].params).not.toHaveProperty("wait_seconds");
+  expect(events[0].params).not.toHaveProperty("within_two_minutes");
   await hostPage.removeRoom(id);
 });

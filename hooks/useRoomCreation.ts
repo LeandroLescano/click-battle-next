@@ -9,6 +9,7 @@ import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {useRoomCapacity} from "hooks/useRoomSettings";
 import {Room} from "interfaces";
+import {roomWait} from "lib/analytics/roomWait";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {buildInitialHostLease} from "lib/game/hostLease";
 import {getHostSession} from "lib/game/hostSession";
@@ -67,6 +68,7 @@ export function useRoomCreation() {
         listUsers: {[user.uid]: {username, clicks: 0, rol: "owner"}},
         hostLease: buildInitialHostLease(user.uid, sessionId)
       });
+      roomWait.created(key);
       trackEvent("create_room", {
         action: "create_room",
         withCustomName: Boolean(room.name?.trim()),

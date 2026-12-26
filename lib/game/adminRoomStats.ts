@@ -1,4 +1,5 @@
 import type {RoomStats} from "../../interfaces/RoomStats.ts";
+import {withinTwoMinutes} from "../analytics/roomWait.ts";
 
 import {
   formatDateInput,
@@ -8,7 +9,7 @@ import {
 
 type Sample = Pick<
   RoomStats,
-  "created" | "removed" | "hasRecordedExit" | "gamesPlayed"
+  "created" | "removed" | "hasRecordedExit" | "gamesPlayed" | "firstRivalMs"
 >;
 const bucket = () => ({
   rooms: 0,
@@ -23,9 +24,16 @@ export function summarizeRooms(rooms: Sample[], period: RoomPeriod | null) {
   const dates = periodDates(period);
   const days = new Map(dates.map((key) => [key, bucket()]));
   const total = bucket();
+  const waits: number[] = [];
   let exits = 0;
   let durationMs = 0;
   for (const room of rooms) {
+    if (
+      typeof room.firstRivalMs === "number" &&
+      Number.isSafeInteger(room.firstRivalMs) &&
+      room.firstRivalMs >= 0
+    )
+      waits.push(room.firstRivalMs);
     const key = formatDateInput(room.created);
     const day = days.get(key) ?? bucket();
     days.set(key, day);
@@ -58,7 +66,17 @@ export function summarizeRooms(rooms: Sample[], period: RoomPeriod | null) {
       playerAverage: day.counted ? day.players / day.counted : null
     };
   });
+  waits.sort((a, b) => a - b);
+  const mid = Math.floor(waits.length / 2);
+  const medianMs = waits.length
+    ? (waits[mid] + waits[Math.floor((waits.length - 1) / 2)]) / 2
+    : null;
+  const matched = waits.filter(withinTwoMinutes).length;
   return {
+    timed: waits.length,
+    matched,
+    medianMs,
+    matchedRate: waits.length ? matched / waits.length : null,
     ...total,
     daily,
     exits,

@@ -23,6 +23,7 @@ import {useNewPlayerAlert} from "hooks/newPlayerAlert";
 import {Game} from "interfaces";
 import {UseRoomGameReturn} from "interfaces/RoomGame";
 import {RoomStats} from "interfaces/RoomStats";
+import {roomWait, waitParameters} from "lib/analytics/roomWait";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {
   bootstrapLegacyHostLease,
@@ -390,10 +391,15 @@ export const useRoomGame = (): UseRoomGameReturn => {
             readyRoomRef.current !== gameID
           ) {
             readyRoomRef.current = gameID;
-            trackEvent("room_ready", {
-              gameMode: nextGame.gameMode ?? DEFAULT_GAME_MODE,
-              users: listUsers.length
-            });
+            const {send, firstRivalMs} = roomWait.ready(gameID);
+            if (firstRivalMs !== undefined)
+              roomStats.current.firstRivalMs = firstRivalMs;
+            if (send)
+              trackEvent("room_ready", {
+                ...waitParameters(firstRivalMs),
+                gameMode: nextGame.gameMode ?? DEFAULT_GAME_MODE,
+                users: listUsers.length
+              });
           }
 
           const action = determineJoinAction(

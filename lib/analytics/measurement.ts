@@ -82,6 +82,8 @@ const allowed = new Set([
   "users",
   "validReactions",
   "viaInvite",
+  "wait_seconds",
+  "within_two_minutes",
   "withCustomName",
   "withPassword"
 ]);
@@ -94,7 +96,11 @@ export function measurementParams(
     if (!allowed.has(key)) continue;
     if (typeof value === "boolean") clean[key] = Number(value);
     if (typeof value === "number" && Number.isFinite(value)) clean[key] = value;
-    if (typeof value === "string" && key !== "users") clean[key] = value;
+    if (
+      typeof value === "string" &&
+      !["users", "wait_seconds", "within_two_minutes"].includes(key)
+    )
+      clean[key] = value;
   }
   return clean;
 }

@@ -550,8 +550,8 @@ const AdminClientPage = ({uid}: {uid: string}) => {
               </h1>
               <p className="mt-2 text-base text-primary-500/80 dark:text-primary-100/70 md:text-xl">
                 Rooms are grouped by the day they were created in your local
-                time. Only saved rooms appear here. Durations require a recorded
-                exit.
+                time. Rooms closed in the first 30 seconds without a game may be
+                missing. Durations require a recorded exit.
               </p>
             </div>
 
@@ -749,6 +749,32 @@ const AdminClientPage = ({uid}: {uid: string}) => {
               />
             </section>
 
+            <section
+              aria-labelledby="wait-title"
+              className="space-y-2 rounded-lg border border-primary-300/60 bg-primary-100/80 p-4 dark:bg-primary-700/70"
+            >
+              <h2 id="wait-title" className="text-2xl font-bold">
+                Time to first opponent
+              </h2>
+              <p className="text-xl font-semibold">
+                {summary.timed ? (
+                  <>
+                    <strong>{formatRate(summary.matchedRate)}</strong> within
+                    two minutes ({summary.matched} of {summary.timed} timed
+                    rooms). Median wait{" "}
+                    {formatMetric((summary.medianMs ?? 0) / 1000)} s.
+                  </>
+                ) : (
+                  "No timed arrivals for this period."
+                )}
+              </p>
+              <p>
+                Measured in {summary.timed} of {summary.rooms} saved rooms, from
+                creation to the host seeing a second player. Excludes old rooms,
+                waits interrupted by reload and rooms without a recorded
+                arrival.
+              </p>
+            </section>
             <section className="grid gap-4 xl:grid-cols-2">
               <ChartPanel
                 icon="chart"

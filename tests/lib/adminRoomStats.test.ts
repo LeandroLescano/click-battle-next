@@ -141,3 +141,25 @@ test("wide history is sparse with chronological labels and no duplicate dates", 
     [2, 1]
   );
 });
+test("the two-minute rate uses timed arrivals only, including a true zero and excluding old or corrupt rows", () => {
+  const data = summarizeRooms(
+    [
+      room(26, [2]),
+      ...[-1, NaN, 0, 1000, 120000, 120001].map((firstRivalMs) => ({
+        ...room(26, [2]),
+        firstRivalMs
+      }))
+    ],
+    week
+  );
+  assert.equal(data.rooms, 7);
+  assert.equal(data.timed, 4);
+  assert.equal(data.matched, 3);
+  assert.equal(data.matchedRate, 0.75);
+  assert.equal(data.medianMs, 60500);
+  assert.equal(summarizeRooms([room(26, [])], week).matchedRate, null);
+  assert.equal(
+    summarizeRooms([{...room(26, [2]), firstRivalMs: 0}], week).medianMs,
+    0
+  );
+});

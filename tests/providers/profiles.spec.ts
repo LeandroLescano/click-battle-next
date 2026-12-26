@@ -353,7 +353,12 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
       name: "Fixture " + index,
       owner: "Local",
       created: stamp,
-      ...(index !== 0 ? {removed: new Date(stamp.getTime() + 30000)} : {}),
+      ...(index !== 0
+        ? {
+            removed: new Date(stamp.getTime() + 30000),
+            firstRivalMs: index === 1 ? 5000 : 121000
+          }
+        : {}),
       maxUsersConnected: 3,
       withPassword: false,
       gamesPlayed: counts.map((numberOfUsers) => ({
@@ -402,6 +407,11 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     );
     await expect(metrics).toContainText("50%");
     await expect(metrics).toContainText("2 exits measured, 1 unconfirmed");
+    await expect(
+      page.getByRole("region", {name: "Time to first opponent"})
+    ).toContainText(
+      "50% within two minutes (1 of 2 timed rooms). Median wait 63 s."
+    );
     await expect(metrics).toContainText("0.5 min");
     await expect(
       page.getByRole("row").filter({hasText: "Fixture"})
@@ -421,6 +431,9 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     );
     await expect(metrics).toContainText("0 of 0 saved rooms finished a game");
     await expect(page.getByText("No rooms match this range.")).toBeVisible();
+    await expect(
+      page.getByText("No timed arrivals for this period.")
+    ).toBeVisible();
     await page.getByRole("button", {name: "28 days"}).click();
     await expect(page).not.toHaveURL(/2036/);
     await page.goto("/admin?start=2036-02-30");

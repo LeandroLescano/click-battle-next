@@ -8,6 +8,7 @@ export interface RoomStats {
   hasRecordedExit?: boolean;
   closedReason?: "host-left" | "unknown";
   durationSeconds?: number;
+  firstRivalMs?: number;
   firstGameStartedAt?: Date;
   hadAnyGame?: boolean;
   lastGameFinishedAt?: Date;

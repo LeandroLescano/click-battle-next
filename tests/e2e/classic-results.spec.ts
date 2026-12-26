@@ -42,7 +42,16 @@ test("a host that misses zero closes the round once and can play again", async (
     .poll(() => hostPage.getRoomHistory(id))
     .toMatchObject({roundsPlayed: 2, hadAnyGame: true});
   const events = await readAnalytics(host);
-  expect(events.filter((e) => e.name === "room_ready")).toHaveLength(1);
+  const ready = events.filter((e) => e.name === "room_ready");
+  expect(ready).toHaveLength(1);
+  expect(ready[0].params.wait_seconds).toEqual(expect.any(Number));
+  expect(ready[0].params.within_two_minutes).toBe(1);
+  expect(JSON.stringify(events)).not.toContain(id);
+  await expect
+    .poll(() => hostPage.getRoomHistory(id))
+    .toMatchObject({
+      firstRivalMs: Math.round(Number(ready[0].params.wait_seconds) * 1000)
+    });
   expect(
     events.filter((e) => e.name === "start_game").map((e) => e.params.isRematch)
   ).toEqual([0, 1]);
