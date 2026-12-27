@@ -93,7 +93,12 @@ test("equal Classic scores agree on the trophy, local positions and the saved wi
   const winner = (
     await host.locator("#result-container h2 b").innerText()
   ).trim();
-  expect(["guesthost1", "guestuser1"]).toContain(winner);
+  const players = Object.entries((await hostPage.getRoom(id))?.listUsers ?? {});
+  expect(players).toHaveLength(2);
+  const firstKey = players.map(([id]) => id).sort()[0];
+  expect(winner).toBe(players.find(([id]) => id === firstKey)?.[1].username);
+  for (const screen of [host, visitor])
+    await expect(screen.getByText("Tie broken by player ID")).toBeVisible();
   await expect(visitor.locator("#result-container h2 b")).toHaveText(winner);
   const hostWon = winner === "guesthost1";
   await expect(host.locator("#result")).toHaveText(

@@ -2,7 +2,10 @@ import {Timestamp} from "firebase/firestore";
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {mergeMaxScores} from "../../lib/game/compatMaxScores.ts";
+import {
+  compareClassicScores,
+  mergeMaxScores
+} from "../../lib/game/compatMaxScores.ts";
 
 const score = (time: number, clicks: number) => ({
   time,
@@ -27,4 +30,20 @@ test("bad historical records cannot poison a valid duration in the ranking", () 
   assert.deepEqual(mergeMaxScores([score(0, 12), score(5, Infinity), best]), [
     best
   ]);
+});
+
+test("Classic ties are ordered identically on web and mobile even for repeated names", () => {
+  const rows = [
+    {key: "a", username: "Kim", clicks: 1},
+    {key: "Z", username: "Kim", clicks: 1},
+    {key: "1", username: "Kim"},
+    {key: "2", username: "Kim", clicks: 2},
+    {username: "Old", clicks: 1}
+  ];
+  for (const snapshot of [rows, [...rows].reverse()]) {
+    assert.deepEqual(
+      [...snapshot].sort(compareClassicScores).map((row) => row.key),
+      ["2", "Z", "a", undefined, "1"]
+    );
+  }
 });

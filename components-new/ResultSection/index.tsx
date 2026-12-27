@@ -70,6 +70,14 @@ const ResultSection = () => {
             tabIndex={0}
             className="result-list flex flex-col gap-6 items-center pt-1 min-h-0 overflow-y-auto pl-1 md:pl-0"
           >
+            {finalResults &&
+              finalResults.results.length > 1 &&
+              (finalResults.results[0].clicks ?? 0) ===
+                (finalResults.results[1].clicks ?? 0) && (
+                <p className="text-sm md:text-base">
+                  {t("Tie broken by player ID")}
+                </p>
+              )}
             {finalResults?.results.map((user, i) => {
               if (i === 0) return null;
 

@@ -6,6 +6,7 @@ import Swal from "sweetalert2";
 
 import {RoomLeaderboard} from "components-new/RoomLeaderboard";
 import {useGame} from "contexts/GameContext";
+import {compareClassicScores} from "lib/game/compatMaxScores";
 
 interface OpponentSectionProps {
   localUserKey: string;
@@ -18,7 +19,7 @@ function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
   const db = getDatabase();
 
   const sortedUsers = useMemo(
-    () => [...game.listUsers].sort((a, b) => (b.clicks || 0) - (a.clicks || 0)),
+    () => [...game.listUsers].sort(compareClassicScores),
     [game.listUsers]
   );
 

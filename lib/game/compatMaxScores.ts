@@ -1,4 +1,4 @@
-import type {MaxScore} from "@leandrolescano/click-battle-core";
+import type {GameUser, MaxScore} from "@leandrolescano/click-battle-core";
 
 // The registry version (1.3.0) lacks this export. Keep this compatibility
 // copy of core/src/ranking.ts until both consumers can use the next release.
@@ -28,4 +28,18 @@ export function mergeMaxScores(
     }
   }
   return [...best.values()];
+}
+
+/** The two Firebase SDKs can enumerate identical scores in different orders.
+ * Compare IDs by code unit, independent of device locale or display name.
+ * Within a tie, preserve the old order for rows without an ID, after keyed rows. */
+export function compareClassicScores(
+  left: Pick<GameUser, "key" | "clicks">,
+  right: Pick<GameUser, "key" | "clicks">
+): number {
+  const difference = (right.clicks ?? 0) - (left.clicks ?? 0);
+  if (difference) return difference;
+  if (!left.key) return right.key ? 1 : 0;
+  if (!right.key) return -1;
+  return left.key < right.key ? -1 : left.key === right.key ? 0 : 1;
 }

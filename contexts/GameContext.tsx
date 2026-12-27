@@ -13,6 +13,7 @@ import {useTranslation} from "react-i18next";
 
 import {FinalResults, Game} from "interfaces";
 import {readDisplay, saveDisplay} from "lib/game/classicDisplay";
+import {compareClassicScores} from "lib/game/compatMaxScores";
 import {getSuffixPosition} from "utils/string";
 
 interface GameContextState {
@@ -101,12 +102,8 @@ function useGameProvider(): GameContextState {
     (restoreOnly = false) => {
       const round = [game.key, game.startTime, localUser.key].join(":");
       const stored = restoreOnly ? readDisplay(round) : undefined;
-      // The server snapshot order breaks ties, even when all scores are zero.
       const results: GameUser[] =
-        stored?.results ??
-        [...game.listUsers].sort(
-          (left, right) => (right.clicks ?? 0) - (left.clicks ?? 0)
-        );
+        stored?.results ?? [...game.listUsers].sort(compareClassicScores);
       const localPosition =
         stored?.localPosition ??
         results.findIndex((user) => user.key === localUser.key) + 1;
