@@ -39,7 +39,7 @@ export const PlayOnlineGuide = () => {
           <ButtonLink
             href="/"
             variant="outlined"
-            className="inline-flex min-h-9 items-center gap-1 px-2.5 py-0.5 text-sm md:gap-2 md:px-5 md:py-1 md:text-2xl"
+            className="inline-flex min-h-11 items-center gap-1 px-2.5 py-0.5 text-lg md:gap-2 md:px-5 md:py-1 md:text-2xl"
           >
             <LeftArrow />
             {t("Go Back!")}
@@ -49,13 +49,13 @@ export const PlayOnlineGuide = () => {
 
         <section className="flex w-full max-w-[72rem] flex-col gap-8">
           <div className="flex flex-col gap-4 border-b border-primary-300/80 pb-6 md:pb-8">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-500 dark:text-primary-200 md:text-lg">
+            <p className="text-base font-bold uppercase tracking-[0.18em] text-primary-500 dark:text-primary-200 md:text-lg">
               {t("How to play")}
             </p>
             <h1 className="max-w-[56rem] text-4xl font-bold leading-[0.95] text-primary-600 dark:text-primary-100 md:text-6xl">
               {t("How to start a Click Battle")}
             </h1>
-            <p className="max-w-[52rem] text-base font-semibold text-primary-600 dark:text-primary-100 md:text-2xl">
+            <p className="max-w-[52rem] text-xl font-semibold text-primary-600 dark:text-primary-100 md:text-2xl">
               {t(
                 "Open the lobby, create a room or join one, invite your players, and start as soon as everyone is ready."
               )}
@@ -63,21 +63,21 @@ export const PlayOnlineGuide = () => {
             <div className="flex flex-wrap gap-3 pt-2">
               <ButtonLink
                 href="/"
-                className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
+                className="min-h-11 px-3 py-2 text-lg uppercase md:px-6 md:text-xl"
               >
                 {t("Open lobby")}
               </ButtonLink>
               <ButtonLink
                 href="/ranking"
                 variant="outlined"
-                className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
+                className="min-h-11 px-3 py-2 text-lg uppercase md:px-6 md:text-xl"
               >
                 {t("View ranking")}
               </ButtonLink>
               <ButtonLink
                 href="/click-speed-test"
                 variant="outlined"
-                className="px-4 py-2 text-sm uppercase md:px-6 md:text-xl"
+                className="min-h-11 px-3 py-2 text-lg uppercase md:px-6 md:text-xl"
               >
                 {t("Try the Click Speed Test")}
               </ButtonLink>
@@ -97,7 +97,7 @@ export const PlayOnlineGuide = () => {
                   <h2 className="text-2xl font-bold text-primary-600 dark:text-primary-100 md:text-4xl">
                     {t(section.title)}
                   </h2>
-                  <p className="max-w-[50rem] text-sm font-semibold text-primary-600 dark:text-primary-100 md:text-2xl">
+                  <p className="max-w-[50rem] text-xl font-medium text-primary-600 dark:text-primary-100 md:text-2xl">
                     {t(section.body)}
                   </p>
                 </div>

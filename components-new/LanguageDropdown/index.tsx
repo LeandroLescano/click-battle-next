@@ -89,7 +89,7 @@ export const LanguageDropdown = () => {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
-        className="language-menu inline-flex justify-between items-center w-full h-9 md:h-12 rounded-md shadow-sm uppercase text-xs md:text-2xl leading-none font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
+        className="language-menu inline-flex justify-between items-center w-full h-11 md:h-12 rounded-md shadow-sm uppercase text-base md:text-2xl leading-none font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
         id={triggerId}
         aria-label={`${t("Language")}, ${names[current]}`}
       >
@@ -126,7 +126,7 @@ export const LanguageDropdown = () => {
               lang={language === "pr" ? "pt" : language}
               className={`${
                 current === language ? "font-bold" : ""
-              } flex min-h-10 items-center w-full px-4 py-2 text-base text-gray-700 focus:bg-primary-100 hover:bg-primary-100`}
+              } flex min-h-11 items-center w-full px-4 py-2 text-lg text-gray-700 focus:bg-primary-100 hover:bg-primary-100`}
               onClick={() => {
                 close();
                 void i18n.changeLanguage(language);

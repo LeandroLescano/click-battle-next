@@ -19,7 +19,7 @@ test.describe("Home mode selection", () => {
     await expect(speedBattle).toHaveAttribute("aria-checked", "true");
     await expect(timer).toBeVisible();
 
-    await reactionBattle.click({force: true});
+    await reactionBattle.click();
     await expect(reactionBattle).toHaveAttribute("aria-checked", "true");
     await expect(speedBattle).toHaveAttribute("aria-checked", "false");
     await expect(timer).toBeHidden();
@@ -56,7 +56,8 @@ test.describe("Home mode selection", () => {
     expect(reactionBox!.x).toBeGreaterThan(speedBox!.x);
     expect(Math.abs(maxUsersBox!.y - timerBox!.y)).toBeLessThan(8);
 
-    await reactionBattle.click({force: true});
+    await reactionBattle.click();
+    await expect(reactionBattle).toBeChecked();
 
     const noTimerNotice = page.getByTestId("reaction-no-timer");
     await expect(noTimerNotice).toBeVisible();
@@ -95,7 +96,7 @@ test.describe("Home mode selection", () => {
     ]);
     await page.goto("/");
 
-    await page.getByTestId("home-mode-reaction").click({force: true});
+    await page.getByTestId("home-mode-reaction").click();
 
     const noTimerNotice = page.getByTestId("reaction-no-timer");
     await expect(noTimerNotice.locator("span").first()).toHaveText(

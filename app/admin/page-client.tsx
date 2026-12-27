@@ -33,6 +33,8 @@ import {summarizeRooms} from "lib/game/adminRoomStats";
 import {DEFAULT_GAME_MODE, getGameModeLabelKey} from "lib/game/gameModes";
 import {getRoomGameModeBreakdown} from "lib/game/roomGameModes";
 
+import {handjetFont} from "../fonts";
+
 import {MetricIcon, MetricSymbol} from "./MetricIcon";
 import {useRoomAnalytics} from "./useRoomAnalytics";
 
@@ -65,6 +67,7 @@ const gradientFilter = (
   return gradientBg;
 };
 
+const chartFont = {family: handjetFont.style.fontFamily, size: 17};
 const chartTextColor = "rgba(200, 214, 250, 0.9)";
 const chartMutedColor = "rgba(200, 214, 250, 0.55)";
 const chartGridColor = "rgba(200, 214, 250, 0.14)";
@@ -81,10 +84,13 @@ const commonLineOpts = (): ChartOptions<"line"> => ({
         boxHeight: 8,
         boxWidth: 8,
         color: chartTextColor,
-        font: {family: "Handjet, system-ui, sans-serif", size: 15}
+        font: chartFont
       }
     },
     tooltip: {
+      bodyFont: chartFont,
+      titleFont: chartFont,
+      footerFont: chartFont,
       backgroundColor: "rgba(25, 25, 25, 0.92)",
       borderColor: "rgba(200, 214, 250, 0.35)",
       borderWidth: 1,
@@ -99,12 +105,12 @@ const commonLineOpts = (): ChartOptions<"line"> => ({
   scales: {
     x: {
       grid: {color: chartGridColor},
-      ticks: {color: chartMutedColor}
+      ticks: {color: chartMutedColor, font: chartFont}
     },
     y: {
       beginAtZero: true,
       grid: {color: chartGridColor},
-      ticks: {color: chartMutedColor}
+      ticks: {color: chartMutedColor, font: chartFont}
     }
   }
 });
@@ -119,10 +125,13 @@ const commonBarOpts = (stacked = false): ChartOptions<"bar"> => ({
         boxHeight: 8,
         boxWidth: 8,
         color: chartTextColor,
-        font: {family: "Handjet, system-ui, sans-serif", size: 15}
+        font: chartFont
       }
     },
     tooltip: {
+      bodyFont: chartFont,
+      titleFont: chartFont,
+      footerFont: chartFont,
       backgroundColor: "rgba(25, 25, 25, 0.92)",
       borderColor: "rgba(200, 214, 250, 0.35)",
       borderWidth: 1,
@@ -138,13 +147,13 @@ const commonBarOpts = (stacked = false): ChartOptions<"bar"> => ({
     x: {
       grid: {display: false},
       stacked,
-      ticks: {color: chartMutedColor}
+      ticks: {color: chartMutedColor, font: chartFont}
     },
     y: {
       beginAtZero: true,
       grid: {color: chartGridColor},
       stacked,
-      ticks: {color: chartMutedColor}
+      ticks: {color: chartMutedColor, font: chartFont}
     }
   }
 });
@@ -171,10 +180,13 @@ const commonDoughnutOpts = (): ChartOptions<"doughnut"> => ({
         boxHeight: 8,
         boxWidth: 8,
         color: chartTextColor,
-        font: {family: "Handjet, system-ui, sans-serif", size: 15}
+        font: chartFont
       }
     },
     tooltip: {
+      bodyFont: chartFont,
+      titleFont: chartFont,
+      footerFont: chartFont,
       backgroundColor: "rgba(25, 25, 25, 0.92)",
       borderColor: "rgba(200, 214, 250, 0.35)",
       borderWidth: 1,
@@ -908,8 +920,8 @@ const AdminClientPage = ({uid}: {uid: string}) => {
               </div>
 
               <div className="max-h-[620px] overflow-auto">
-                <table className="w-full min-w-[980px] table-fixed text-left font-sans text-sm leading-5 text-primary-700 dark:text-primary-50">
-                  <thead className="sticky top-0 z-10 border-b border-primary-300/35 bg-primary-200 text-xs font-semibold uppercase text-primary-500 shadow-sm dark:border-primary-200/35 dark:bg-[#24242b] dark:text-primary-100">
+                <table className="w-full min-w-[980px] table-fixed text-left font-handjet text-lg leading-6 text-primary-700 dark:text-primary-50">
+                  <thead className="sticky top-0 z-10 border-b border-primary-300/35 bg-primary-200 text-base font-semibold uppercase text-primary-500 shadow-sm dark:border-primary-200/35 dark:bg-[#24242b] dark:text-primary-100">
                     <tr>
                       <th className="w-[20%] px-4 py-3" scope="col">
                         Name

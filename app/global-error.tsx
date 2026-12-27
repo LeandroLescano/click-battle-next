@@ -2,6 +2,8 @@
 
 import {useEffect, useState} from "react";
 
+import {handjetFont} from "./fonts";
+
 // This boundary replaces the root layout, so it must work even when the
 // dictionaries, providers, global styles or router could not be loaded.
 const messages = {
@@ -32,7 +34,8 @@ export default function GlobalError({
         style={{
           background: "#101c35",
           color: "#fff",
-          fontFamily: "system-ui,sans-serif",
+          fontFamily: handjetFont.style.fontFamily,
+          fontSize: "1.25rem",
           margin: 0
         }}
       >

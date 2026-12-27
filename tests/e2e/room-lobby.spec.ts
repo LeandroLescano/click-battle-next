@@ -30,7 +30,7 @@ test.describe("Room lobby", () => {
   }) => {
     await hostPage.page.goto("/");
     const reactionMode = hostPage.page.getByTestId("home-mode-reaction");
-    await reactionMode.click({force: true});
+    await reactionMode.click();
     await expect(reactionMode).toHaveAttribute("aria-checked", "true");
     const createButton = hostPage.page.getByRole("button", {
       name: "Create game"

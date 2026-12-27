@@ -1,6 +1,5 @@
 import {getApp, getApps, initializeApp} from "firebase/app";
 import type {Metadata, Viewport} from "next";
-import localFont from "next/font/local";
 import React, {ReactNode} from "react";
 
 import {SessionBoundary} from "contexts/SessionBoundary";
@@ -10,6 +9,7 @@ import {detectLanguage} from "i18n/server";
 import {createRootMetadata} from "lib/seo/metadata";
 import {firebaseConfig} from "resources/config";
 
+import {handjetFont, tinyFont} from "./fonts";
 import "./tailwind.scss";
 
 if (!getApps().length) {
@@ -32,15 +32,6 @@ export async function generateMetadata(): Promise<Metadata> {
   return createRootMetadata();
 }
 
-const tinyFont = localFont({
-  src: "../public/fonts/Tiny5-Regular.woff2",
-  variable: "--font-tiny5"
-});
-const handjetFont = localFont({
-  src: "../public/fonts/Handjet.woff2",
-  variable: "--font-handjet"
-});
-
 export default async function Layout({children}: Props) {
   const lng = await detectLanguage();
 
@@ -49,7 +40,7 @@ export default async function Layout({children}: Props) {
       <html
         lang={lng === "pr" ? "pt" : lng}
         dir="ltr"
-        className={`${tinyFont.variable} ${handjetFont.className}`}
+        className={`${tinyFont.variable} ${handjetFont.variable} ${handjetFont.className}`}
       >
         <head>
           <script

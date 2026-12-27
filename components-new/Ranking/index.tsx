@@ -40,7 +40,7 @@ export const Ranking = ({rankings}: RankingProps) => {
           <ButtonLink
             href="/"
             variant="outlined"
-            className="inline-flex min-h-9 items-center gap-1 px-2.5 py-0.5 text-sm md:gap-2 md:px-5 md:py-1 md:text-2xl"
+            className="inline-flex min-h-11 items-center gap-1 px-2.5 py-0.5 text-lg md:gap-2 md:px-5 md:py-1 md:text-2xl"
           >
             <LeftArrow />
             {t("Go Back!")}
@@ -59,7 +59,7 @@ export const Ranking = ({rankings}: RankingProps) => {
               {t("Last update")}: <UpdatedAt date={active.lastUpdate} />
             </p>
           )}
-          <p className="max-w-[42rem] text-sm font-semibold text-primary-600 dark:text-primary-100 md:text-xl">
+          <p className="max-w-[42rem] text-lg font-semibold text-primary-600 dark:text-primary-100 md:text-xl">
             {selectedMode === "reaction"
               ? t(
                   "Reaction times are measured on each player's device. Results are for fun."

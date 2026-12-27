@@ -109,7 +109,9 @@ class GenericPage {
     if (options?.gameMode) {
       const modeName =
         options.gameMode === "reaction" ? "Reaction Battle" : "Speed Battle";
-      await this.page.getByRole("radio", {name: modeName}).click({force: true});
+      const mode = this.page.getByRole("radio", {name: modeName});
+      await mode.click();
+      await expect(mode).toBeChecked();
     }
 
     const createButton = this.page.getByRole("button", {name: "Create game"});

@@ -111,7 +111,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
         className="click-master-list flex min-h-0 flex-1 flex-col gap-6 overflow-auto pt-1 xl:max-w-[57rem]"
       >
         {sortedEntries.length === 0 ? (
-          <Card className="mx-auto flex w-full max-w-4xl items-center justify-center p-8 text-center text-base font-bold text-primary-500 md:p-12 md:text-3xl">
+          <Card className="mx-auto flex w-full max-w-4xl items-center justify-center p-8 text-center text-xl font-bold text-primary-500 md:p-12 md:text-3xl">
             {emptyCopy}
           </Card>
         ) : (
@@ -137,7 +137,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
                 </span>
                 <Card
                   className={classNames(
-                    "mb-0 flex w-11/12 items-center justify-between gap-4 p-2.5 text-sm font-bold text-primary-500 md:px-5 md:py-6 md:text-3xl",
+                    "mb-0 flex w-11/12 items-center justify-between gap-2 p-2.5 text-lg font-bold md:gap-4 text-primary-500 md:px-5 md:py-6 md:text-3xl",
                     isCurrentUser && ownClasses
                   )}
                 >
@@ -147,7 +147,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
                   <span className="flex shrink-0 flex-col items-end text-right leading-none">
                     <span className="text-lowercase">{scoreLabel}</span>
                     {metaLabel && (
-                      <span className="mt-1 text-sm uppercase md:text-xl">
+                      <span className="mt-1 text-base uppercase md:text-xl">
                         {metaLabel}
                       </span>
                     )}
@@ -159,7 +159,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
         )}
       </div>
       {mode === "classic-speed" && !loading && (!user || user.isAnonymous) && (
-        <Card className="mx-auto w-fit max-w-full px-5 py-4 text-sm text-primary-600 md:py-6 md:text-3xl">
+        <Card className="mx-auto w-fit max-w-full px-5 py-4 text-lg text-primary-600 md:py-6 md:text-3xl">
           {possiblePos ? (
             <div className="flex flex-col items-center gap-2 px-4 text-center md:flex-row md:gap-8 md:text-left">
               <span>
