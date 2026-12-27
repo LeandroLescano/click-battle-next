@@ -346,6 +346,10 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
   const profile = await account();
   const db = getTestAdminFirestore();
   const auth = getTestAdminAuth();
+  const pageErrors: string[] = [];
+  page.on("pageerror", (error) =>
+    pageErrors.push(error.name + ": " + error.message)
+  );
   const stamp = new Date(2036, 1, 29, 13);
   const rows = [[], [2], [2, 3]].map((counts, index) => ({
     ref: db.collection("rooms").doc(),
@@ -396,6 +400,32 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
       page.getByText("Could not verify admin access.")
     ).toBeVisible();
     await expect(page.getByText("Room analytics")).toHaveCount(0);
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route(
+      "**/api/admin/session",
+      async (route) => {
+        await blocked;
+        await route.abort().catch(() => undefined);
+      },
+      {times: 1}
+    );
+    try {
+      const pending = page.waitForRequest("**/api/admin/session");
+      await page.getByRole("button", {name: "Try again"}).click();
+      await pending;
+      await expect(
+        page.getByText("Could not verify admin access.")
+      ).toBeHidden();
+      await expect(
+        page.getByText("Could not verify admin access.")
+      ).toBeVisible({timeout: 17000});
+      await expect(page.getByText("Room analytics")).toHaveCount(0);
+    } finally {
+      release();
+    }
     await page.getByRole("button", {name: "Try again"}).click();
     const metrics = page.getByRole("region", {name: "Room metrics"});
     await expect(metrics).toContainText("2 of 3 saved rooms finished a game", {
@@ -443,6 +473,7 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     await other.getByRole("button", {name: "Log out"}).click();
     await expect(page).toHaveURL(new URL("/", baseURL).href);
     await expect(page.getByText("Room analytics")).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
   } finally {
     await Promise.all(rows.map((r) => r.ref.delete()));
     await profile.ref.delete();

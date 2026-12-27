@@ -69,10 +69,11 @@ const chartTextColor = "rgba(200, 214, 250, 0.9)";
 const chartMutedColor = "rgba(200, 214, 250, 0.55)";
 const chartGridColor = "rgba(200, 214, 250, 0.14)";
 
+// Chart.js already coalesces responsive events. A delayed resize can still
+// call update() on a destroyed chart after a date or viewport change.
 const commonLineOpts = (): ChartOptions<"line"> => ({
   responsive: true,
   maintainAspectRatio: false,
-  resizeDelay: 80,
   plugins: {
     legend: {
       position: "bottom",
@@ -111,7 +112,6 @@ const commonLineOpts = (): ChartOptions<"line"> => ({
 const commonBarOpts = (stacked = false): ChartOptions<"bar"> => ({
   responsive: true,
   maintainAspectRatio: false,
-  resizeDelay: 80,
   plugins: {
     legend: {
       position: "bottom",
@@ -164,7 +164,6 @@ const commonDoughnutOpts = (): ChartOptions<"doughnut"> => ({
   cutout: "62%",
   maintainAspectRatio: false,
   responsive: true,
-  resizeDelay: 80,
   plugins: {
     legend: {
       position: "bottom",

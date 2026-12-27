@@ -31,16 +31,17 @@ export function useRoomAnalytics(
     }
     let active = true;
     setHistory(undefined);
-    void getRoomStats(start, end).then(
-      (rooms) => {
-        if (active) setHistory({selection, rooms});
-      },
-      () => {
-        if (active) setHistory({selection, rooms: null});
-      }
-    );
+    const finish = (rooms: RoomStats[] | null) => {
+      if (!active) return;
+      active = false;
+      window.clearTimeout(timer);
+      setHistory({selection, rooms});
+    };
+    const timer = window.setTimeout(() => finish(null), 20_000);
+    void getRoomStats(start, end).then(finish, () => finish(null));
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [uid, start, end, selection]);
 
