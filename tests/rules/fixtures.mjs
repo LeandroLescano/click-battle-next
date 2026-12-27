@@ -11,7 +11,9 @@ export const createRulesEnvironment = async () => {
     env = await initializeTestEnvironment({
       projectId,
       database: {rules: await readFile("database.rules.json", "utf8")},
-      firestore: {rules: await readFile("firestore.rules", "utf8")}
+      ...(process.env.FIRESTORE_EMULATOR_HOST
+        ? {firestore: {rules: await readFile("firestore.rules", "utf8")}}
+        : {})
     });
   }
   return env;
@@ -19,8 +21,11 @@ export const createRulesEnvironment = async () => {
 
 export const cleanupRulesEnvironment = async () => env?.cleanup();
 export const rtdb = (uid) => env.authenticatedContext(uid).database();
-export const firestore = (uid, token = {}) =>
-  env.authenticatedContext(uid, token).firestore();
+export const firestore = (uid, token = {}) => {
+  if (!process.env.FIRESTORE_EMULATOR_HOST)
+    throw new Error("Firestore tests require the Firestore emulator");
+  return env.authenticatedContext(uid, token).firestore();
+};
 export {doc, ref, remove, set, setDoc, update, updateDoc};
 
 export const room = ({mode = "reaction", roundStatus = "signal"} = {}) => ({

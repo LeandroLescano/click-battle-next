@@ -15,7 +15,7 @@
     "test:local": "playwright test --project=chromium --workers=1 --timeout=60000",
     "test:ui": "playwright test --ui",
     "test:rules": "firebase emulators:exec --project demo-click-battle-rules --only auth,database,firestore \"node --test --test-concurrency=1 tests/rules/*.test.mjs\"",
-    "test:rules:rtdb": "firebase emulators:exec --project demo-click-battle-rules --only auth,database \"node --test tests/rules/room-authorization.rules.test.mjs tests/rules/reaction-results.rules.test.mjs tests/rules/reaction-transitions.rules.test.mjs tests/rules/classic-legacy.rules.test.mjs\"",
+    "test:rules:rtdb": "firebase emulators:exec --project demo-click-battle-rules --only auth,database \"node --test --test-concurrency=1 tests/rules/room-authorization.rules.test.mjs tests/rules/reaction-results.rules.test.mjs tests/rules/reaction-transitions.rules.test.mjs tests/rules/classic-legacy.rules.test.mjs\"",
     "emulators": "firebase emulators:start --project demo-click-battle-rules --only database,auth,firestore",
     "lint:es": "eslint --ext .ts,.tsx .",
     "lint:fix": "eslint --fix --ext .ts,.tsx .",
