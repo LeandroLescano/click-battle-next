@@ -1,8 +1,10 @@
 "use client";
 
-import React, {useMemo, useState} from "react";
+import {useRouter, useSearchParams} from "next/navigation";
+import React, {useTransition} from "react";
 import {useTranslation} from "react-i18next";
 
+import {Button} from "components-new/Button";
 import {ButtonLink} from "components-new/Button/ButtonLink";
 import {GameModeTabs} from "components-new/GameModeTabs";
 import {LanguageDropdown} from "components-new/LanguageDropdown";
@@ -13,27 +15,23 @@ import {RankingList} from "./components/RankingList";
 import {RankingMode, RankingProps} from "./types";
 import {UpdatedAt} from "./UpdatedAt";
 
-export const Ranking = ({
-  lastUpdate,
-  reactionUpdatedAt,
-  rankings
-}: RankingProps) => {
+export const Ranking = ({rankings}: RankingProps) => {
   const {t} = useTranslation();
-  const [selectedMode, setSelectedMode] =
-    useState<RankingMode>("classic-speed");
+  const router = useRouter();
+  const [refreshing, startTransition] = useTransition();
+  const selectedMode: RankingMode =
+    useSearchParams().get("mode") === "reaction" ? "reaction" : "classic-speed";
+  const setSelectedMode = (mode: RankingMode) => {
+    if (mode === selectedMode) return;
+    // Keep reloads, shared links and retries on this tab without a server
+    // navigation or adding a history entry on every arrow key.
+    const url = new URL(window.location.href);
+    if (mode === "reaction") url.searchParams.set("mode", mode);
+    else url.searchParams.delete("mode");
+    window.history.replaceState(null, "", url);
+  };
 
-  const activeEntries = rankings[selectedMode];
-  const activeMeta = useMemo(() => {
-    if (selectedMode === "reaction") {
-      return {
-        title: t("Fastest reactions")
-      };
-    }
-
-    return {
-      title: t("Click masters")
-    };
-  }, [selectedMode, t]);
+  const active = rankings[selectedMode];
 
   return (
     <main className="min-h-dvh px-5 py-6 md:px-8 md:py-8">
@@ -52,16 +50,15 @@ export const Ranking = ({
 
         <div className="mx-auto flex w-full max-w-[58rem] flex-col items-center gap-2 text-center">
           <h1 className="text-5xl font-bold text-primary-400 dark:text-primary-200 md:text-7xl">
-            {activeMeta.title}
+            {selectedMode === "reaction"
+              ? t("Fastest reactions")
+              : t("Click masters")}
           </h1>
-          <p className="text-lg font-semibold text-primary-600 dark:text-primary-100 md:text-3xl">
-            {t("Last update")}:{" "}
-            <UpdatedAt
-              date={
-                selectedMode === "reaction" ? reactionUpdatedAt : lastUpdate
-              }
-            />
-          </p>
+          {active && (
+            <p className="text-lg font-semibold text-primary-600 dark:text-primary-100 md:text-3xl">
+              {t("Last update")}: <UpdatedAt date={active.lastUpdate} />
+            </p>
+          )}
           <p className="max-w-[42rem] text-sm font-semibold text-primary-600 dark:text-primary-100 md:text-xl">
             {selectedMode === "reaction"
               ? t(
@@ -81,20 +78,36 @@ export const Ranking = ({
         <section
           id="ranking-results"
           role="tabpanel"
+          aria-busy={refreshing}
           aria-labelledby={`ranking-tab-${selectedMode}`}
           tabIndex={0}
           className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden"
         >
-          <div className="mx-auto flex min-h-0 w-full max-w-[58rem] flex-1 flex-col overflow-hidden">
-            <RankingList mode={selectedMode} users={activeEntries} />
-          </div>
+          {active ? (
+            <div className="mx-auto flex min-h-0 w-full max-w-[58rem] flex-1 flex-col overflow-hidden">
+              <RankingList mode={selectedMode} users={active.entries} />
+            </div>
+          ) : (
+            <div className="flex max-w-full flex-col items-center gap-4 overflow-y-auto px-2 py-3 text-center text-xl font-semibold text-primary-700 dark:text-primary-100">
+              <p role="status">{t("We couldn’t load this ranking.")}</p>
+              <Button
+                className="px-5 py-3"
+                loading={refreshing}
+                onClick={() => startTransition(() => router.refresh())}
+              >
+                {t("Try again")}
+              </Button>
+            </div>
+          )}
         </section>
 
-        <div className="pointer-events-none absolute bottom-0 right-0 hidden 2xl:block">
-          <div className="pointer-events-auto">
-            <RankingAd />
+        {rankings["classic-speed"] && rankings.reaction && (
+          <div className="pointer-events-none absolute bottom-0 right-0 hidden 2xl:block">
+            <div className="pointer-events-auto">
+              <RankingAd />
+            </div>
           </div>
-        </div>
+        )}
       </section>
     </main>
   );

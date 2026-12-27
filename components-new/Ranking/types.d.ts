@@ -1,11 +1,9 @@
 import type {GameMode} from "@leandrolescano/click-battle-core";
 
-import type {PublicRankingEntry} from "lib/ranking/publicRanking";
+import type {availableRankings} from "lib/ranking/recovery";
 
 export type RankingMode = Extract<GameMode, "classic-speed" | "reaction">;
 
 export interface RankingProps {
-  lastUpdate: Date;
-  reactionUpdatedAt: Date;
-  rankings: Record<RankingMode, PublicRankingEntry[]>;
+  rankings: Awaited<ReturnType<typeof availableRankings>>;
 }
