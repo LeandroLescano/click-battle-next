@@ -311,6 +311,10 @@ class GenericPage {
     return snapshot.exists;
   }
 
+  async setRoomHistory(roomID: string, data: Record<string, unknown>) {
+    await getTestAdminFirestore().collection("rooms").doc(roomID).set(data);
+  }
+
   async getRoomHistory(roomID: string) {
     const snapshot = await getTestAdminFirestore()
       .collection("rooms")

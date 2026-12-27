@@ -13,6 +13,7 @@ import {Timestamp} from "firebase/firestore";
 
 import type {Game} from "interfaces";
 
+import {canCloseHostedRoom} from "./compatRoomExit";
 import {
   bootstrapLegacyHostLease,
   clearHostDisconnectSignal,
@@ -45,7 +46,7 @@ export function watchRoomPresence(
     | undefined;
   let host: string | undefined;
   let held = false;
-  let claiming = false;
+  let claiming: Promise<void> | undefined;
   let signalled = false;
   let clearing = false;
   let heartbeat: number | undefined;
@@ -178,17 +179,16 @@ export function watchRoomPresence(
       leave("/");
       return false;
     } else if (!claiming) {
-      claiming = true;
       const claim = lease
         ? replaceHostLeaseSession(db, room, uid, host, lease.sessionId)
         : bootstrapLegacyHostLease(db, room, uid, host);
-      void claim
+      claiming = claim
         .then(({committed, snapshot}) => {
           if (!committed && snapshot.val()?.sessionId !== host) leave("/");
         })
         .catch(() => leave("/?joinFailed=true"))
         .finally(() => {
-          claiming = false;
+          claiming = undefined;
         });
     }
     return true;
@@ -203,5 +203,31 @@ export function watchRoomPresence(
     void disconnect?.cancel().catch(console.error);
   }
 
-  return {update, stop};
+  // Explicit exits keep the server disconnect handler armed until the write
+  // succeeds. A rejected exit leaves the existing subscription usable for retry.
+  async function exitRoom() {
+    if (stopped) return false;
+    if (!connected) throw Error("Room disconnected");
+    if (!host) {
+      if (guest) await remove(player);
+      stop(false);
+      return false;
+    }
+    if (claiming) await claiming;
+    if (stopped) return false;
+    if (!held || !connected) throw Error("Inactive host");
+    const session = host;
+    const {committed} = await runTransaction(
+      ref(db, "games/" + room),
+      (current) =>
+        canCloseHostedRoom(current, uid, session) ? null : undefined,
+      {applyLocally: false}
+    );
+    stop(false);
+    if (committed)
+      void remove(ref(db, "roomHostDisconnects/" + room)).catch(console.error);
+    return committed;
+  }
+
+  return {update, stop, exitRoom};
 }

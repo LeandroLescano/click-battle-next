@@ -12,6 +12,7 @@ import {GameHeaderProps} from "./types";
 export const GameHeader = ({
   onOpenSettings,
   onBack,
+  leaving,
   showSettings = true
 }: GameHeaderProps) => {
   const {t} = useTranslation();
@@ -23,6 +24,9 @@ export const GameHeader = ({
         variant="outlined"
         className="px-2.5 py-0.5 md:px-5 md:py-1 text-sm md:text-2xl flex gap-1 md:gap-2 items-center"
         onClick={onBack}
+        loading={leaving}
+        loadingText="Leaving…"
+        aria-busy={leaving}
       >
         <LeftArrow />
         {t("Go Back!")}
@@ -34,6 +38,7 @@ export const GameHeader = ({
             variant="outlined"
             className="px-2.5 py-0.5 md:px-5 md:py-1 text-sm md:text-2xl flex gap-1 md:gap-2 items-center"
             onClick={onOpenSettings}
+            disabled={leaving}
           >
             <Gear />
             {t("Settings")}

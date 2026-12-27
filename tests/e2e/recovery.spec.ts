@@ -456,3 +456,40 @@ test("a rejected reaction is not locked in or counted and can be retried while o
   await expect.poll(inputs).toMatchObject([{params: {inputType: "click"}}]);
   await expect(guest.getByText(/Your reaction was .* - click/i)).toBeVisible();
 });
+
+test("a refused host exit keeps the room open and records the exit only after retry", async ({
+  hostPage
+}) => {
+  const {page} = hostPage;
+  const id = await hostPage.createRoom();
+  const raw = (await hostPage.getRoom(id))!;
+  await hostPage.setRawRoomAsAdmin(id, {...raw, created: Date.now() - 65_000});
+  const denied = await denyRequest(
+    page,
+    "p",
+    new RegExp("^/games/" + id + "$")
+  );
+  await page.reload();
+  await page
+    .getByRole("button", {name: "Continue waiting"})
+    .click({timeout: 15000});
+  try {
+    await page.getByRole("button", {name: "Go Back!"}).click();
+    await expect.poll(denied).toBe(true);
+    await expect(
+      page.getByText("Couldn’t leave the room. Try again.")
+    ).toBeVisible();
+    expect(await hostPage.getRoomHistory(id)).toBeNull();
+    expect(await hostPage.getRoom(id)).toBeTruthy();
+    await page.getByRole("button", {name: "OK", exact: true}).click();
+    await page.getByRole("button", {name: "Go Back!"}).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect
+      .poll(() => hostPage.getRoomHistory(id))
+      .toMatchObject({closedReason: "host-left", roundsPlayed: 0});
+    expect(await hostPage.getRoom(id)).toBeNull();
+  } finally {
+    await hostPage.removeRoom(id);
+    await hostPage.removeDisconnectSignals(id);
+  }
+});

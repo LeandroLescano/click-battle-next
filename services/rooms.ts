@@ -13,6 +13,10 @@ import {
 
 import {RoomStats, GamePlayed} from "interfaces/RoomStats";
 import {getRoomStatsDateRange} from "lib/game/adminDateRange";
+import {
+  firstRivalMeasurement,
+  shouldRecordRoomExit
+} from "lib/game/compatRoomExit";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {getUnsavedRounds} from "lib/game/roomHistory";
 
@@ -91,6 +95,7 @@ const persistRoomStats = async (stats: RoomStats, closing: boolean) => {
     created,
     removed,
     closedReason,
+    firstRivalMs,
     hasRecordedExit: _exit,
     ...room
   } = stats;
@@ -114,11 +119,13 @@ const persistRoomStats = async (stats: RoomStats, closing: boolean) => {
       getValidDates(rounds.map((game) => game.finishedAt))
     );
     const start = toStatsDate(existing?.created, created);
+    if (closing && !shouldRecordRoomExit(start, removed, rounds.length)) return;
 
     transaction.set(
       target,
       {
         ...room,
+        ...firstRivalMeasurement(existing?.firstRivalMs, firstRivalMs),
         created: start,
         maxUsersConnected: Math.max(
           existing?.maxUsersConnected ?? 0,

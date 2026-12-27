@@ -145,6 +145,7 @@ const RoomGameClientPage = () => {
     isHost,
     roomStats,
     serverTimeOffset,
+    leaving,
     handleBackNavigation,
     handleInvite,
     error
@@ -213,6 +214,7 @@ const RoomGameClientPage = () => {
               <GameHeader
                 onOpenSettings={() => setShowSideBar(true)}
                 onBack={handleBackNavigation}
+                leaving={leaving}
               />
               {modeView.shouldShowRoomTitle(currentGame) ? (
                 <h1 className="game-room-title truncate text-2xl md:text-6xl text-center md:text-start font-bold mb-2 text-primary-400 dark:text-primary-100">

@@ -4,6 +4,7 @@ import {RoomStats} from "interfaces/RoomStats";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {breadcrumb, metricCounter} from "observability/sentry";
 
+import {roomCreatedAt} from "./compatRoomExit";
 import {reportHostMetrics} from "./metrics";
 
 interface ApplyStateResult {
@@ -32,7 +33,7 @@ export const applyState = (
     roomStats.name = game.roomName;
     roomStats.owner = game.ownerUser.username;
     roomStats.withPassword = !!game.settings.password;
-    roomStats.created = new Date(game.created as unknown as number);
+    roomStats.created = roomCreatedAt(game.created, roomStats.created);
     roomStats.gameMode = gameMode;
   }
 
