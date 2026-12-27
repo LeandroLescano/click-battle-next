@@ -1,7 +1,14 @@
 import {normalizeRoomCreation} from "@leandrolescano/click-battle-core";
-import {getDatabase, push, ref, serverTimestamp, set} from "firebase/database";
+import {
+  getDatabase,
+  onValue,
+  push,
+  ref,
+  serverTimestamp,
+  set
+} from "firebase/database";
 import {useRouter} from "next/navigation";
-import {useRef, useState} from "react";
+import {useEffect, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -17,12 +24,57 @@ import {DEFAULT_VALUES} from "resources/constants";
 import {trackEvent} from "services/analytics";
 import {sha256} from "services/encode";
 
+// Avoid queuing a new room while offline. An outstanding write would
+// otherwise create a duplicate if the host retries after reconnecting.
+async function waitForConnection(signal: AbortSignal) {
+  if (signal.aborted) return false;
+  let unsubscribe: (() => void) | undefined;
+  let timeout: number | undefined;
+  let cancel: (() => void) | undefined;
+  try {
+    return await new Promise<boolean>((resolve) => {
+      cancel = () => resolve(false);
+      signal.addEventListener("abort", cancel, {once: true});
+      timeout = window.setTimeout(cancel, 8000);
+      unsubscribe = onValue(
+        ref(getDatabase(), ".info/connected"),
+        (value) => {
+          if (value.val() === true) resolve(true);
+        },
+        cancel
+      );
+    });
+  } finally {
+    unsubscribe?.();
+    window.clearTimeout(timeout);
+    if (cancel) signal.removeEventListener("abort", cancel);
+  }
+}
+
 // Both entry forms use one atomic write. A partial room without its owner
 // is rejected by the membership rules and must never appear in the lobby.
 export function useRoomCreation() {
   const [creating, setCreating] = useState(false);
-  const pending = useRef(false);
+  const pending = useRef<AbortController | null>(null);
+  const [slow, setSlow] = useState(false);
   const {user, gameUser} = useAuth();
+  const uid = user?.uid;
+  const ready = Boolean(uid && gameUser?.username) && !creating;
+  useEffect(() => {
+    setCreating(false);
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [uid]);
+  useEffect(() => {
+    if (!creating) {
+      setSlow(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlow(true), 4500);
+    return () => window.clearTimeout(timer);
+  }, [creating]);
   const [room, setRoom] = useState<Partial<Room>>({
     gameMode: DEFAULT_GAME_MODE,
     maxUsers: DEFAULT_VALUES.MIN_USERS,
@@ -37,9 +89,12 @@ export function useRoomCreation() {
   const handleCreate = async () => {
     const username = gameUser?.username;
     if (pending.current || !username || !user?.uid) return;
-    pending.current = true;
+    const request = new AbortController();
+    pending.current = request;
     setCreating(true);
     try {
+      if (!(await waitForConnection(request.signal)))
+        throw Error("No database connection");
       const target = push(ref(getDatabase(), "games"));
       const key = target.key;
       if (!key) throw Error("Could not allocate a room");
@@ -62,12 +117,14 @@ export function useRoomCreation() {
           storedPassword: room.password ? await sha256(room.password) : null
         }
       );
+      if (request.signal.aborted) return;
       const sessionId = getHostSession(key, user.uid);
       await set(target, {
         ...game,
         listUsers: {[user.uid]: {username, clicks: 0, rol: "owner"}},
         hostLease: buildInitialHostLease(user.uid, sessionId)
       });
+      if (request.signal.aborted) return;
       roomWait.created(key);
       trackEvent("create_room", {
         action: "create_room",
@@ -80,7 +137,8 @@ export function useRoomCreation() {
       setGame(game);
       router.push("/game/" + key);
     } catch {
-      pending.current = false;
+      if (request.signal.aborted) return;
+      pending.current = null;
       setCreating(false);
       void Swal.fire({
         icon: "error",
@@ -88,5 +146,14 @@ export function useRoomCreation() {
       });
     }
   };
-  return {capacity, creating, gameUser, handleCreate, handleUpdateRoom, room};
+  return {
+    capacity,
+    creating,
+    ready,
+    slow,
+    gameUser,
+    handleCreate,
+    handleUpdateRoom,
+    room
+  };
 }

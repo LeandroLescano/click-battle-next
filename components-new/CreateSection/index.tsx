@@ -11,8 +11,16 @@ import {range} from "utils/numbers";
 
 export const CreateSection = () => {
   const {t} = useTranslation();
-  const {creating, gameUser, room, capacity, handleCreate, handleUpdateRoom} =
-    useRoomCreation();
+  const {
+    creating,
+    ready,
+    slow,
+    gameUser,
+    room,
+    capacity,
+    handleCreate,
+    handleUpdateRoom
+  } = useRoomCreation();
   const selectedGameMode = room.gameMode || DEFAULT_GAME_MODE;
   const showTimerField = !isReactionMode(selectedGameMode);
   return (
@@ -113,13 +121,18 @@ export const CreateSection = () => {
         <div className="pl-1 md:pl-0 mt-2">
           <Button
             className="self-start w-full lg:w-9/12 text-lg md:text-3xl p-2 lg:p-6 leading-none overflow-visible"
-            disabled={!gameUser?.username || creating}
+            disabled={!ready}
             onClick={handleCreate}
             loading={creating}
             loadingText="Creating..."
           >
             {t("Create game")}
           </Button>
+          {slow && (
+            <p role="status" className="mt-2 text-sm font-medium">
+              {t("Waiting for the server to confirm your room.")}
+            </p>
+          )}
         </div>
       </div>
     </>

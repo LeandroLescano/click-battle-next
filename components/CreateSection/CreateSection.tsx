@@ -7,14 +7,22 @@ import {range} from "utils/numbers";
 
 const CreateSection = () => {
   const {t} = useTranslation();
-  const {creating, gameUser, room, capacity, handleCreate, handleUpdateRoom} =
-    useRoomCreation();
+  const {
+    creating,
+    ready,
+    slow,
+    gameUser,
+    room,
+    capacity,
+    handleCreate,
+    handleUpdateRoom
+  } = useRoomCreation();
   return (
     <>
       <h1 className="text-center mb-4 text-3xl">Click battle!</h1>
       <button
         className="btn-click mb-3 mb-md-5 d-flex justify-content-center align-items-center"
-        disabled={!gameUser?.username || creating}
+        disabled={!ready}
         onClick={handleCreate}
       >
         <span className={creating ? "opacity-0" : ""}>{t("Create game")}</span>
@@ -22,6 +30,11 @@ const CreateSection = () => {
           className={`position-absolute ${!creating ? "opacity-0" : ""}`}
         />
       </button>
+      {slow && (
+        <p role="status" className="mt-2 text-sm font-medium">
+          {t("Waiting for the server to confirm your room.")}
+        </p>
+      )}
       <span>{t("Insert room name")}</span>
       <input
         type="text"
