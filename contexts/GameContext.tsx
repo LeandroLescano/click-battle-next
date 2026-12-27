@@ -22,12 +22,10 @@ interface GameContextState {
   localUser: GameUser;
   setLocalUser: (user: GameUser) => void;
   isHost: boolean;
-  hasEnteredPassword?: boolean;
   finalResults?: FinalResults;
   setIsHost: (isHost: boolean) => void;
   calculatePosition: (restoreOnly?: boolean) => FinalResults;
   resetContext: VoidFunction;
-  setHasEnteredPassword: (hasEnteredPassword: boolean) => void;
 }
 
 const initialGame: Game = {
@@ -67,8 +65,7 @@ const GameContext = createContext<GameContextState>({
     localPositionSuffix: "",
     results: []
   }),
-  resetContext: () => {},
-  setHasEnteredPassword: () => {}
+  resetContext: () => {}
 });
 
 interface Props {
@@ -92,7 +89,6 @@ function useGameProvider(): GameContextState {
     clicks: 0
   });
   const [isHost, setIsHost] = useState(false);
-  const [hasEnteredPassword, setHasEnteredPassword] = useState(false);
 
   const {t} = useTranslation();
 
@@ -131,12 +127,10 @@ function useGameProvider(): GameContextState {
   }, []);
 
   const resetGame = useCallback(() => {
-    setHasEnteredPassword(false);
     setGame(initialGame);
   }, []);
 
   const resetContext = useCallback(() => {
-    setHasEnteredPassword(false);
     setGame(initialGame);
     setFinalResults(undefined);
     setLocalUser({username: "", clicks: 0});
@@ -148,9 +142,7 @@ function useGameProvider(): GameContextState {
       game,
       localUser,
       isHost,
-      hasEnteredPassword,
       finalResults,
-      setHasEnteredPassword,
       setGame: setPartialGame,
       setLocalUser,
       resetGame,
@@ -162,7 +154,6 @@ function useGameProvider(): GameContextState {
       game,
       localUser,
       isHost,
-      hasEnteredPassword,
       finalResults,
       setPartialGame,
       resetGame,

@@ -106,3 +106,42 @@ test("an expired private link requires a password and does not join on its own",
   await expect(guest.getByText("Players (2/2)")).toBeVisible();
   await expect(guest).toHaveURL(new RegExp("/game/" + id + "$"));
 });
+
+test("a password entry from the lobby follows the current room, even if its settings change", async ({
+  hostPage,
+  userPage
+}) => {
+  const title = "secret-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({password: "first", roomName: title});
+  const host = hostPage.page,
+    visitor = userPage.page;
+  await userPage.openRoomByName(title);
+  const field = visitor.locator("#swal2-input");
+  await field.fill("draft");
+  await host.getByRole("button", {name: "Settings", exact: true}).click();
+  const panel = host.locator("aside.sidebar");
+  await panel.locator('input[type="password"]').fill("changed");
+  await panel.getByRole("button", {name: "Save settings"}).click();
+  await expect(host.getByText("Settings updated")).toBeVisible();
+  await expect(field).toHaveValue("");
+  await expect(visitor).toHaveURL(new RegExp("/game/" + id + "$"));
+  await expect(host.getByText("Players (1/2)")).toBeVisible();
+  await field.fill("changed");
+  await visitor.getByRole("button", {name: "Enter", exact: true}).click();
+  await expect(host.getByText("Players (2/2)")).toBeVisible();
+  await expect(visitor.getByText("Players (2/2)")).toBeVisible();
+});
+test("a room closed after selecting its lobby card dismisses an unfinished entry", async ({
+  hostPage,
+  userPage
+}) => {
+  const title = "closed-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({password: "example", roomName: title});
+  await userPage.openRoomByName(title);
+  const field = userPage.page.locator("#swal2-input");
+  await field.fill("draft");
+  await hostPage.removeRoom(id);
+  await expect(field).toBeHidden();
+  await expect(userPage.page).toHaveURL(/\/$/);
+  await expect.poll(() => hostPage.getRoom(id)).toBeNull();
+});

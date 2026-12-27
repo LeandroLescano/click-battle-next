@@ -6,7 +6,6 @@ import {breadcrumb, metricCounter} from "observability/sentry";
 
 export const determineJoinAction = (
   parsed: ParsedGameSnapshot,
-  hasEnteredPassword: boolean,
   flagEnter: boolean,
   urlPassword: string | null
 ): JoinAction => {
@@ -31,7 +30,7 @@ export const determineJoinAction = (
     };
   }
 
-  if (requiresPassword && !hasEnteredPassword && !flagEnter) {
+  if (requiresPassword && !flagEnter) {
     breadcrumb("password", "room_requires_password");
 
     const isUrlPasswordValid = urlPassword === game.settings.password;

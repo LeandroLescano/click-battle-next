@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 "use client";
 import {getDatabase, onValue, ref} from "@firebase/database";
-import {assessRoomJoin} from "@leandrolescano/click-battle-core";
 import dynamic from "next/dynamic";
 import {useRouter, useSearchParams} from "next/navigation";
 import React, {useEffect, useState} from "react";
@@ -9,19 +8,16 @@ import {Toast, ToastContainer} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
-import {
-  CardGame,
-  Footer,
-  requestPassword,
-  ModalCreateUsername
-} from "components";
+import {CardGame, Footer, ModalCreateUsername} from "components";
 import CreateSection from "components/CreateSection/CreateSection";
 import {ModalLoginProps} from "components/ModalLogin/types";
 import {Loading} from "components-new/Loading";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
+import {useOpenRoom} from "hooks/useOpenRoom";
 import {Game} from "interfaces";
 import {readPreference, setPreference} from "lib/browser/preferences";
+import {readRealtimeRoom} from "lib/game/readRealtimeRoom";
 import {trackEvent} from "services/analytics";
 
 const ModalLogin = dynamic<ModalLoginProps>(
@@ -40,8 +36,9 @@ const Home = () => {
   const router = useRouter();
   const params = useSearchParams();
   const db = getDatabase();
-  const {gameUser, user, loading} = useAuth();
-  const {resetGame, setGame, setHasEnteredPassword} = useGame();
+  const {gameUser, loading} = useAuth();
+  const {resetGame} = useGame();
+  const handleEnterGame = useOpenRoom();
   const {t} = useTranslation();
 
   useEffect(() => {
@@ -90,123 +87,15 @@ const Home = () => {
     return onValue(ref(db, "games"), (snapshot) => {
       const list: Record<string, Game> | null = snapshot.val();
       setListGames(
-        Object.entries(list ?? {})
-          .filter(
-            ([, game]) =>
-              game?.settings && game.ownerUser && !game.cleanupTombstone
-          )
-          .map(([key, game]) => ({
-            ...game,
-            key,
-            listUsers: Object.entries(game.listUsers ?? {}).map(
-              ([uid, item]) => ({...item, key: uid})
-            )
-          }))
+        Object.entries(list ?? {}).flatMap(([key, game]) => {
+          const parsed = readRealtimeRoom(game, key);
+          return parsed
+            ? [{...parsed.game, key, listUsers: parsed.listUsers} as Game]
+            : [];
+        })
       );
     });
   }, [gameUser?.username]);
-
-  //Function for enter room
-  const handleEnterGame = (game: Game) => {
-    try {
-      const parsedGame = assessRoomJoin(game, {
-        snapshotKey: game.key,
-        localUID: user?.uid,
-        hasPasswordAccess: false
-      });
-
-      if (!parsedGame) {
-        throw new Error("Invalid room snapshot");
-      }
-
-      const appGame = {
-        ...parsedGame.game,
-        listUsers: parsedGame.listUsers
-      } as unknown as Game;
-
-      if (parsedGame.kickedOut) {
-        router.push("/legacy?kickedOut=true");
-        return;
-      }
-
-      if (parsedGame.isRoomFull) {
-        Swal.fire({
-          icon: "warning",
-          title: t("Room is full"),
-          toast: true,
-          showConfirmButton: false,
-          position: "bottom-end",
-          timer: 3000
-        });
-        return;
-      }
-
-      if (parsedGame.requiresPassword && game.settings.password) {
-        requestPassword(game.settings.password, t).then((val) => {
-          if (!val.isConfirmed) {
-            return;
-          }
-
-          const unlockedGame = assessRoomJoin(game, {
-            snapshotKey: game.key,
-            localUID: user?.uid,
-            hasPasswordAccess: true
-          });
-
-          if (!unlockedGame) {
-            return;
-          }
-
-          if (unlockedGame.isRoomFull) {
-            router.push("/legacy?fullRoom=true");
-            return;
-          }
-
-          setHasEnteredPassword(true);
-          configRoomToEnter({
-            ...unlockedGame.game,
-            listUsers: unlockedGame.listUsers
-          } as unknown as Game);
-        });
-        return;
-      }
-
-      configRoomToEnter(appGame);
-    } catch (error) {
-      console.error(error);
-      Swal.fire({
-        icon: "error",
-        title: t("Ups! We couldn't enter the room, please try again."),
-        timer: 3000,
-        timerProgressBar: true,
-        heightAuto: false
-      });
-    }
-  };
-
-  // The destination page handles membership, including password checks.
-  const configRoomToEnter = (game: Game) => {
-    if (game.key && game.ownerUser && gameUser) {
-      setGame(game);
-      if (user?.uid) {
-        if (game.ownerUser.key === user.uid) {
-          router.push(`/game/${encodeURIComponent(game.key)}`);
-          return;
-        }
-        trackEvent("enter_room", {
-          action: "enter_room",
-          gameMode: game.gameMode ?? "classic-speed",
-          withCustomName: !!game.roomName,
-          withPassword: !!game.settings.password,
-          maxUsers: game.settings.maxUsers,
-          isRegistered: !user.isAnonymous
-        });
-        router.push(`/game/${encodeURIComponent(game.key)}`);
-      } else {
-        console.error("Error loading user to game");
-      }
-    }
-  };
 
   const handleOnConfirmStyling = () => {
     trackEvent("confirm_styling");

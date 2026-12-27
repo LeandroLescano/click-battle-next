@@ -64,9 +64,7 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
     setGame,
     setLocalUser,
     setIsHost,
-    resetContext,
-    setHasEnteredPassword,
-    hasEnteredPassword
+    resetContext
   } = useGame();
   const joiningRoomRef = useRef<string | null>(null);
 
@@ -276,7 +274,6 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
 
           const action = determineJoinAction(
             parsed,
-            hasEnteredPassword || false,
             flagEnter.current,
             readInvitationPassword(query, window.location.hash, getServerNow())
           );
@@ -302,7 +299,6 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
               prompt = undefined;
               if (val.isConfirmed) {
                 flagEnter.current = true;
-                setHasEnteredPassword(true);
                 router.replace(`/game/${encodeURIComponent(gameID)}`);
                 metricCounter("room_join_attempts", undefined, {
                   is_host: "0"
@@ -399,12 +395,10 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
     db,
     gameID,
     gUser?.uid,
-    hasEnteredPassword,
     isAuthenticated,
     query,
     router,
     setGame,
-    setHasEnteredPassword,
     setIsHost,
     setLocalUser,
     setNewUser,
