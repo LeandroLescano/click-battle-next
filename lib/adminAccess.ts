@@ -4,6 +4,13 @@ export type VerifiedSession = {
   email_verified?: boolean;
 };
 
+export function configuredAdminEmails(value?: string): string[] {
+  return (value ?? "")
+    .split(",")
+    .map((address) => address.trim().toLowerCase())
+    .filter(Boolean);
+}
+
 export async function checkAdminAccess(
   request: Request,
   verify: (token: string) => Promise<VerifiedSession>,

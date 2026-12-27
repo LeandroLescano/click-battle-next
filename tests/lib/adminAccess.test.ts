@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {checkAdminAccess, type VerifiedSession} from "../../lib/adminAccess.ts";
+import {
+  checkAdminAccess,
+  configuredAdminEmails,
+  type VerifiedSession
+} from "../../lib/adminAccess.ts";
 
 const list = ["staff@example.invalid"];
 const request = (bearer?: string) =>
@@ -65,4 +69,13 @@ test("admin access accepts only a trusted boolean claim or a verified allowliste
     204
   );
   assert.equal(await check({clickBattleAdmin: true}, []), 204);
+});
+
+test("only explicitly configured operator addresses are accepted during migration", () => {
+  assert.deepEqual(configuredAdminEmails(undefined), []);
+  assert.deepEqual(configuredAdminEmails("  , , "), []);
+  assert.deepEqual(
+    configuredAdminEmails("  Staff@example.invalid , ,LEAD@example.invalid "),
+    ["staff@example.invalid", "lead@example.invalid"]
+  );
 });

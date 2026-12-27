@@ -2,7 +2,7 @@ import {defineConfig, devices} from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
-  testMatch: "profiles.spec.ts",
+  testMatch: ["profiles.spec.ts", "admin-session.spec.ts"],
   timeout: 75000,
   workers: 1,
   retries: 0,
