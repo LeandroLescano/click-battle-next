@@ -7,7 +7,7 @@ import {
   Unsubscribe
 } from "@firebase/database";
 import {Timestamp} from "firebase/firestore";
-import {useParams, useRouter, useSearchParams} from "next/navigation";
+import {useRouter, useSearchParams} from "next/navigation";
 import {useCallback, useEffect, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
@@ -52,10 +52,9 @@ const getCurrentLeaseSessionId = (rawRoom: RawRoomSnapshot) => {
   return typeof candidate.sessionId === "string" ? candidate.sessionId : null;
 };
 
-export const useRoomGame = (): UseRoomGameReturn => {
+export const useRoomGame = (gameID: string): UseRoomGameReturn => {
   const router = useRouter();
   const query = useSearchParams();
-  const {gameID} = useParams<{gameID: string}>();
   const db = getDatabase();
   const {gameUser, user: gUser, isAuthenticated} = useAuth();
   const {
@@ -283,7 +282,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
           );
 
           if (parsedIsHost && query.get("via") === "qr")
-            router.replace("/game/" + gameID);
+            router.replace("/game/" + encodeURIComponent(gameID));
           if (!action.showPasswordPrompt) dismissPasswordPrompt();
           if (action.redirect) {
             router.push(action.redirect);
@@ -304,7 +303,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
               if (val.isConfirmed) {
                 flagEnter.current = true;
                 setHasEnteredPassword(true);
-                router.replace(`/game/${gameID}`);
+                router.replace(`/game/${encodeURIComponent(gameID)}`);
                 metricCounter("room_join_attempts", undefined, {
                   is_host: "0"
                 });
@@ -330,7 +329,7 @@ export const useRoomGame = (): UseRoomGameReturn => {
               query.get("via") === "qr" ||
               window.location.hash.startsWith("#pwd=")
             ) {
-              router.replace(`/game/${gameID}`);
+              router.replace(`/game/${encodeURIComponent(gameID)}`);
             }
             addNewUserToDB(game);
           }

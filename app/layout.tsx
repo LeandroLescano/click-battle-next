@@ -1,9 +1,8 @@
 import {getApp, getApps, initializeApp} from "firebase/app";
 import type {Metadata, Viewport} from "next";
 import localFont from "next/font/local";
-import React, {ReactNode, Suspense} from "react";
+import React, {ReactNode} from "react";
 
-import {Loading} from "components-new/Loading";
 import {SessionBoundary} from "contexts/SessionBoundary";
 import {ThemeProvider} from "contexts/ThemeContext";
 import {I18nProvider} from "i18n/i18n-context";
@@ -61,9 +60,7 @@ export default async function Layout({children}: Props) {
         </head>
         <body>
           <ThemeProvider>
-            <Suspense fallback={<Loading />}>
-              <SessionBoundary>{children}</SessionBoundary>
-            </Suspense>
+            <SessionBoundary>{children}</SessionBoundary>
           </ThemeProvider>
         </body>
       </html>

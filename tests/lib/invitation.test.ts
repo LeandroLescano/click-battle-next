@@ -4,7 +4,9 @@ import test from "node:test";
 import {
   createInvitationUrl,
   createQrInvitationUrl,
+  isRoomKey,
   modernRoomPath,
+  parseRoomPathSegment,
   readInvitationPassword
 } from "../../lib/game/invitation.ts";
 
@@ -66,4 +68,36 @@ test("a QR contains only a same-origin room path and cannot carry password acces
   url.pathname = "//example.net/game/abc";
   for (const link of [createQrInvitationUrl(url), createInvitationUrl(url)])
     assert.equal(new URL(link).origin, url.origin);
+});
+
+test("room ids accept old and generated keys while respecting the database byte limit", () => {
+  for (const id of [
+    "-RhyOr_001",
+    "old-room",
+    "sala con ñ",
+    "ñ".repeat(384),
+    "a".repeat(768)
+  ])
+    assert.equal(isRoomKey(id), true);
+  for (const id of [
+    "",
+    "a.b",
+    "a#",
+    "a$",
+    "a[",
+    "a]",
+    "a/b",
+    "x\n",
+    "x\x7f",
+    "ñ".repeat(385),
+    "a".repeat(769)
+  ])
+    assert.equal(isRoomKey(id), false);
+});
+
+test("only one decoding pass separates a room key from the browser path", () => {
+  assert.equal(parseRoomPathSegment("sala%20con%20%C3%B1"), "sala con ñ");
+  assert.equal(parseRoomPathSegment("a%252Fb"), "a%2Fb");
+  for (const invalid of ["a%5Bb%5D", "a%2Fb", "a%7F", "bad%", "a%00b"])
+    assert.equal(parseRoomPathSegment(invalid), null);
 });

@@ -4,8 +4,8 @@ import {lazy, useEffect, useState, type ReactNode} from "react";
 
 import {initializeSiteMeasurement} from "services/analytics";
 
-// The root Suspense boundary already has a loading fallback. Avoid different
-// intermediate nodes during SSR and hydration of controls using useId.
+// Keep providers out of public-only routes. A loading boundary around the
+// whole document would commit 200 before a malformed room can return 404.
 const PlayerProviders = lazy(() => import("./PlayerProviders"));
 
 const publicOnly = new Set([

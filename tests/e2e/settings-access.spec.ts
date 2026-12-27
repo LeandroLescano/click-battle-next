@@ -2,7 +2,7 @@ import {expect, test} from "./fixtures";
 
 for (const legacy of [false, true]) {
   test(
-    (legacy ? "previous interface" : "current interface") +
+    (legacy ? "old game link to a room without a lease" : "current interface") +
       " keeps the room password on timer changes and dismisses settings with Escape",
     async ({hostPage}) => {
       const {page} = hostPage;
@@ -25,6 +25,11 @@ for (const legacy of [false, true]) {
             hostConnectionId: "legacy-owner"
           });
           await page.goto("/legacy/game/" + id);
+          await expect(page).toHaveURL(new URL("/game/" + id, page.url()).href);
+          await page.getByRole("button", {name: "Continue waiting"}).click();
+          await expect
+            .poll(async () => (await hostPage.getHostLease(id))?.ownerId)
+            .toBe((await hostPage.getRoom(id))?.ownerUser.key);
         }
         const open = page.getByRole("button", {name: "Settings", exact: true});
         await expect(open).toBeVisible({timeout: 9000});

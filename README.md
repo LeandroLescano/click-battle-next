@@ -17,7 +17,7 @@ Abrí [localhost:3000](http://localhost:3000). El modo de desarrollo conecta Aut
 
 - `app/` contiene las páginas y las rutas del servidor. La portada y las salas usan `components-new/`.
 - `hooks/` y `lib/game/` coordinan la partida con el núcleo. `services/` y `contexts/` conectan los clientes con Firebase.
-- `app/legacy/` conserva la interfaz anterior. Las salas antiguas sin modo siguen siendo compatibles con la interfaz actual.
+- `app/legacy/` conserva el lobby y el ranking anteriores. Los enlaces de sala usan una redirección temporal a `/game/[gameID]`, también para salas sin modo o sin sesión de anfitrión. Así comparten la reconexión y el cierre confirmado.
 - `tests/` contiene la cobertura por navegador, datos, autenticación y reglas. [Pruebas y publicación](TESTING.md) detalla el orden, variables, integraciones y límites.
 - `specs/` registra alcance, plan y verificación de funcionalidades.
 

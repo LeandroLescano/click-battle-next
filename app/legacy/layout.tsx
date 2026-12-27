@@ -3,7 +3,6 @@ import type {ReactNode} from "react";
 
 import "../../styles/globals.scss";
 import "../../styles/styles.scss";
-import "../../styles/roomGame.scss";
 import "../../styles/index.scss";
 import "../../styles/about.scss";
 import "../../styles/loginButton.scss";

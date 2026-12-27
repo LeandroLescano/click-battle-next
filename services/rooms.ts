@@ -1,5 +1,4 @@
 import {
-  addDoc,
   arrayUnion,
   collection,
   doc,
@@ -99,10 +98,7 @@ const persistRoomStats = async (stats: RoomStats, closing: boolean) => {
     hasRecordedExit: _exit,
     ...room
   } = stats;
-  if (!id) {
-    if (closing) await addDoc(collection(db, PATH), stats);
-    return;
-  }
+  if (!id) return;
 
   const target = doc(db, PATH, id);
   const pending = [...gamesPlayed];

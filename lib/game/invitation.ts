@@ -1,3 +1,22 @@
+// Check the decoded path segment before mounting Firebase subscriptions.
+// https://firebase.google.com/docs/database/usage/limits
+export function isRoomKey(id: string) {
+  if (!id || id.length > 768 || /[.#$[\]/]/.test(id)) return false;
+  const bytes = new TextEncoder().encode(id);
+  return bytes.length <= 768 && bytes.every((b) => b > 31 && b !== 127);
+}
+
+// The App Router encodes segment params in page components. Route handlers
+// already receive the decoded key and must not decode it a second time.
+export function parseRoomPathSegment(segment: string) {
+  try {
+    const id = decodeURIComponent(segment);
+    return isRoomKey(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 const INVITE_WINDOW_MS = 5 * 60 * 1000;
 
 function roomUrl({origin, pathname}: Pick<Location, "pathname" | "origin">) {

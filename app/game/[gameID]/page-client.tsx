@@ -134,7 +134,7 @@ function PendingRoom() {
   );
 }
 
-const RoomGameClientPage = () => {
+const RoomGameClientPage = ({gameID}: {gameID: string}) => {
   const {t} = useTranslation();
   const [showSideBar, setShowSideBar] = useState(false);
   const {isAuthenticated, loading: authLoading} = useAuth();
@@ -149,7 +149,7 @@ const RoomGameClientPage = () => {
     handleBackNavigation,
     handleInvite,
     error
-  } = useRoomGame();
+  } = useRoomGame(gameID);
   const modeView = getModeView(currentGame?.gameMode);
   const shouldCelebrate = modeView.getShouldCelebrate({
     currentGame,

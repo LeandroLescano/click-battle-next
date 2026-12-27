@@ -125,3 +125,39 @@ test("an old kicked record cannot reserve the replacement seat or change the hos
     0
   );
 });
+
+test("an old key with accents, spaces and a literal percent sign keeps the same database identity", async ({
+  hostPage,
+  userPage
+}) => {
+  const initial = await hostPage.createRoom({roomName: "Encuentro"});
+  const id = "club ñ 50% " + Date.now();
+  const room = (await hostPage.getRoom(initial))!;
+  await hostPage.setRawRoomAsAdmin(id, {...room, key: initial});
+  try {
+    await hostPage.page.goto("/legacy/game/" + encodeURIComponent(id));
+    await hostPage.page
+      .getByRole("button", {name: "Continue waiting"})
+      .click({timeout: 12000});
+    await userPage.page.goto(
+      "/legacy/game/" + encodeURIComponent(id) + "?via=qr"
+    );
+    await expect(hostPage.page.getByText("Players (2/2)")).toBeVisible();
+    await expect(userPage.page.getByText("Players (2/2)")).toBeVisible();
+    await expect
+      .poll(
+        async () =>
+          Object.values((await hostPage.getRoom(id))!.listUsers).length
+      )
+      .toBe(2);
+    await hostPage.page.getByRole("button", {name: "Go Back!"}).click();
+    await expect.poll(() => hostPage.getRoom(id)).toBeNull();
+    await expect(userPage.page).toHaveURL(/\/$/);
+    expect(await hostPage.getRoom(initial)).toBeTruthy();
+  } finally {
+    for (const key of [initial, id]) {
+      await hostPage.removeRoom(key);
+      await hostPage.removeDisconnectSignals(key);
+    }
+  }
+});

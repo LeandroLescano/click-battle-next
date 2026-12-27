@@ -1,6 +1,5 @@
 import {GameUser} from "@leandrolescano/click-battle-core";
 import {getDatabase, ref, update} from "firebase/database";
-import {useParams} from "next/navigation";
 import React, {useMemo} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
@@ -17,7 +16,6 @@ function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
   const {t} = useTranslation();
   const {game, isHost} = useGame();
   const db = getDatabase();
-  const {gameID} = useParams();
 
   const sortedUsers = useMemo(
     () => [...game.listUsers].sort((a, b) => (b.clicks || 0) - (a.clicks || 0)),
@@ -25,8 +23,8 @@ function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
   );
 
   const kickUser = (userKey: string | null) => {
-    if (userKey) {
-      const userRef = ref(db, `games/${gameID}/listUsers/${userKey}`);
+    if (userKey && isHost && userKey !== localUserKey && game.key) {
+      const userRef = ref(db, `games/${game.key}/listUsers/${userKey}`);
       update(userRef, {kickOut: true})
         .then(() => {
           Swal.fire({

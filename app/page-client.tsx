@@ -372,7 +372,7 @@ const Home = () => {
       setGame(game);
       if (user?.uid) {
         if (game.ownerUser.key === user.uid) {
-          router.push(`/game/${game.key}`);
+          router.push(`/game/${encodeURIComponent(game.key)}`);
           return;
         }
         trackEvent("enter_room", {
@@ -383,7 +383,7 @@ const Home = () => {
           maxUsers: game.settings.maxUsers,
           isRegistered: !user.isAnonymous
         });
-        router.push(`/game/${game.key}`);
+        router.push(`/game/${encodeURIComponent(game.key)}`);
       } else {
         console.error("Error loading user to game");
       }
