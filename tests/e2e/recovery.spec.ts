@@ -9,9 +9,9 @@ async function denyRequest(
   verb: "q" | "p" | "m",
   target: RegExp,
   status?: string,
-  stillBlocked?: () => boolean
+  stillBlocked?: (denied: number) => boolean
 ) {
-  let denied = false;
+  let count = 0;
   await page.routeWebSocket(
     (url) =>
       ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "9000",
@@ -19,7 +19,7 @@ async function denyRequest(
       const server = client.connectToServer();
       client.onMessage((frame) => {
         if (
-          (stillBlocked ? stillBlocked() : !denied) &&
+          (stillBlocked ? stillBlocked(count) : count === 0) &&
           typeof frame === "string" &&
           frame.startsWith("{")
         ) {
@@ -38,7 +38,7 @@ async function denyRequest(
               (verb === "m" &&
                 (request.b.d as {status?: string})?.status === status))
           ) {
-            denied = true;
+            count++;
             client.send(
               JSON.stringify({
                 t: "d",
@@ -55,7 +55,7 @@ async function denyRequest(
       });
     }
   );
-  return () => denied;
+  return Object.assign(() => count > 0, {count: () => count});
 }
 
 test("a cancelled room list offers a retry instead of pretending there are no rooms", async ({
@@ -377,49 +377,65 @@ test("a rejected return leaves the round visible, offers a second attempt and ne
   await hostPage.removeRoom(id);
 });
 
-test("Reaction records a single confirmed finish after a rejected round end", async ({
-  hostPage,
-  userPage
-}) => {
-  const host = hostPage.page,
-    guest = userPage.page;
-  const name = "end-reaction-" + Date.now().toString(36);
-  const id = await hostPage.createRoom({roomName: name, gameMode: "reaction"});
-  const denied = await denyRequest(
-    host,
-    "p",
-    new RegExp("^/games/" + id + "/reactionRounds/[^/]+/status$"),
-    "ended"
+for (const blocked of ["signal", "ended", "persistent"] as const) {
+  test(
+    "Reaction records one finish after an interrupted transition - " + blocked,
+    async ({hostPage, userPage}) => {
+      const host = hostPage.page,
+        guest = userPage.page;
+      const name = "end-reaction-" + Date.now().toString(36);
+
+      const id = await hostPage.createRoom({
+        roomName: name,
+        gameMode: "reaction"
+      });
+      const denied = await denyRequest(
+        host,
+        "p",
+        new RegExp("^/games/" + id + "/reactionRounds/[^/]+/status$"),
+        blocked === "signal" ? "signal" : "ended",
+        (count) => count < (blocked === "persistent" ? 2 : 1)
+      );
+      await observeAnalytics(host);
+      await host.reload();
+      await userPage.openRoomByName(name);
+      await host.getByRole("button", {name: "Start reaction round"}).click();
+      await expect(guest.getByRole("button", {name: "Click!"})).toBeEnabled({
+        timeout: 7000
+      });
+      await Promise.all([
+        host.keyboard.press("Space"),
+        guest.keyboard.press("Space")
+      ]);
+      await expect.poll(denied, {timeout: 7000}).toBe(true);
+      const alert = host
+        .getByRole("alert")
+        .filter({hasText: "Unable to update the round."});
+
+      const finishes = async () =>
+        (await readAnalytics(host)).filter(
+          (event) => event.name === "game_finish"
+        );
+      if (blocked === "persistent") {
+        await expect.poll(denied.count).toBe(2);
+        await expect(alert).toBeVisible();
+        await expect(host.getByRole("button", {name: "Rematch"})).toHaveCount(
+          0
+        );
+        expect(await finishes()).toHaveLength(0);
+        expect(await hostPage.getRoomHistory(id)).toBeFalsy();
+        await alert.getByRole("button", {name: "Try again"}).click();
+      }
+      await expect(host.getByRole("button", {name: "Rematch"})).toBeEnabled();
+      await expect
+        .poll(() => hostPage.getRoomHistory(id))
+        .toMatchObject({roundsPlayed: 1, gamesPlayed: [{validReactions: 2}]});
+      expect(await finishes()).toMatchObject([{params: {validReactions: 2}}]);
+      await expect(alert).toHaveCount(0);
+      await hostPage.removeRoom(id);
+    }
   );
-  await observeAnalytics(host);
-  await host.reload();
-  await userPage.openRoomByName(name);
-  await host.getByRole("button", {name: "Start reaction round"}).click();
-  await expect(guest.getByRole("button", {name: "Click!"})).toBeEnabled({
-    timeout: 7000
-  });
-  await Promise.all([
-    host.keyboard.press("Space"),
-    guest.keyboard.press("Space")
-  ]);
-  await expect.poll(denied, {timeout: 7000}).toBe(true);
-  const alert = host
-    .getByRole("alert")
-    .filter({hasText: "Unable to update the round."});
-  await expect(alert).toBeVisible();
-  await expect(host.getByRole("button", {name: "Rematch"})).toHaveCount(0);
-  const finishes = async () =>
-    (await readAnalytics(host)).filter((event) => event.name === "game_finish");
-  expect(await finishes()).toHaveLength(0);
-  expect(await hostPage.getRoomHistory(id)).toBeFalsy();
-  await alert.getByRole("button", {name: "Try again"}).click();
-  await expect(host.getByRole("button", {name: "Rematch"})).toBeEnabled();
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 1, gamesPlayed: [{validReactions: 2}]});
-  expect(await finishes()).toMatchObject([{params: {validReactions: 2}}]);
-  await expect(alert).toHaveCount(0);
-});
+}
 
 test("a rejected reaction is not locked in or counted and can be retried while open", async ({
   hostPage,

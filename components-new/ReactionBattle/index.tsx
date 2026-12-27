@@ -109,6 +109,7 @@ const ReactionBattle = ({
   const signalShownAtPerformanceRef = useRef<number | null>(null);
   const visibleRound = useRef<string | null>(null);
   const transitionRef = useRef<string | null>(null);
+  const retried = useRef(new Set<string>());
   const recordedRoundId = useRef<string | null>(null);
   const [finishedRound, setFinishedRound] = useState<string | null>(null);
   const [failedStatus, setFailedStatus] = useState<string | null>(null);
@@ -339,6 +340,7 @@ const ReactionBattle = ({
   useLayoutEffect(() => {
     if (visibleRound.current !== activeRoundId) {
       visibleRound.current = activeRoundId;
+      retried.current.clear();
       signalShownAtRef.current = null;
       signalShownAtPerformanceRef.current = null;
       submittingRef.current = false;
@@ -380,6 +382,37 @@ const ReactionBattle = ({
       : phase === "confirming"
         ? "signal"
         : null;
+
+  // A single interruption must not keep everyone waiting on the host.
+  // Only retry the same guarded status write, never a result or a start.
+  useEffect(() => {
+    if (!failedStatus || !activeRoundId || pendingTransition) return;
+    if (
+      !isHost ||
+      isRoundFinished ||
+      (failedStatus === "signal" && session?.status === "signal")
+    ) {
+      setFailedStatus(null);
+      setTransitionError(null);
+      return;
+    }
+    if (failedStatus !== nextStatus || retried.current.has(failedStatus))
+      return;
+    const timer = window.setTimeout(() => {
+      retried.current.add(failedStatus);
+      setFailedStatus(null);
+      setTransitionError(null);
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [
+    activeRoundId,
+    failedStatus,
+    isHost,
+    isRoundFinished,
+    nextStatus,
+    pendingTransition,
+    session?.status
+  ]);
 
   useEffect(() => {
     if (
