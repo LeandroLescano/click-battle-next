@@ -67,7 +67,7 @@ test("reaction time starts when the confirmed signal becomes actionable", async 
     guest.getByRole("button", {name: "Stay ready..."})
   ).toBeDisabled();
   await guest.keyboard.press("Space");
-  await hostPage.page.getByRole("button", {name: "Click!"}).click();
+  // Keep the guest delay independent of host input latency.
   await guest.waitForTimeout(300);
   const beforeConfirmation = await guest.evaluate(() => Date.now());
   delayed.resume();
