@@ -2,21 +2,15 @@ import Image from "next/image";
 import Link from "next/link";
 import {useRouter} from "next/navigation";
 import React, {useState} from "react";
-import {
-  Dropdown,
-  DropdownButton,
-  OverlayTrigger,
-  Tooltip
-} from "react-bootstrap";
+import {Dropdown, DropdownButton} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 
 import {CoffeeLink} from "components-new/CoffeeLink";
 import {FeedbackActions} from "components-new/FeedbackActions";
+import {LoginModal} from "components-new/LoginModal";
 import {useAuth} from "contexts/AuthContext";
 import {languages} from "i18n/settings";
 import {trackEvent} from "services/analytics";
-
-import {ModalLogin} from "./ModalLogin";
 
 export const Footer = () => {
   const [showModal, setShowModal] = useState(false);
@@ -33,12 +27,12 @@ export const Footer = () => {
 
   return (
     <>
-      <footer className="mt-auto d-flex flex-column-reverse flex-md-row justify-content-centers justify-content-md-between w-100 align-items-baseline pb-2">
+      <footer className="mt-auto d-flex flex-column-reverse flex-md-row justify-content-center justify-content-md-between w-100 align-items-baseline pb-2">
         <div className="footer mx-auto mx-md-0">
           <CoffeeLink />
         </div>
         {user && !user.isAnonymous ? (
-          <div className="d-flex gap-2 mx-auto mx-md-0 my-2">
+          <div className="d-flex flex-wrap justify-content-center gap-2 mx-auto mx-md-0 my-2">
             <FeedbackActions />
             <span aria-hidden="true"> | </span>
             <Link href="/ranking">{t("Ranking")}</Link>
@@ -48,7 +42,7 @@ export const Footer = () => {
             </button>
           </div>
         ) : (
-          <div className="d-flex gap-2 justify-content-center w-sm-100 flex-fill align-self-center pb-sm-2 pb-0">
+          <div className="d-flex gap-2 justify-content-center flex-wrap flex-fill align-self-center pb-sm-2 pb-0">
             <Link href="/ranking">{t("Ranking")}</Link>
             <span>|</span>
             <button type="button" onClick={toggleModal}>
@@ -91,18 +85,13 @@ export const Footer = () => {
                 </Dropdown.Item>
               ))}
             </DropdownButton>
-            <OverlayTrigger
-              overlay={
-                <Tooltip>{t("Logged as", {name: gameUser.username})}</Tooltip>
-              }
-            >
-              <Image
-                src="/icons/clicky-right.svg"
-                alt=""
-                height={35}
-                width={35}
-              />
-            </OverlayTrigger>
+            <Image
+              src="/icons/clicky-right.svg"
+              alt={t("Logged as", {name: gameUser.username})}
+              title={t("Logged as", {name: gameUser.username})}
+              height={35}
+              width={35}
+            />
             <button className="btn-logout btn-click" onClick={signOut}>
               {t("Log out")}
             </button>
@@ -110,7 +99,7 @@ export const Footer = () => {
         )}
       </footer>
 
-      <ModalLogin
+      <LoginModal
         allowAnonymous={false}
         show={showModal}
         onClose={toggleModal}

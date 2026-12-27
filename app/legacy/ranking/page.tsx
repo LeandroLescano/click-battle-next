@@ -1,9 +1,8 @@
 import Link from "next/link";
 import React from "react";
-import {Card, CardBody, CardHeader, Container} from "react-bootstrap";
 
-import {RankingList} from "components/RankingList";
-import UpdatedTime from "components/UpdatedTime";
+import {RankingList} from "components-new/Ranking/components/RankingList";
+import {UpdatedAt} from "components-new/Ranking/UpdatedAt";
 import {getServerTranslations} from "i18n/server";
 import {LeftArrow} from "icons/LeftArrow";
 import {customInitApp} from "lib/firebase-admin-config";
@@ -11,39 +10,25 @@ import {loadClassicRanking} from "lib/ranking/loadClassic";
 
 customInitApp();
 
-const Ranking = async () => {
+export default async function Ranking() {
   const {t} = await getServerTranslations("translation");
   const {users, lastUpdate} = await loadClassicRanking();
-
   return (
-    <Container fluid="md" className="p-2 h-100">
-      <Card className="h-100">
-        <CardHeader>
-          <section className="d-flex flex-lg-row align-items-lg-end justify-content-between mb-0 gap-lg-0 gap-2">
-            <span className="flex-fill d-flex gap-4 align-items-lg-end align-items-center">
-              <Link
-                href="/legacy"
-                aria-label={t("Go Back!")}
-                className="btn-click small p-2 btn-back mb-2 float-lg-start"
-              >
-                <span
-                  aria-hidden="true"
-                  className="d-inline-block align-middle mx-2"
-                >
-                  <LeftArrow />
-                </span>
-              </Link>
-              <h1 className="mb-0">Click masters</h1>
-            </span>
-            <UpdatedTime text={t("Last update") + ":"} date={lastUpdate} />
-          </section>
-        </CardHeader>
-        <CardBody className="d-flex flex-column h-100 overflow-y-auto p-1">
-          <RankingList users={users} />
-        </CardBody>
-      </Card>
-    </Container>
+    <main className="mx-auto flex h-dvh min-h-[32rem] w-full max-w-[58rem] flex-col gap-4 p-4 text-primary-700 dark:text-primary-100 md:p-8">
+      <div className="flex items-center gap-4">
+        <Link
+          href="/legacy"
+          aria-label={t("Go Back!")}
+          className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-current"
+        >
+          <LeftArrow />
+        </Link>
+        <h1 className="text-3xl font-bold md:text-5xl">{t("Click masters")}</h1>
+      </div>
+      <p className="text-lg font-semibold">
+        {t("Last update")}: <UpdatedAt date={lastUpdate} />
+      </p>
+      <RankingList mode="classic-speed" users={users} />
+    </main>
   );
-};
-
-export default Ranking;
+}

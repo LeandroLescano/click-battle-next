@@ -3,7 +3,6 @@ $--light-pink: #fff0f0;
 $--pink: #ffe9e9;
 $--dark-pink: #f9c4d2;
 $--pink-border: #b18597;
-$--darker-pink: #f75580;
 
 $toast-max-width: 800px;
 $primary: #f75580;
@@ -14,15 +13,13 @@ $primary: #f75580;
 
 @import "../node_modules/bootstrap/scss/bootstrap.scss";
 
-:root {
+& {
   --pink-shadow: #ffe3e2;
-  --background-sidebar: #fff0f0;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
+  & {
     --pink-shadow: #ffe3e217;
-    --background-sidebar: #424242;
   }
 }
 
@@ -30,12 +27,25 @@ button {
   position: relative;
   display: inline-block;
   cursor: pointer;
-  outline: none;
   border: 0;
   vertical-align: middle;
   text-decoration: none;
   font-size: inherit;
   font-family: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+.form-name:focus-visible {
+  outline: 3px solid #3456ce;
+  outline-offset: 4px;
+}
+
+.toast .btn-close {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 button.btn-click {
@@ -129,84 +139,13 @@ button.btn-click svg {
   border-radius: 0.75em;
 }
 
-.form-name:focus {
-  outline: none !important;
-}
-
 .form-name:disabled {
   background-color: lightgray;
   border: 2px solid gray;
 }
 
-.row-click {
-  height: 36px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.row-user {
-  font-weight: 600;
-  color: $--text;
-  text-transform: uppercase;
-  padding: 0.25em 1em;
-  background: $--light-pink;
-  border: 2px solid $--pink-border;
-  border-radius: 0.75em;
-  -webkit-touch-callout: none;
-
-  /* iOS Safari */
-  -webkit-user-select: none;
-
-  /* Safari */
-  -khtml-user-select: none;
-
-  /* Konqueror HTML */
-  -moz-user-select: none;
-
-  /* Old versions of Firefox */
-  -ms-user-select: none;
-
-  /* Internet Explorer/Edge */
-  user-select: none;
-
-  /* Non-prefixed version, currently supported by Chrome, Edge, Opera and Firefox */
-}
-
-.row-user:focus {
-  outline: none !important;
-}
-
-.row-user svg,
 .card-room svg {
   height: 20px;
-}
-
-.local-row {
-  background-color: $--darker-pink;
-  border-color: $--light-pink;
-  color: white;
-}
-
-.no-select {
-  -webkit-touch-callout: none;
-
-  /* iOS Safari */
-  -webkit-user-select: none;
-
-  /* Safari */
-  -khtml-user-select: none;
-
-  /* Konqueror HTML */
-  -moz-user-select: none;
-
-  /* Old versions of Firefox */
-  -ms-user-select: none;
-
-  /* Internet Explorer/Edge */
-  user-select: none;
-
-  /* Non-prefixed version, currently supported by Chrome, Edge, Opera and Firefox */
 }
 
 .card.card-room {
@@ -224,10 +163,6 @@ button.btn-click svg {
     background 150ms cubic-bezier(0, 0, 0.58, 1);
 }
 
-.card.card-room:has(ins[data-ad-status="unfilled"]) {
-  display: none;
-}
-
 .card.card-room::before {
   position: absolute;
   content: "";
@@ -236,7 +171,7 @@ button.btn-click svg {
   top: 0;
   left: 0;
   right: 0;
-  bottom: inset;
+  bottom: 0;
   background: $--dark-pink;
   border-radius: inherit;
   box-shadow:
@@ -270,33 +205,4 @@ button.btn-click svg {
     0 0 0 2px $--pink-border,
     0 0 var(--pink-shadow);
   transform: translate3d(0, 0, -1em);
-}
-
-@media only screen and (max-width: 768px) {
-  .opponents-container {
-    max-height: 212px;
-    overflow-y: auto;
-  }
-}
-
-.visitor-container {
-  animation: 0.2s ease;
-}
-
-@media screen and (min-width: 640px) {
-  .opponents-container::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  .opponents-container::-webkit-scrollbar {
-    width: 0.5em;
-    position: absolute;
-    background: transparent;
-    overflow: overlay;
-  }
-
-  .opponents-container::-webkit-scrollbar-thumb {
-    background: $--dark-pink;
-    border-radius: 0.5em;
-  }
 }

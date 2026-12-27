@@ -1,16 +1,14 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 "use client";
 import {getDatabase, onValue, ref} from "@firebase/database";
-import dynamic from "next/dynamic";
 import {useRouter, useSearchParams} from "next/navigation";
 import React, {useEffect, useState} from "react";
-import {Toast, ToastContainer} from "react-bootstrap";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
-import {CardGame, Footer, ModalCreateUsername} from "components";
+import {CardGame} from "components/CardGame";
 import CreateSection from "components/CreateSection/CreateSection";
-import {ModalLoginProps} from "components/ModalLogin/types";
+import {Footer} from "components/Footer";
+import {GuestHome} from "components-new/GuestHome";
 import {Loading} from "components-new/Loading";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
@@ -20,15 +18,7 @@ import {readPreference, setPreference} from "lib/browser/preferences";
 import {readRealtimeRoom} from "lib/game/readRealtimeRoom";
 import {trackEvent} from "services/analytics";
 
-const ModalLogin = dynamic<ModalLoginProps>(
-  () =>
-    import("../../components/ModalLogin").then(
-      (component) => component.ModalLogin
-    ),
-  {
-    ssr: false
-  }
-);
+import "../../styles/index.scss";
 
 const Home = () => {
   const [listGames, setListGames] = useState<Game[]>([]);
@@ -36,16 +26,14 @@ const Home = () => {
   const router = useRouter();
   const params = useSearchParams();
   const db = getDatabase();
-  const {gameUser, loading} = useAuth();
+  const {user, gameUser, loading} = useAuth();
   const {resetGame} = useGame();
   const handleEnterGame = useOpenRoom();
   const {t} = useTranslation();
 
   useEffect(() => {
-    //If exist userKey get user from DB
     if (params.get("kickedOut") === "true") {
       router.replace("/legacy");
-      //TODO: Add a global Swal mixin with heightAuto:false
       Swal.fire({
         title: t("You were kicked out by the owner"),
         icon: "error",
@@ -110,14 +98,21 @@ const Home = () => {
     setShowNewStyleToast(false);
   };
 
-  if (loading) return <Loading />;
+  if (loading || !user || (user.isAnonymous && !gameUser?.username)) {
+    return <GuestHome />;
+  }
+  // Registered players who still need a nickname use PlayerProviders' single dialog.
+  if (!gameUser?.username) return <Loading />;
 
   return (
-    <>
-      <ToastContainer position="top-center" className="mt-2">
-        <Toast show={showNewStyleToast} animation>
-          <Toast.Body className="d-flex gap-2 align-items-center py-3 bg-white rounded">
-            <>
+    <div className="legacy-lobby">
+      <main data-bs-theme="light" className="main d-flex">
+        {showNewStyleToast && (
+          <aside
+            aria-label={t("Check out our fresh new look!")}
+            className="toast show mx-auto mt-2 flex-shrink-0"
+          >
+            <div className="d-flex gap-2 align-items-center py-3 bg-white rounded fs-5">
               <span className="text-dark">
                 {t("Check out our fresh new look!")}
               </span>
@@ -132,22 +127,17 @@ const Home = () => {
                 className="btn btn-close"
                 onClick={handleOnCancelStyling}
               />
-            </>
-          </Toast.Body>
-        </Toast>
-      </ToastContainer>
-      <main className="main h-100 d-flex overflow-y-auto">
-        <div className="d-flex flex-md-row flex-column w-100 flex-fill p-md-0 p-4">
-          <div className="col-lg-4 order-md-1 create-section">
+            </div>
+          </aside>
+        )}
+        <div className="d-flex flex-lg-row flex-column w-100 flex-fill p-lg-0 px-2 py-4">
+          <div className="col-lg-4 order-lg-1 create-section">
             <CreateSection />
           </div>
           <div className="col-lg-8 order-md-0 rooms-section">
             <h2>{t("Available rooms")}</h2>
             {listGames.length > 0 ? (
-              <div
-                className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 mh-100 align-content-start"
-                style={{minHeight: "90%"}}
-              >
+              <div className="row w-100 mx-0 align-content-start">
                 {listGames.map((game, i) => (
                   <CardGame
                     key={game.key}
@@ -162,9 +152,7 @@ const Home = () => {
         </div>
         <Footer />
       </main>
-      <ModalLogin />
-      <ModalCreateUsername />
-    </>
+    </div>
   );
 };
 
