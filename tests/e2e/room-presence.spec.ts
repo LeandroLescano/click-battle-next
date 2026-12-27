@@ -59,6 +59,17 @@ async function monitor(page: Page) {
   };
 }
 
+// A lobby click starts navigation. Wait for the guest to reach this exact
+// room before checking the update delivered to a different browser.
+async function confirmGuestRoom(guest: Page, id: string) {
+  await expect(guest).toHaveURL((url) => url.pathname === "/game/" + id, {
+    timeout: 15000
+  });
+  await expect(guest.locator(".opponent-row.local")).toHaveCount(1, {
+    timeout: 12000
+  });
+}
+
 test("a player update does not clear a nonexistent host signal", async ({
   hostPage,
   userPage
@@ -69,6 +80,7 @@ test("a player update does not clear a nonexistent host signal", async ({
   await expect.poll(socket.registered).toBeGreaterThan(0);
   const previous = socket.clears();
   await userPage.openRoomByName(name);
+  await confirmGuestRoom(userPage.page, id);
   await expect(hostPage.page.getByText("Players (2/2)")).toBeVisible();
   expect(socket.clears()).toBe(previous);
   await hostPage.removeRoom(id);
@@ -102,6 +114,7 @@ test("a guest recovers the seat after a network loss without counting another jo
   const id = await hostPage.createRoom({roomName: name});
   await observeAnalytics(guest);
   await userPage.openRoomByName(name);
+  await confirmGuestRoom(userPage.page, id);
   await expect(hostPage.page.getByText("Players (2/2)")).toBeVisible();
   await expect.poll(socket.registered).toBeGreaterThan(0);
   const count = socket.registered();
@@ -154,6 +167,7 @@ test("a changed password during a disconnect prevents automatic re-entry", async
   const name = "changed-" + Date.now().toString(36);
   const id = await hostPage.createRoom({roomName: name});
   await userPage.openRoomByName(name);
+  await confirmGuestRoom(userPage.page, id);
   const host = hostPage.page;
   await expect(host.getByText("Players (2/2)")).toBeVisible();
   await expect.poll(socket.registered).toBeGreaterThan(0);
