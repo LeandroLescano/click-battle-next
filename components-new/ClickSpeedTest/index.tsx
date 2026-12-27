@@ -25,9 +25,11 @@ export const ClickSpeedTest = () => {
   const [clicks, setClicks] = useState(0);
   const [remainingMs, setRemainingMs] = useState(DURATION_MS);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const focusAfter = useRef<"countdown" | "locked" | null>(null);
   const preparationDeadlineRef = useRef<number | null>(null);
   const [phase, setPhase] = useState<
-    "ready" | "countdown" | "running" | "locked" | "complete"
+    "ready" | "countdown" | "running" | "locked" | "complete" | "interrupted"
   >("ready");
   const clicksRef = useRef(0);
   const deadlineRef = useRef<number | null>(null);
@@ -43,16 +45,66 @@ export const ClickSpeedTest = () => {
     if (finishedRef.current) return;
     finishedRef.current = true;
     deadlineRef.current = null;
+    focusAfter.current = stageRef.current?.contains(document.activeElement)
+      ? "locked"
+      : null;
     const result = buildClickSpeedTestResult(clicksRef.current);
     setRemainingMs(0);
     setPhase("locked");
     trackEvent("click_speed_test_complete", result);
   }, []);
 
+  // A partial attempt cannot be resumed as a full five-second test.
+  const interrupt = useCallback(() => {
+    const deadline = deadlineRef.current;
+    if (deadline === null && preparationDeadlineRef.current === null) return;
+    if (deadline !== null && performance.now() >= deadline) {
+      finishTest();
+      return;
+    }
+    preparationDeadlineRef.current = null;
+    deadlineRef.current = null;
+    finishedRef.current = true;
+    clicksRef.current = 0;
+    setClicks(0);
+    setRemainingMs(DURATION_MS);
+    setPhase("interrupted");
+    trackEvent("click_speed_test_interrupted", {
+      action: deadline === null ? "countdown" : "running"
+    });
+  }, [finishTest]);
+
+  useEffect(() => {
+    const checkVisibility = () => {
+      if (document.hidden) interrupt();
+    };
+    document.addEventListener("visibilitychange", checkVisibility);
+    window.addEventListener("pagehide", interrupt);
+    return () => {
+      document.removeEventListener("visibilitychange", checkVisibility);
+      window.removeEventListener("pagehide", interrupt);
+    };
+  }, [interrupt]);
+
+  // When React removes the focused pad or retry button, move to its
+  // replacement. Don't take focus back if the visitor moved elsewhere.
+  useEffect(() => {
+    // A fast retry can be clicked before the previous result effect runs.
+    // Only the render that owns this request can consume it.
+    if (focusAfter.current !== phase) return;
+    focusAfter.current = null;
+    if (!document.hidden && document.activeElement === document.body) {
+      stageRef.current
+        ?.querySelector<HTMLElement>(".cst-pad, .cst-result")
+        ?.focus({preventScroll: true});
+    }
+  }, [phase]);
+
   useEffect(() => {
     if (phase !== "running" || deadlineRef.current === null) return;
     const deadline = deadlineRef.current;
     const updateCountdown = () => {
+      if (deadlineRef.current !== deadline) return;
       const left = remainingTestMs(deadline, performance.now());
       if (left === 0) finishTest();
       else setRemainingMs(left);
@@ -80,7 +132,8 @@ export const ClickSpeedTest = () => {
       return;
     const preparationDeadline = preparationDeadlineRef.current;
     const beginRound = () => {
-      if (preparationDeadlineRef.current === null) return;
+      if (preparationDeadlineRef.current !== preparationDeadline) return;
+      if (document.hidden) return interrupt();
       preparationDeadlineRef.current = null;
       // Start a fresh deadline here: preparation never consumes playing time.
       deadlineRef.current = performance.now() + DURATION_MS;
@@ -106,11 +159,19 @@ export const ClickSpeedTest = () => {
       window.clearInterval(timer);
       window.clearTimeout(timeout);
     };
-  }, [phase]);
+  }, [phase, interrupt]);
 
   const startTest = () => {
-    if (preparationDeadlineRef.current !== null || deadlineRef.current !== null)
+    if (
+      document.hidden ||
+      preparationDeadlineRef.current !== null ||
+      deadlineRef.current !== null
+    )
       return;
+    focusAfter.current =
+      phase === "complete" && stageRef.current?.contains(document.activeElement)
+        ? "countdown"
+        : null;
     clicksRef.current = 0;
     preparationDeadlineRef.current =
       performance.now() + COUNTDOWN_SECONDS * 1000;
@@ -122,11 +183,9 @@ export const ClickSpeedTest = () => {
   };
 
   const registerClick = () => {
-    if (phase !== "running") return;
-    if (
-      deadlineRef.current === null ||
-      remainingTestMs(deadlineRef.current, performance.now()) === 0
-    ) {
+    if (phase !== "running" || deadlineRef.current === null) return;
+    if (document.hidden) return interrupt();
+    if (remainingTestMs(deadlineRef.current, performance.now()) === 0) {
       finishTest();
       return;
     }
@@ -177,7 +236,7 @@ export const ClickSpeedTest = () => {
             aria-label={t("Click speed test")}
           >
             <div className="cst-arena-heading">
-              <span className="cst-state">
+              <span className="cst-state" role="status">
                 <span className="cst-state-dot" aria-hidden="true" />
                 {showResult
                   ? t("Test complete")
@@ -185,7 +244,9 @@ export const ClickSpeedTest = () => {
                     ? t("Get ready")
                     : isRunning
                       ? t("In progress")
-                      : t("Ready to play")}
+                      : phase === "interrupted"
+                        ? t("Test interrupted")
+                        : t("Ready to play")}
               </span>
               <span className="cst-round-label">{t("5-second test")}</span>
             </div>
@@ -216,11 +277,12 @@ export const ClickSpeedTest = () => {
               />
             </div>
 
-            <div className="cst-stage">
+            <div className="cst-stage" ref={stageRef}>
               {showResult ? (
                 <div
                   className="cst-result"
                   data-testid="click-speed-test-result"
+                  tabIndex={-1}
                   aria-live="polite"
                 >
                   <p className="cst-label">{t("Your result")}</p>
@@ -280,8 +342,21 @@ export const ClickSpeedTest = () => {
                         : "click-speed-test-start"
                   }
                   className="cst-pad"
-                  disabled={isCountingDown}
-                  onClick={isRunning ? registerClick : startTest}
+                  aria-disabled={isCountingDown || undefined}
+                  onKeyDown={(event) => {
+                    if (
+                      (event.key === "Enter" || event.key === " ") &&
+                      (event.repeat || isCountingDown)
+                    )
+                      event.preventDefault();
+                  }}
+                  onClick={
+                    isCountingDown
+                      ? undefined
+                      : isRunning
+                        ? registerClick
+                        : startTest
+                  }
                 >
                   <svg
                     className="cst-pointer"
@@ -307,14 +382,18 @@ export const ClickSpeedTest = () => {
                       ? countdown
                       : isRunning
                         ? t("Click!")
-                        : t("Start test")}
+                        : phase === "interrupted"
+                          ? t("Try again")
+                          : t("Start test")}
                   </strong>
                   <span>
                     {isCountingDown
                       ? t("Get ready")
                       : isRunning
                         ? t("Click or tap anywhere here")
-                        : t("The timer starts after 3–2–1")}
+                        : phase === "interrupted"
+                          ? t("Stay on this tab until the test ends.")
+                          : t("The timer starts after 3–2–1")}
                   </span>
                 </Button>
               )}
