@@ -37,10 +37,10 @@ export const SettingsSidebar = ({
   showSideBar,
   handleSideBar
 }: SettingsSidebarProps) => {
-  const [settings, setSettings] = useState<Settings>({
-    ...options,
-    password: ""
-  });
+  // Only edited fields belong to the local draft. A later room snapshot can
+  // update every other control even while the panel is open.
+  const [draft, setDraft] = useState<Partial<Settings>>({});
+  const settings: Settings = {...options, password: "", ...draft};
   const [saving, setSaving] = useState(false);
   const capacity = useRoomCapacity(showSideBar);
   const {min, max} = roomCapacityBounds(playerCount, capacity);
@@ -59,22 +59,8 @@ export const SettingsSidebar = ({
   const showTimerField = !isReactionMode(settings.gameMode);
 
   useEffect(() => {
-    if (showSideBar) return;
-    setSettings({
-      password: "",
-      maxUsers: options.maxUsers,
-      gameMode: options.gameMode,
-      roomName: options.roomName,
-      timer: options.timer
-    });
-  }, [
-    idGame,
-    showSideBar,
-    options.maxUsers,
-    options.timer,
-    options.roomName,
-    options.gameMode
-  ]);
+    if (!showSideBar) setDraft({});
+  }, [idGame, showSideBar]);
 
   const saveSettings = async (removePassword = false) => {
     if (saving) return;
@@ -95,16 +81,18 @@ export const SettingsSidebar = ({
           : undefined;
         if (!active.current) return;
         await update(room, {
-          roomName: roomName ?? "",
-          "settings/maxUsers": Math.max(liveMin.current, maxUsers),
-          "settings/timer": timer,
+          ...(draft.roomName !== undefined ? {roomName: roomName ?? ""} : {}),
+          ...(draft.maxUsers !== undefined
+            ? {"settings/maxUsers": Math.max(liveMin.current, maxUsers)}
+            : {}),
+          ...(draft.timer !== undefined ? {"settings/timer": timer} : {}),
           ...(password ? {"settings/password": password} : {}),
           ...(canChangeGameMode && gameMode !== options.gameMode
             ? {gameMode, modeSettings: getWebModeSettings(gameMode)}
             : {})
         });
       }
-      setSettings((current) => ({...current, password: ""}));
+      setDraft((current) => (removePassword ? {...current, password: ""} : {}));
       Toast.fire({
         title: t("Settings updated"),
         icon: "success"
@@ -153,9 +141,7 @@ export const SettingsSidebar = ({
             containerClassName="flex-1"
             data-label="Room name"
             value={settings.roomName ?? ""}
-            onChange={(ref) =>
-              setSettings({...settings, roomName: ref.target.value})
-            }
+            onChange={(ref) => setDraft({...draft, roomName: ref.target.value})}
           />
           <div>
             <Input
@@ -170,7 +156,7 @@ export const SettingsSidebar = ({
               containerClassName="flex-1"
               data-label="Password"
               onChange={(ref) =>
-                setSettings({...settings, password: ref.target.value})
+                setDraft({...draft, password: ref.target.value})
               }
               placeholder={t("Password")}
             />
@@ -187,7 +173,7 @@ export const SettingsSidebar = ({
           {canChangeGameMode && (
             <GameModeSelection
               compact
-              onSelect={(gameMode) => setSettings({...settings, gameMode})}
+              onSelect={(gameMode) => setDraft({...draft, gameMode})}
               selectedGameMode={settings.gameMode}
             />
           )}
@@ -199,7 +185,7 @@ export const SettingsSidebar = ({
             data-label="Max number of users"
             value={Math.min(max, Math.max(min, settings.maxUsers))}
             onChange={(ref) =>
-              setSettings({...settings, maxUsers: Number(ref.target.value)})
+              setDraft({...draft, maxUsers: Number(ref.target.value)})
             }
           >
             {[...Array.from(range(min, max + 1))].map((val, i) => (
@@ -217,7 +203,7 @@ export const SettingsSidebar = ({
               data-label="Timer"
               value={settings.timer}
               onChange={(ref) =>
-                setSettings({...settings, timer: Number(ref.target.value)})
+                setDraft({...draft, timer: Number(ref.target.value)})
               }
             >
               {AVAILABLE_TIMES.map((val, i) => (

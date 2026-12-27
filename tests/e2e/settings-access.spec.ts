@@ -157,3 +157,41 @@ for (const gameMode of ["classic-speed", "reaction"] as const) {
     }
   );
 }
+
+test("edits keep their value but untouched settings follow the live room", async ({
+  hostPage
+}) => {
+  const {page} = hostPage;
+  const id = await hostPage.createRoom({roomName: "Draft-" + Date.now()});
+  try {
+    await page.getByRole("button", {name: "Settings", exact: true}).click();
+    const panel = page.getByRole("complementary", {name: "Settings"});
+    const roomName = panel.getByRole("textbox", {name: "Room name"});
+    const capacity = panel.getByLabel("Max number of users");
+    const timer = panel.getByLabel("Timer");
+    await roomName.fill("Current draft");
+    const current = await hostPage.getRoom(id);
+    if (!current) throw Error("Expected lobby");
+    await hostPage.setRawRoomAsAdmin(id, {
+      ...current,
+      roomName: "Other edit",
+      settings: {...current.settings, maxUsers: 4, timer: 15}
+    });
+    await expect(capacity).toHaveValue("4");
+    await expect(timer).toHaveValue("15");
+    await expect(roomName).toHaveValue("Current draft");
+    await panel.getByRole("button", {name: "Save settings"}).click();
+    await expect
+      .poll(() => hostPage.getRoom(id))
+      .toMatchObject({
+        roomName: "Current draft",
+        settings: {maxUsers: 4, timer: 15}
+      });
+    const saved = await hostPage.getRoom(id);
+    await hostPage.setRawRoomAsAdmin(id, {...saved, roomName: "Latest"});
+    await expect(roomName).toHaveValue("Latest");
+  } finally {
+    await hostPage.removeRoom(id);
+    await hostPage.removeDisconnectSignals(id);
+  }
+});
