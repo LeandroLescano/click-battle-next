@@ -10,15 +10,15 @@ import {BrandTitle} from "components-new/Header/BrandTitle";
 import {LanguageDropdown} from "components-new/LanguageDropdown";
 import {
   buildClickSpeedTestResult,
-  CLICK_SPEED_TEST_DURATION_SECONDS
-} from "lib/click-speed-test/session.cjs";
+  CLICK_SPEED_TEST_DURATION_SECONDS,
+  TEST_DURATION_MS as DURATION_MS,
+  remainingTestMs
+} from "lib/click-speed-test/session";
 import {trackEvent} from "services/analytics";
 
 import "./styles.scss";
 
 const COUNTDOWN_SECONDS = 3;
-
-const DURATION_MS = CLICK_SPEED_TEST_DURATION_SECONDS * 1000;
 
 export const ClickSpeedTest = () => {
   const {t} = useTranslation();
@@ -51,13 +51,16 @@ export const ClickSpeedTest = () => {
 
   useEffect(() => {
     if (phase !== "running" || deadlineRef.current === null) return;
+    const deadline = deadlineRef.current;
     const updateCountdown = () => {
-      setRemainingMs(Math.max(deadlineRef.current! - Date.now(), 0));
+      const left = remainingTestMs(deadline, performance.now());
+      if (left === 0) finishTest();
+      else setRemainingMs(left);
     };
     const timer = window.setInterval(updateCountdown, 100);
     const timeout = window.setTimeout(
       finishTest,
-      Math.max(deadlineRef.current - Date.now(), 0)
+      remainingTestMs(deadline, performance.now())
     );
     return () => {
       window.clearInterval(timer);
@@ -80,7 +83,7 @@ export const ClickSpeedTest = () => {
       if (preparationDeadlineRef.current === null) return;
       preparationDeadlineRef.current = null;
       // Start a fresh deadline here: preparation never consumes playing time.
-      deadlineRef.current = Date.now() + DURATION_MS;
+      deadlineRef.current = performance.now() + DURATION_MS;
       setCountdown(0);
       setPhase("running");
       trackEvent("click_speed_test_start", {
@@ -89,7 +92,7 @@ export const ClickSpeedTest = () => {
     };
     const timer = window.setInterval(() => {
       const seconds = Math.max(
-        Math.ceil((preparationDeadline - Date.now()) / 1000),
+        Math.ceil((preparationDeadline - performance.now()) / 1000),
         0
       );
       setCountdown(seconds);
@@ -97,7 +100,7 @@ export const ClickSpeedTest = () => {
     }, 100);
     const timeout = window.setTimeout(
       beginRound,
-      Math.max(preparationDeadline - Date.now(), 0)
+      Math.max(preparationDeadline - performance.now(), 0)
     );
     return () => {
       window.clearInterval(timer);
@@ -109,7 +112,8 @@ export const ClickSpeedTest = () => {
     if (preparationDeadlineRef.current !== null || deadlineRef.current !== null)
       return;
     clicksRef.current = 0;
-    preparationDeadlineRef.current = Date.now() + COUNTDOWN_SECONDS * 1000;
+    preparationDeadlineRef.current =
+      performance.now() + COUNTDOWN_SECONDS * 1000;
     finishedRef.current = false;
     setClicks(0);
     setRemainingMs(DURATION_MS);
@@ -119,7 +123,10 @@ export const ClickSpeedTest = () => {
 
   const registerClick = () => {
     if (phase !== "running") return;
-    if (deadlineRef.current === null || Date.now() >= deadlineRef.current) {
+    if (
+      deadlineRef.current === null ||
+      remainingTestMs(deadlineRef.current, performance.now()) === 0
+    ) {
       finishTest();
       return;
     }
@@ -132,7 +139,7 @@ export const ClickSpeedTest = () => {
   const isRunning = phase === "running";
   const isLocked = phase === "locked";
   const showResult = isLocked || phase === "complete";
-  const timeLeft = (remainingMs / 1000).toFixed(1);
+  const timeLeft = (Math.ceil(remainingMs / 100) / 10).toFixed(1);
 
   return (
     <main className="cst">

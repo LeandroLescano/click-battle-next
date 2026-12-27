@@ -86,3 +86,30 @@ test("retry resets the score and prepares again; start analytics fires only when
     "0.2"
   );
 });
+
+test("adjusting the system clock cannot shorten a CPS session or extend its timer", async ({
+  page
+}) => {
+  await page.getByTestId("click-speed-test-start").click();
+  await page.clock.runFor(3000);
+  const target = page.getByTestId("click-speed-test-button");
+  await expect(target).toBeEnabled();
+  const initial = await page.evaluate(() => Date.now());
+  await page.clock.setSystemTime(new Date(initial - 60_000));
+  await page.clock.runFor(1000);
+  await expect(page.getByTestId("click-speed-test-timer")).toHaveText("4.0s");
+  await page.clock.setSystemTime(new Date(initial + 60_000));
+  await target.click();
+  await expect(page.locator(".cst-clicks strong")).toHaveText("1");
+  await page.clock.runFor(3999);
+  await expect(target).toBeEnabled();
+  await page.clock.runFor(1);
+  await expect(page.getByTestId("click-speed-test-score-cps")).toHaveText(
+    "0.2"
+  );
+  expect(
+    (await readAnalytics(page)).filter(
+      (item) => item.name === "click_speed_test_complete"
+    )
+  ).toHaveLength(1);
+});
