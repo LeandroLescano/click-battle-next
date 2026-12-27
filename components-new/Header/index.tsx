@@ -14,19 +14,19 @@ export const Header = () => {
   const {t} = useTranslation();
 
   return (
-    <header className="flex justify-between items-center">
-      <BrandTitle />
-      <div className="flex items-center gap-1 md:gap-9 flex-col-reverse md:flex-row">
+    <header className="flex flex-wrap justify-between items-center gap-2">
+      <BrandTitle compact />
+      <div className="ml-auto flex items-center gap-1.5 md:gap-9">
         <Button
           onClick={signOut}
           variant="outlined"
-          className="min-h-8 px-4 py-0.5 uppercase text-sm md:text-2xl md:min-w-36 w-full md:w-fit"
+          className="min-h-11 px-1.5 md:px-4 py-0.5 uppercase text-base md:text-2xl md:min-w-36"
         >
           {t("Log out")}
         </Button>
         <Button
           variant="outlined"
-          className="min-h-8 px-4 py-0.5 uppercase text-sm md:text-2xl md:min-w-36 w-full md:w-fit bg-primary-300 !text-white"
+          className="min-h-11 px-1.5 md:px-4 py-0.5 uppercase text-base md:text-2xl md:min-w-36 bg-primary-500 !text-white"
           onClick={() => setShowProfileModal(true)}
         >
           {t("Profile")}

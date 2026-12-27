@@ -117,7 +117,7 @@ export const SettingsSidebar = ({
     >
       <div className="min-w-0 w-full p-4 sm:px-10 sm:py-8 md:py-10">
         <div className="flex justify-between items-center mb-3 md:mb-6">
-          <h2 className="font-extrabold text-primary-300 text-2xl md:text-5xl">
+          <h2 className="font-extrabold text-primary-600 dark:text-primary-100 text-3xl md:text-5xl">
             {t("Settings")}
           </h2>
           <button
@@ -135,9 +135,9 @@ export const SettingsSidebar = ({
         >
           <Input
             label={t("Room name")}
-            labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
+            labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
             type="text"
-            className="h-9 md:h-12 text-xs md:text-lg mb-2"
+            className="h-11 md:h-12 text-base md:text-lg mb-2"
             containerClassName="flex-1"
             data-label="Room name"
             value={settings.roomName ?? ""}
@@ -148,11 +148,11 @@ export const SettingsSidebar = ({
               label={
                 options.password ? t("Change password") : t("Set password")
               }
-              labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
+              labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
               type="password"
               value={settings.password ?? ""}
               autoComplete="new-password"
-              className="h-9 md:h-12 text-xs md:text-lg mb-2"
+              className="h-11 md:h-12 text-base md:text-lg mb-2"
               containerClassName="flex-1"
               data-label="Password"
               onChange={(ref) =>
@@ -163,7 +163,7 @@ export const SettingsSidebar = ({
             {options.password && (
               <button
                 type="button"
-                className="underline cursor-pointer"
+                className="min-h-11 text-lg underline underline-offset-4 cursor-pointer"
                 onClick={() => saveSettings(true)}
               >
                 {t("Delete password")}
@@ -179,8 +179,8 @@ export const SettingsSidebar = ({
           )}
           <Select
             label={t("Max number of users")}
-            labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
-            className="mb-2 h-9 md:h-12 text-xs md:text-lg"
+            labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
+            className="mb-2 h-11 md:h-12 text-base md:text-lg"
             containerClassName="flex-1"
             data-label="Max number of users"
             value={Math.min(max, Math.max(min, settings.maxUsers))}
@@ -197,8 +197,8 @@ export const SettingsSidebar = ({
           {showTimerField && (
             <Select
               label={t("Timer")}
-              labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
-              className="mb-2 h-9 md:h-12 text-xs md:text-lg"
+              labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
+              className="mb-2 h-11 md:h-12 text-base md:text-lg"
               containerClassName="flex-1"
               data-label="Timer"
               value={settings.timer}
@@ -214,7 +214,7 @@ export const SettingsSidebar = ({
             </Select>
           )}
           <Button
-            className="w-full py-2 px-3 md:py-4 md:px-5 text-base md:text-3xl mt-4"
+            className="min-h-12 w-full py-2 px-3 md:py-4 md:px-5 text-lg md:text-3xl mt-4"
             onClick={() => saveSettings()}
             loading={saving}
           >

@@ -20,7 +20,7 @@
   border-radius: 999px;
   padding: 4px 10px;
   color: var(--color-primary-400);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1;
 }
@@ -45,13 +45,12 @@
   border-radius: 6px;
   padding: 8px 6px;
   color: var(--color-primary-400);
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   line-height: 1;
   text-align: center;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
   text-transform: uppercase;
-  white-space: nowrap;
 }
 
 .reaction-battle-phase-step--active {
@@ -343,7 +342,7 @@
   }
 }
 
-@media (min-width: 768px) {
+@media (min-width: 805px) {
   .reaction-battle-status-copy {
     min-height: 32px;
   }
@@ -367,11 +366,11 @@
 
   .reaction-battle-phase-step {
     padding: 10px 8px;
-    font-size: 13px;
+    font-size: 1rem;
   }
 }
 
-@media (max-height: 700px) and (min-width: 768px) {
+@media (max-height: 700px) and (min-width: 805px) {
   .game-room-title {
     margin-bottom: 0;
     font-size: 3rem;
@@ -410,16 +409,12 @@
 
   .reaction-battle-phase-step {
     padding: 8px 6px;
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .reaction-battle-leaderboard h3 {
     font-size: 2.25rem;
     line-height: 1;
-  }
-
-  .reaction-battle-leaderboard .opponents-container {
-    padding-top: 0;
   }
 
   .reaction-battle-leaderboard .opponent-row,

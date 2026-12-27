@@ -68,7 +68,7 @@ for (const locked of [false, true]) {
         expect(await qrEvents(host)).toEqual([]);
         await show(host).click();
         await expect(
-          panel(host).getByRole("heading", {name: "Scan to join"})
+          panel(host).getByRole("heading", {name: "Scan to join", level: 1})
         ).toBeFocused();
         await expect
           .poll(() => qrEvents(host))
@@ -139,7 +139,7 @@ test("the host can use the keyboard to dismiss, reopen and switch back to settin
     await expect(panel(page).locator("canvas")).toBeVisible();
     await panel(page).getByRole("button", {name: "Back to invitation"}).click();
     await expect(
-      panel(page).getByRole("heading", {name: /Invite a friend/})
+      panel(page).getByRole("heading", {name: /Invite a friend/, level: 1})
     ).toBeFocused();
     await panel(page).getByRole("button", {name: "Room settings"}).click();
     await expect(panel(page)).toHaveCount(0);

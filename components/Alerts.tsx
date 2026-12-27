@@ -11,6 +11,7 @@ export const requestPassword = async (
     title: t("Enter the password"),
     input: "password",
     inputAttributes: {
+      "aria-label": t("Enter the password"),
       autocomplete: "new-password"
     },
     showCancelButton: true,

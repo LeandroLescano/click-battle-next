@@ -22,7 +22,7 @@ export const GameHeader = ({
     <header className="flex justify-between items-center z-10">
       <Button
         variant="outlined"
-        className="px-2.5 py-0.5 md:px-5 md:py-1 text-sm md:text-2xl flex gap-1 md:gap-2 items-center"
+        className="min-h-11 px-1.5 py-0.5 md:px-5 md:py-1 text-base md:text-2xl flex gap-1 md:gap-2 items-center"
         onClick={onBack}
         loading={leaving}
         loadingText="Leaving…"
@@ -31,12 +31,12 @@ export const GameHeader = ({
         <LeftArrow />
         {t("Go Back!")}
       </Button>
-      <div className="flex items-center gap-4 md:gap-9">
+      <div className="flex items-center gap-2 md:gap-9">
         <LanguageDropdown />
         {isHost && showSettings && (
           <Button
             variant="outlined"
-            className="px-2.5 py-0.5 md:px-5 md:py-1 text-sm md:text-2xl flex gap-1 md:gap-2 items-center"
+            className="min-h-11 px-1.5 py-0.5 md:px-5 md:py-1 text-base md:text-2xl flex gap-1 md:gap-2 items-center"
             onClick={onOpenSettings}
             disabled={leaving}
           >

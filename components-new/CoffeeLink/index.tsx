@@ -7,7 +7,7 @@ export const CoffeeLink = () => {
       href="https://cafecito.app/leanlescano"
       target="_blank"
       rel="noreferrer"
-      className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border-2 border-current px-3 py-1 text-sm font-bold text-primary-500 dark:text-primary-100 hover:underline underline-offset-4"
+      className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border-2 border-current px-3 py-1 text-base font-bold text-primary-500 dark:text-primary-100 hover:underline underline-offset-4"
     >
       <svg
         aria-hidden="true"

@@ -19,18 +19,25 @@ export const GameModeSelection = ({
 }: GameModeSelectionProps) => {
   const {t} = useTranslation();
   const hydrated = useHydrated();
+  const headingId = React.useId();
 
   return (
-    <section aria-labelledby="mode-selection-heading" className="w-full">
-      <div className="mb-2 flex flex-col gap-0.5 md:mb-3">
+    <section aria-labelledby={headingId} className="w-full">
+      <div
+        className={
+          compact
+            ? "mb-2 md:mb-3"
+            : "sr-only md:not-sr-only md:mb-3 md:flex md:flex-col md:gap-0.5"
+        }
+      >
         <h3
-          id="mode-selection-heading"
-          className="text-sm font-bold uppercase tracking-[0.1em] text-primary-500 dark:text-primary-200 md:text-base"
+          id={headingId}
+          className="text-base font-bold uppercase tracking-[0.08em] text-primary-500 dark:text-primary-200"
         >
           {t(compact ? "Game mode" : "Choose your battle")}
         </h3>
         {!compact && (
-          <span className="text-xs font-semibold text-primary-500 dark:text-primary-100 md:text-sm">
+          <span className="text-base font-semibold text-primary-500 dark:text-primary-100">
             {t("Pick a mode, then set up your room.")}
           </span>
         )}
@@ -49,9 +56,9 @@ export const GameModeSelection = ({
               aria-checked={selected}
               className={`${
                 compact
-                  ? "min-h-[84px] p-3"
-                  : "min-h-[92px] p-3 md:min-h-36 md:rounded-2xl md:p-4"
-              } rounded-xl border text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
+                  ? "min-h-[84px] p-2.5 md:p-3"
+                  : "min-h-[92px] p-2.5 md:min-h-32 md:rounded-2xl md:p-4"
+              } flex flex-col items-start rounded-xl border text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 ${
                 selected
                   ? "border-primary-600 bg-primary-100 text-primary-700 dark:border-primary-100 dark:bg-primary-500 dark:text-primary-50"
                   : "border-primary-300 bg-primary-50/60 text-primary-600 hover:border-primary-500 hover:bg-primary-100 dark:border-primary-300 dark:bg-primary-600 dark:text-primary-100 dark:hover:border-primary-100 dark:hover:bg-primary-500"
@@ -66,14 +73,14 @@ export const GameModeSelection = ({
             >
               <p
                 className={`font-extrabold leading-none ${
-                  compact ? "text-sm md:text-lg" : "text-base md:text-3xl"
+                  compact ? "text-lg md:text-xl" : "text-lg md:text-2xl"
                 }`}
               >
                 {t(mode.titleKey)}
               </p>
               <p
-                className={`mt-1.5 text-[11px] font-semibold leading-snug ${
-                  compact ? "md:text-xs" : "md:mt-3 md:text-base"
+                className={`mt-1.5 text-[15px] font-medium leading-tight ${
+                  compact ? "md:text-base" : "md:mt-3 md:text-base"
                 }`}
               >
                 {t(mode.descriptionKey)}

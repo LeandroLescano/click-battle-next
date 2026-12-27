@@ -35,10 +35,12 @@ type ListedGameSnapshot = Partial<Game> & {
   hostDisconnectedAt?: number;
 };
 
+type LobbyRoom = {game: Game; full: boolean};
+
 const Home = () => {
   const [listError, setListError] = useState(false);
   const [listAttempt, setListAttempt] = useState(0);
-  const [listGames, setListGames] = useState<Game[] | null>(null);
+  const [listGames, setListGames] = useState<LobbyRoom[] | null>(null);
   const [notificationModal, setNotificationModal] = useState<{
     show: boolean;
     type: NotificationType;
@@ -218,26 +220,17 @@ const Home = () => {
       const now = getServerNow();
       const {nextEvaluationAt, staleRoomKeys, visibleEntries} =
         partitionRoomSnapshots(list, disconnectSignals, now);
-      const games = visibleEntries
-        .map(([key, rawGame]) => {
-          if (!gameUser?.username) {
-            return null;
-          }
-
-          const parsed = readRealtimeRoom(rawGame, key);
-
-          if (!parsed) {
-            return null;
-          }
-
-          return {
-            ...parsed.game,
-            key,
-            listUsers: parsed.listUsers
-          } as Game;
-        })
-        .filter(Boolean) as Game[];
-
+      const games: LobbyRoom[] = [];
+      if (gameUser?.username) {
+        for (const [key, rawGame] of visibleEntries) {
+          const parsed = readRealtimeRoom(rawGame, key, user?.uid);
+          if (!parsed) continue;
+          games.push({
+            game: {...parsed.game, key, listUsers: parsed.listUsers} as Game,
+            full: parsed.isRoomFull
+          });
+        }
+      }
       setListGames(games);
       staleRoomKeys.forEach((roomKey) => pendingCleanupRoomKeys.add(roomKey));
       void flushStaleRoomCleanup();
@@ -290,18 +283,34 @@ const Home = () => {
 
   return (
     <main>
-      <div className="text-primary-200 min-h-dvh flex flex-col gap-4 md:gap-0">
+      <div className="text-primary-200 min-h-dvh flex flex-col gap-2 md:gap-0">
         <Header />
-        <div className="flex flex-col lg:flex-row-reverse w-full gap-4 flex-1">
-          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:w-1/3">
+        <div className="flex flex-col lg:flex-row-reverse w-full gap-2 md:gap-4 lg:gap-8 flex-1">
+          <div className="order-1 flex min-w-0 flex-col lg:order-none lg:flex-1">
             <CreateSection />
           </div>
-          <div className="contents lg:relative lg:flex lg:min-w-[560px] lg:flex-col lg:items-start lg:pl-1 lg:w-2/3">
-            <div className="order-0 lg:mb-10">
+          <div className="contents lg:relative lg:flex lg:min-w-[560px] lg:flex-col lg:items-start lg:pl-1 lg:w-[54%]">
+            <div className="order-0 flex min-h-11 items-center justify-between gap-2 lg:block lg:mb-10">
               <WelcomeMessage />
+              {Boolean(listGames?.length) && (
+                <a
+                  href="#available-rooms"
+                  className="flex min-h-11 max-w-[48%] shrink-0 items-center justify-center gap-2 rounded-md border border-primary-300 px-2 text-center text-base font-bold leading-tight text-primary-600 dark:text-primary-100 lg:hidden"
+                >
+                  {t("Available rooms")}
+                  <span
+                    aria-hidden="true"
+                    className="mb-1 size-2 shrink-0 rotate-45 border-b-2 border-r-2 border-current"
+                  />
+                </a>
+              )}
             </div>
             <section className="order-2 mt-3 flex min-h-0 w-full flex-col gap-2 lg:order-none lg:mt-0 md:gap-3">
-              <h2 className="pl-1 text-base font-bold text-primary-600 dark:text-primary-100 md:pl-0 md:text-4xl">
+              <h2
+                id="available-rooms"
+                tabIndex={-1}
+                className="scroll-mt-4 pl-1 text-xl font-bold text-primary-600 dark:text-primary-100 md:pl-0 md:text-4xl"
+              >
                 {t("Available rooms")}
               </h2>
               {gameUser?.username &&
@@ -330,12 +339,12 @@ const Home = () => {
               {gameUser?.username && listGames?.length === 0 && (
                 <p
                   role="status"
-                  className="pl-1 text-sm text-primary-500 dark:text-primary-200 md:pl-0 md:text-lg"
+                  className="pl-1 text-base text-primary-500 dark:text-primary-200 md:pl-0 md:text-lg"
                 >
                   {t("There are no open rooms right now.")}{" "}
                   <Link
                     href="/click-speed-test"
-                    className="font-bold underline underline-offset-4"
+                    className="inline-flex min-h-11 items-center font-bold underline underline-offset-4"
                     prefetch={false}
                     onClick={() =>
                       trackEvent("solo_test_open", {
@@ -347,12 +356,13 @@ const Home = () => {
                   </Link>
                 </p>
               )}
-              <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(180px,180px))] justify-start gap-3 p-1.5 md:w-fit md:grid-cols-2 md:gap-6 md:p-2">
-                {listGames?.map((game, i) => (
+              <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] justify-start gap-3 p-1.5 md:w-fit md:grid-cols-2 md:gap-6 md:p-2">
+                {listGames?.map(({game, full}, i) => (
                   <CardGame
                     key={game.key}
                     game={game}
                     roomNumber={i}
+                    full={full}
                     handleEnterGame={() => handleEnterGame(game)}
                   />
                 ))}

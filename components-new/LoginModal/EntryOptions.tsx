@@ -87,16 +87,13 @@ export function EntryOptions({
     }
   };
 
-  const alert = error && (
+  const invalidName = error === "length" || error === "taken";
+  const alert = error === "failed" && (
     <p
       role="alert"
       className="mt-2 text-base font-bold text-red-800 dark:text-red-200"
     >
-      {error === "length"
-        ? t("Username must be 3-25 characters")
-        : error === "taken"
-          ? t("Username not available")
-          : t("Couldn't sign in. Please try again.")}
+      {t("Couldn't sign in. Please try again.")}
     </p>
   );
   return (
@@ -117,13 +114,17 @@ export function EntryOptions({
             }}
             className="!mt-1 min-h-11 min-w-0 text-xl font-semibold !text-primary-700 dark:!text-white placeholder:text-primary-500 dark:placeholder:text-primary-100"
             description={
-              error === "length"
-                ? undefined
+              error === "taken"
+                ? t("Username not available")
                 : t("Username must be 3-25 characters")
             }
-            descriptionClassName="mt-1 text-base text-primary-500 dark:text-primary-100"
+            descriptionClassName={
+              invalidName
+                ? "mt-1 text-base font-bold text-red-800 dark:text-red-200"
+                : "mt-1 text-base text-primary-500 dark:text-primary-100"
+            }
             data-label="username"
-            aria-invalid={error === "length" || error === "taken"}
+            aria-invalid={invalidName}
             onChange={(e) => {
               if (!guest)
                 setValidProfileName(e.target.value.trim().length >= 3);

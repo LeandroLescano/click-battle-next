@@ -191,6 +191,49 @@ test("new accounts can name their profile and persist their contact preference",
   }
 });
 
+test("profile contact is readable in light mode, toggles by label and saves only on confirmation", async ({
+  page,
+  baseURL
+}) => {
+  await setup(page, baseURL);
+  const seed = await account();
+  try {
+    await page.emulateMedia({colorScheme: "light"});
+    await page.setViewportSize({width: 320, height: 568});
+    await page.goto("/");
+    await provider(page, seed.email);
+    await verifyProfile(page, seed);
+    const profile = page.getByRole("button", {name: "Profile", exact: true});
+    const dialog = page.getByRole("dialog", {name: "Profile"});
+    const toggle = dialog.getByRole("switch", {name: "Allow contact by email"});
+    const label = dialog.getByText("Allow contact by email", {exact: true});
+    await profile.click();
+    await expect(toggle).not.toBeChecked();
+    await expect(label).not.toHaveCSS("color", "rgb(255, 255, 255)");
+    await label.click();
+    await expect(toggle).toBeChecked();
+    await dialog.getByRole("button", {name: "Close", exact: true}).click();
+    await expect(dialog).toHaveCount(0);
+    await profile.click();
+    await expect(toggle).not.toBeChecked();
+    await toggle.focus();
+    await toggle.press("Space");
+    await expect(toggle).toBeChecked();
+    await dialog.getByRole("button", {name: "Save", exact: true}).click();
+    await expect(dialog).toHaveCount(0);
+    await expect
+      .poll(async () =>
+        (await seed.ref.get()).get("userPreferences.allowEmailContact")
+      )
+      .toBe(true);
+    await page.reload();
+    await profile.click();
+    await expect(toggle).toBeChecked();
+  } finally {
+    await seed.ref.delete();
+  }
+});
+
 test("custom color is keyboard reachable, restores and only clears its own theme", async ({
   page,
   baseURL

@@ -17,24 +17,36 @@ export const Footer = memo(() => {
 
   return (
     <>
-      <footer className="safe-area-bottom mt-auto flex flex-col sm:flex-row flex-wrap gap-2 text-sm md:text-2xl font-semibold text-primary-700 dark:text-primary-100 justify-center md:justify-between w-full items-center md:pb-2">
+      <footer className="safe-area-bottom mt-auto flex flex-col sm:flex-row flex-wrap gap-2 text-base md:text-2xl font-semibold text-primary-700 dark:text-primary-100 justify-center md:justify-between w-full items-center md:pb-2">
         <div className="mx-auto md:mx-0 md:pt-2">
           <CoffeeLink />
         </div>
         {user && !user.isAnonymous ? (
-          <div className="flex flex-wrap justify-center gap-2 mx-auto md:mx-0 my-2 uppercase">
+          <div className="flex flex-wrap items-center justify-center [&>a]:inline-flex [&>a]:items-center [&>a]:min-h-11 [&>button]:min-h-11 gap-2 mx-auto md:mx-0 my-2 uppercase">
             <FeedbackActions />
-            <span aria-hidden="true"> | </span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              {" "}
+              |{" "}
+            </span>
             <Link href="/how-to-play">{t("How to play")}</Link>
-            <span aria-hidden="true"> | </span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              {" "}
+              |{" "}
+            </span>
             <Link href="/ranking">{t("Ranking")}</Link>
           </div>
         ) : (
-          <div className="flex flex-wrap justify-center md:justify-end self-center gap-2 uppercase">
+          <div className="flex flex-wrap items-center justify-center [&>a]:inline-flex [&>a]:items-center [&>a]:min-h-11 [&>button]:min-h-11 md:justify-end self-center gap-2 uppercase">
             <Link href="/how-to-play">{t("How to play")}</Link>
-            <span aria-hidden="true"> | </span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              {" "}
+              |{" "}
+            </span>
             <Link href="/ranking">{t("Ranking")}</Link>
-            <span aria-hidden="true"> | </span>
+            <span aria-hidden="true" className="hidden sm:inline">
+              {" "}
+              |{" "}
+            </span>
             <button type="button" className="uppercase" onClick={toggleModal}>
               {t("Save my data")}
             </button>

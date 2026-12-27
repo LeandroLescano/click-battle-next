@@ -1043,12 +1043,15 @@ const ReactionBattle = ({
       })`;
 
   return (
-    <div className="reaction-battle-root flex min-w-0 flex-1 flex-col gap-4 h-full min-h-0 px-4 md:px-0">
+    <div
+      data-solo={isWaitingForOpponent && !session ? "" : undefined}
+      className="reaction-battle-root flex min-w-0 flex-1 flex-col gap-4 h-full min-h-0 px-4 md:px-0"
+    >
       <div className="flex min-w-0 flex-1 flex-col md:flex-row gap-4 md:gap-0 h-full min-h-0">
         <div className="reaction-battle-main w-full md:w-1/2 flex flex-col px-0 md:pr-6 gap-5 md:gap-7">
           <div className="reaction-battle-status-copy flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex rounded-full border border-primary-300 px-3 py-1 text-[11px] md:text-xs font-bold uppercase text-primary-500 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-100">
+              <span className="inline-flex rounded-full border border-primary-300 px-3 py-1 text-sm font-bold uppercase text-primary-500 dark:border-primary-300 dark:bg-primary-500/10 dark:text-primary-100">
                 {t("Reaction Battle")}
               </span>
               <span className="reaction-battle-limit-chip">
@@ -1079,13 +1082,13 @@ const ReactionBattle = ({
               </div>
 
               <div className="reaction-battle-cue">
-                <p className="text-[11px] md:text-xs font-bold uppercase text-primary-400 dark:text-primary-200">
+                <p className="text-sm font-bold uppercase text-primary-400 dark:text-primary-200">
                   {arenaEyebrow}
                 </p>
                 <h2 className="text-2xl md:text-4xl font-bold leading-tight">
                   {arenaMessage}
                 </h2>
-                <p className="text-sm md:text-base text-primary-400 dark:text-primary-200">
+                <p className="text-base leading-tight text-primary-400 dark:text-primary-200">
                   {arenaDetail}
                 </p>
                 {transitionError && (
@@ -1177,7 +1180,7 @@ const ReactionBattle = ({
             rightLabel="Ms"
             rows={leaderboardRows}
           />
-          <label className="flex shrink-0 cursor-pointer items-start gap-2 rounded-xl border border-primary-300 p-3 text-sm leading-tight text-primary-600 dark:border-primary-400 dark:text-primary-100">
+          <label className="flex shrink-0 cursor-pointer items-start gap-2 rounded-xl border border-primary-300 p-2 md:p-3 text-base leading-tight text-primary-600 dark:border-primary-400 dark:text-primary-100">
             <input
               type="checkbox"
               className="h-5 w-5 shrink-0 cursor-pointer accent-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -1191,11 +1194,11 @@ const ReactionBattle = ({
                 )
               }
             />
-            <span>
-              <span className="font-semibold">
-                {t("Show my name and winning times in the public ranking")}
-              </span>{" "}
-              {t("Applies to upcoming rounds in this room.")}
+            <span className="font-semibold">
+              {t("Show my name and winning times in the public ranking")}
+              <span className="block text-sm font-normal md:text-base">
+                {t("Applies to upcoming rounds in this room.")}
+              </span>
             </span>
           </label>
         </div>

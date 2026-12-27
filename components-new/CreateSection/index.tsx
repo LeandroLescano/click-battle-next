@@ -25,21 +25,21 @@ export const CreateSection = () => {
   const showTimerField = !isReactionMode(selectedGameMode);
   return (
     <>
-      <h2 className="text-2xl md:text-5xl font-extrabold self-start text-primary-600 dark:text-primary-100">
+      <h2 className="sr-only lg:not-sr-only text-2xl md:text-4xl font-extrabold self-start text-primary-600 dark:text-primary-100">
         {t("Create your own room")}
       </h2>
-      <div className="flex w-full flex-col gap-4 md:gap-5">
+      <div className="flex w-full flex-col gap-2 md:gap-5">
         <GameModeSelection
           onSelect={(gameMode) => handleUpdateRoom({gameMode})}
           selectedGameMode={selectedGameMode}
         />
         <div className="flex flex-col justify-start pr-1 md:flex-1 md:justify-end">
-          <div className="flex justify-between items-end gap-x-9 w-full flex-1 flex-wrap">
+          <div className="grid w-full grid-cols-1 items-end gap-x-3 md:grid-cols-2">
             <Input
               label={t("Insert room name")}
-              labelClassName="text-primary-500 dark:text-primary-200 text-sm md:text-lg"
+              labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
               type="text"
-              className="mb-2 h-11 md:h-12 text-sm md:text-lg min-w-48"
+              className="mb-1 h-11 md:mb-2 md:h-12 text-base md:text-lg min-w-0"
               containerClassName="flex-1"
               data-label="Room name"
               value={room.name ?? ""}
@@ -52,9 +52,9 @@ export const CreateSection = () => {
             />
             <Input
               label={t("Insert room password (op)")}
-              labelClassName="text-primary-500 dark:text-primary-200 text-sm md:text-lg"
+              labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
               type="password"
-              className="mb-2 h-11 md:h-12 text-sm md:text-lg min-w-48"
+              className="mb-1 h-11 md:mb-2 md:h-12 text-base md:text-lg min-w-0"
               containerClassName="flex-1"
               data-label="Password"
               value={room?.password || ""}
@@ -65,8 +65,8 @@ export const CreateSection = () => {
           <div className="grid grid-cols-2 gap-3 w-full">
             <Select
               label={t("Max number of users")}
-              labelClassName="text-primary-500 dark:text-primary-200 text-sm md:text-lg"
-              className="mb-2 h-11 md:h-12 text-sm md:text-lg min-w-0"
+              labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
+              className="mb-1 h-11 md:mb-2 md:h-12 text-base md:text-lg min-w-0"
               containerClassName="min-w-0"
               data-label="Max number of users"
               value={room?.maxUsers}
@@ -85,8 +85,8 @@ export const CreateSection = () => {
             {showTimerField ? (
               <Select
                 label={t("Timer")}
-                labelClassName="text-primary-500 dark:text-primary-200 text-sm md:text-lg"
-                className="mb-2 h-11 md:h-12 text-sm md:text-lg min-w-0"
+                labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
+                className="mb-1 h-11 md:mb-2 md:h-12 text-base md:text-lg min-w-0"
                 containerClassName="min-w-0"
                 data-label="Timer"
                 value={room?.timer}
@@ -102,11 +102,11 @@ export const CreateSection = () => {
               </Select>
             ) : (
               <div className="min-w-0">
-                <p className="text-sm font-medium leading-6 text-primary-500 dark:text-primary-200 md:text-lg">
+                <p className="text-base font-medium leading-6 text-primary-500 dark:text-primary-200 md:text-lg">
                   {t("Timer")}
                 </p>
                 <div
-                  className="mt-1.5 flex h-11 items-center rounded-lg border border-primary-300 bg-primary-100 px-3 text-sm font-semibold text-primary-500 dark:border-white/60 dark:bg-primary-700 dark:text-primary-200 md:mt-3 md:h-12 md:px-6 md:text-lg"
+                  className="mt-1.5 flex h-11 items-center rounded-lg border border-primary-300 bg-primary-100 px-3 text-base font-semibold text-primary-500 dark:border-white/60 dark:bg-primary-700 dark:text-primary-200 md:mt-3 md:h-12 md:px-6 md:text-lg"
                   data-testid="reaction-no-timer"
                 >
                   <span className="md:hidden">{t("No timer")}</span>
@@ -118,9 +118,9 @@ export const CreateSection = () => {
             )}
           </div>
         </div>
-        <div className="pl-1 md:pl-0 mt-2">
+        <div className="pl-1 md:pl-0 md:mt-2">
           <Button
-            className="self-start w-full lg:w-9/12 text-lg md:text-3xl p-2 lg:p-6 leading-none overflow-visible"
+            className="self-start min-h-12 w-full text-xl md:text-3xl p-2 lg:p-3 leading-none overflow-visible"
             disabled={!ready}
             onClick={handleCreate}
             loading={creating}

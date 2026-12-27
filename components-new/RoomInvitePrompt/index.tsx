@@ -52,7 +52,7 @@ export const RoomInvitePrompt = ({
       <div className="z-10 flex shrink-0 flex-wrap justify-center gap-2 self-center md:self-end">
         <Button
           variant="outlined"
-          className="room-invite text-xl md:text-2xl py-0.5 px-3 md:py-1 md:px-6"
+          className="room-invite min-h-11 text-xl md:text-2xl py-0.5 px-3 md:py-1 md:px-6"
           onClick={onInvite}
         >
           {t("Invite friends")}
@@ -99,7 +99,7 @@ export const RoomInvitePrompt = ({
                 </p>
               )}
               <DialogTitle
-                as="h2"
+                as="h1"
                 ref={heading}
                 tabIndex={-1}
                 data-autofocus
@@ -175,7 +175,7 @@ export const RoomInvitePrompt = ({
                 </div>
               )}
               <button
-                className="min-h-9 self-center text-base font-semibold text-primary-500 underline underline-offset-4 dark:text-primary-200"
+                className="min-h-11 self-center text-base font-semibold text-primary-500 underline underline-offset-4 dark:text-primary-200"
                 onClick={dismiss}
                 type="button"
               >

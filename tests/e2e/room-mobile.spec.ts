@@ -33,7 +33,15 @@ test("the guest profile fits, validates a name and closes after an unchanged sav
   await expect(
     dialog.getByText("Username must be 3-25 characters")
   ).toBeVisible();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription(
+    "Username must be 3-25 characters"
+  );
+  await expect(dialog.getByRole("alert")).toHaveText(
+    "Username must be 3-25 characters"
+  );
   await name.fill("  guesthost1  ");
+  await expect(name).not.toHaveAttribute("aria-invalid", "true");
   await page.setViewportSize({width: 844, height: 390});
   await save.scrollIntoViewIfNeeded();
   await reachable(save);
@@ -42,6 +50,14 @@ test("the guest profile fits, validates a name and closes after an unchanged sav
   expect(await page.evaluate(() => localStorage.getItem("user"))).toBeNull();
   await page.getByRole("button", {name: "Profile", exact: true}).click();
   await expect(name).toHaveValue("guesthost1");
+  await name.fill("CancelThisEdit");
+  const close = dialog.getByRole("button", {name: "Close", exact: true});
+  await close.click();
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole("button", {name: "Profile", exact: true}).click();
+  await expect(name).toHaveValue("guesthost1");
+  await name.press("Enter");
+  await expect(dialog).toHaveCount(0);
 });
 
 test("a landscape Classic host can read the winner, rematch and return without losing the header", async ({

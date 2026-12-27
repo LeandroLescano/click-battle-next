@@ -170,7 +170,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
               </span>
               <button
                 type="button"
-                className="min-h-8 font-bold underline"
+                className="min-h-11 font-bold underline"
                 onClick={toggleModal}
               >
                 {t("Sign up")}
@@ -181,7 +181,7 @@ export const RankingList = ({mode, users}: RankingListProps) => {
               {promoCopy}{" "}
               <button
                 type="button"
-                className="min-h-8 font-bold underline"
+                className="min-h-11 font-bold underline"
                 onClick={toggleModal}
               >
                 {t("Sign up")}

@@ -18,9 +18,8 @@ export const Switch = ({
     <Field className={containerClassName}>
       {label && (
         <Label
-          onClick={() => rest.onChange?.(!rest.checked)}
           className={twMerge(
-            "text-lg font-medium text-white cursor-pointer",
+            "flex min-h-11 items-center text-lg font-medium text-primary-700 dark:text-primary-100 cursor-pointer",
             labelClassName
           )}
         >
@@ -28,14 +27,20 @@ export const Switch = ({
         </Label>
       )}
       <HeadLessSwitch
-        className={`group relative flex h-7 w-14 cursor-pointer rounded-full bg-white/10 p-1 transition-colors duration-200 ease-in-out focus:outline-none data-[focus]:outline-1 data-[focus]:outline-white data-[checked]:bg-primary-400 ${className}`}
+        className={twMerge(
+          "group relative flex h-11 w-20 shrink-0 cursor-pointer items-center rounded-full bg-slate-600 p-1.5 text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 data-[checked]:bg-primary-500 disabled:cursor-default motion-reduce:transition-none",
+          className
+        )}
         {...rest}
       >
         <span
           aria-hidden="true"
-          className="pointer-events-none inline-block size-5 translate-x-0 rounded-full bg-white ring-0 shadow-lg transition duration-200 ease-in-out group-data-[checked]:translate-x-7 relative"
+          className="pointer-events-none inline-block size-8 translate-x-0 rounded-full bg-white ring-0 shadow-lg transition duration-200 ease-in-out motion-reduce:transition-none group-data-[checked]:translate-x-9 relative"
         ></span>
-        <span className="top-0.5 absolute right-2 group-data-[checked]:left-2 group-data-[checked]:right-auto transition duration-200 ease-in-out text-white">
+        <span
+          aria-hidden="true"
+          className="absolute right-2 w-8 text-center text-lg font-semibold group-data-[checked]:left-2 group-data-[checked]:right-auto"
+        >
           {rest.checked ? t("Yes") : t("No")}
         </span>
       </HeadLessSwitch>

@@ -6,6 +6,7 @@ import {
 } from "@headlessui/react";
 import {clsx} from "clsx";
 import React from "react";
+import {twMerge} from "tailwind-merge";
 
 import {SelectProps} from "./types";
 
@@ -21,13 +22,13 @@ export const Select = ({
   return (
     <Field className={containerClassName}>
       {label && (
-        <Label className={`text-lg font-medium ${labelClassName}`}>
+        <Label className={twMerge("text-lg font-medium", labelClassName)}>
           {label}
         </Label>
       )}
       <div className="relative">
         <HeadLessSelect
-          className={`cursor-pointer mt-1.5 md:mt-3 block w-full rounded-lg border dark:border-white/60 bg-primary-50 dark:bg-primary-700 py-1.5 px-6 text-base text-gray-500 dark:text-white appearance-none ${className}`}
+          className={`cursor-pointer mt-1.5 md:mt-3 block w-full rounded-lg border dark:border-white/60 bg-primary-50 dark:bg-primary-700 py-1.5 px-6 text-base text-primary-700 dark:text-white appearance-none ${className}`}
           {...rest}
         />
         <svg

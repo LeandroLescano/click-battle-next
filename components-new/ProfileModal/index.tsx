@@ -7,7 +7,7 @@ import {
 import {GameUser} from "@leandrolescano/click-battle-core";
 import {getAuth, updateProfile} from "firebase/auth";
 import {Timestamp} from "firebase/firestore";
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useRef, useState} from "react";
 import {useTranslation} from "react-i18next";
 
 import {Button} from "components-new/Button";
@@ -16,6 +16,7 @@ import {LanguageDropdown} from "components-new/LanguageDropdown";
 import {Switch} from "components-new/Switch";
 import {ThemeSelector} from "components-new/ThemeSelector";
 import {useAuth} from "contexts/AuthContext";
+import {Cross} from "icons/Cross";
 import {isUsernameAvailable, updateUser} from "services/user";
 
 import {ProfileModalProps} from "./types";
@@ -26,6 +27,9 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
     undefined | "length" | "available" | "save"
   >();
   const [loading, setLoading] = useState(false);
+  const formVersion = useRef(0);
+  const invalidName =
+    usernameError === "length" || usernameError === "available";
 
   const {t} = useTranslation();
   const {gameUser, user, updateGameUser} = useAuth();
@@ -37,11 +41,14 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
       setUsernameError("length");
       return;
     }
+    const version = formVersion.current;
     setLoading(true);
     try {
       const changes: Partial<GameUser> = {};
       if (username !== gameUser.username) {
-        if (!(await isUsernameAvailable(username))) {
+        const available = await isUsernameAvailable(username);
+        if (version !== formVersion.current) return;
+        if (!available) {
           setUsernameError("available");
           return;
         }
@@ -67,16 +74,12 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
         if (!user || getAuth().currentUser?.uid !== user.uid) return;
         updateGameUser(changes);
       }
-      handleOnClose();
+      if (version === formVersion.current) onClose();
     } catch {
-      setUsernameError("save");
+      if (version === formVersion.current) setUsernameError("save");
     } finally {
-      setLoading(false);
+      if (version === formVersion.current) setLoading(false);
     }
-  };
-
-  const handleOnClose = () => {
-    onClose();
   };
 
   const handleUpdateData = (data: Partial<GameUser>) => {
@@ -85,6 +88,9 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
   };
 
   useEffect(() => {
+    // A check started in a previous dialog must not save or dismiss a new draft.
+    formVersion.current += 1;
+    setLoading(false);
     setLocalData(gameUser);
     setUsernameError(undefined);
   }, [show, user?.uid]);
@@ -93,25 +99,45 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
     <Dialog
       open={show}
       className="relative z-10 focus:outline-none"
-      onClose={handleOnClose}
+      onClose={onClose}
     >
       <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
       <div className="fixed inset-0 flex items-start justify-center overflow-y-auto overscroll-contain p-3 dark:text-white">
-        <DialogPanel className="my-auto min-w-0 w-full max-w-lg rounded-md px-4 py-7 sm:p-10 bg-primary-50 dark:bg-primary-600">
-          <div className="min-w-0 flex flex-col gap-3 md:gap-6">
-            <DialogTitle
-              as="h2"
-              className="text-3xl md:text-5xl text-center font-extrabold text-primary-700 dark:text-primary-200"
-            >
-              {t("Profile")}
-            </DialogTitle>
+        <DialogPanel className="my-auto min-w-0 w-full max-w-lg rounded-md p-4 sm:p-8 bg-primary-50 dark:bg-primary-600">
+          <form
+            className="min-w-0 flex flex-col gap-3 md:gap-6"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void onSave();
+            }}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <DialogTitle
+                as="h2"
+                className="text-3xl md:text-5xl font-extrabold text-primary-700 dark:text-primary-200"
+              >
+                {t("Profile")}
+              </DialogTitle>
+              <button
+                type="button"
+                aria-label={t("Close")}
+                className="grid size-11 shrink-0 place-items-center rounded-md hover:bg-primary-100 dark:hover:bg-primary-700"
+                onClick={onClose}
+              >
+                <Cross className="size-6" />
+              </button>
+            </div>
             <Input
               label={t("Username")}
-              labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
+              labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
               type="text"
-              className="h-9 md:h-12 text-xs md:text-lg min-w-0"
+              className="h-11 md:h-12 text-base md:text-lg min-w-0"
               containerClassName="flex-1"
               data-label="Username"
+              autoComplete="nickname"
+              readOnly={loading}
+              aria-invalid={invalidName}
+              descriptionClassName="mt-1 text-base font-semibold text-red-800 dark:text-red-200"
               value={localData?.username ?? ""}
               description={
                 usernameError === "available"
@@ -125,9 +151,9 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
             {!user?.isAnonymous && (
               <Input
                 label="Email"
-                labelClassName="text-primary-500 dark:text-primary-200 text-xs md:text-lg"
+                labelClassName="text-primary-500 dark:text-primary-200 text-base md:text-lg"
                 type="text"
-                className="h-9 md:h-12 text-xs md:text-lg min-w-0 dark:text-slate-400"
+                className="h-11 md:h-12 text-base md:text-lg min-w-0 dark:text-slate-400"
                 containerClassName="flex-1"
                 data-label="Email"
                 disabled
@@ -140,9 +166,10 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
             </div>
             {!user?.isAnonymous && (
               <Switch
+                disabled={loading}
                 checked={localData?.userPreferences?.allowEmailContact || false}
                 label={t("Allow contact by email")}
-                containerClassName="flex gap-3 md:gap-6 flex-row-reverse self-start"
+                containerClassName="flex items-center justify-between gap-3 md:gap-6"
                 onChange={(checked) =>
                   handleUpdateData({
                     userPreferences: {
@@ -157,14 +184,14 @@ export const ProfileModal = ({show, onClose}: ProfileModalProps) => {
               <p role="alert">{t("Could not save your changes. Try again.")}</p>
             )}
             <Button
-              className="min-h-10 p-1 md:p-2 text-primary-500 text-sm md:text-2xl font-semibold w-full mt-2"
-              onClick={onSave}
+              className="min-h-12 p-1 md:p-2 text-lg md:text-2xl font-semibold w-full mt-2"
+              type="submit"
               loading={loading}
               loadingText={t("Saving...")}
             >
               {t("Save")}
             </Button>
-          </div>
+          </form>
         </DialogPanel>
       </div>
     </Dialog>

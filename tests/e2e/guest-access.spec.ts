@@ -125,7 +125,12 @@ test("a guest can change language before entering and use Enter without sending 
   await expect(
     page.getByRole("region", {name: "Play as a guest"}).getByRole("alert")
   ).toHaveText("Username must be 3-25 characters");
+  await expect(field).toHaveAttribute("aria-invalid", "true");
+  await expect(field).toHaveAccessibleDescription(
+    "Username must be 3-25 characters"
+  );
   await field.fill(username);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
   await page.getByRole("button", {name: /^Language,/}).click();
   await page.getByRole("menuitem", {name: "Español"}).click();
   await expect(

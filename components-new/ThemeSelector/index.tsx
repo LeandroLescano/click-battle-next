@@ -12,7 +12,7 @@ export const ThemeSelector = () => {
     <div className="flex flex-1 gap-1 items-center min-w-0">
       <select
         aria-label={t("Theme")}
-        className="w-full min-w-0 h-9 md:h-12 px-1 rounded-md shadow-sm uppercase text-xs md:text-xl font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
+        className="w-full min-w-0 h-11 md:h-12 px-1 rounded-md shadow-sm uppercase text-base md:text-xl font-bold bg-white text-primary-700 dark:bg-primary-400 dark:text-white"
         value={theme}
         onChange={(event) => changeTheme(event.target.value as Theme)}
       >
@@ -28,7 +28,7 @@ export const ThemeSelector = () => {
         <input
           type="color"
           aria-label={t("Theme color")}
-          className="size-9 md:size-12 shrink-0 rounded cursor-pointer"
+          className="size-11 md:size-12 shrink-0 rounded cursor-pointer"
           value={customColor}
           onChange={(event) => changeCustomColor(event.target.value)}
         />

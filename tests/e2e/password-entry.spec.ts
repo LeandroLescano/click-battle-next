@@ -8,7 +8,8 @@ test("a live update keeps the guest's password draft and joins only once", async
   const id = await hostPage.createRoom({password: "welcome"});
   const guest = userPage.page;
   await guest.goto(`/game/${id}`);
-  const field = guest.locator("#swal2-input");
+  const field = guest.locator('input[type="password"]');
+  await expect(field).toHaveAccessibleName("Enter the password");
   await field.fill("wel");
   await observeAnalytics(guest);
   await hostPage.renewHostLease(id);
