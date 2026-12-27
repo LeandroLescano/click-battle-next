@@ -6,9 +6,10 @@ import {
 import {getApp, getApps, initializeApp} from "firebase/app";
 
 import {
+  createPageObserver,
   isProductionSite,
   measurementParams,
-  measurementUrl
+  type PageDetails
 } from "lib/analytics/measurement";
 import {firebaseConfig} from "resources/config";
 
@@ -22,41 +23,54 @@ const canMeasure = () =>
     window.location.host
   );
 
-const pageDetails = () => ({
-  page_location: measurementUrl(window.location.href),
-  page_referrer: measurementUrl(document.referrer)
-});
+const observe = createPageObserver();
 
-// Let the Firebase config send the first page view once, including on pages
-// without button or ad events. Never initialize analytics just for a preview.
-export function initializeSiteMeasurement() {
-  if (!analytics && canMeasure()) {
-    try {
-      const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-      analytics = initializeAnalytics(app, {config: pageDetails()});
-    } catch {
-      /* The SDK may be unavailable. */
-    }
+function send(name: string, details: PageDetails, params: object = {}) {
+  const payload = {...measurementParams(params), ...details};
+  if (!canMeasure()) {
+    window.dispatchEvent(
+      new CustomEvent("clickbattle:analytics", {
+        detail: {name, params: payload}
+      })
+    );
+    return;
   }
-  return analytics;
+  if (!analytics) {
+    const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+    // This adapter owns the first and subsequent views. Keep GA4 history
+    // measurement disabled to avoid a second view with the unsanitized URL.
+    analytics = initializeAnalytics(app, {
+      config: {...details, send_page_view: false}
+    });
+  }
+  logEvent(analytics, name, payload);
 }
 
-// A blocked or unavailable analytics SDK must not interrupt authentication,
-// navigation, multiplayer writes or error recovery.
+// A child can log its first interaction before the root effect runs. In
+// either order, put the page view first and use the last screen as referrer.
+function currentPage() {
+  const {changed, details} = observe(
+    window.location.href,
+    document.referrer,
+    window.location.origin
+  );
+  if (changed) send("page_view", details);
+  return details;
+}
+
+export function trackPageView() {
+  if (typeof window === "undefined") return;
+  try {
+    currentPage();
+  } catch {
+    // A blocked tag must not interrupt navigation.
+  }
+}
+
 export function trackEvent(name: string, params: object = {}) {
   if (typeof window === "undefined") return;
   try {
-    const payload = {...measurementParams(params), ...pageDetails()};
-    if (!canMeasure()) {
-      window.dispatchEvent(
-        new CustomEvent("clickbattle:analytics", {
-          detail: {name, params: payload}
-        })
-      );
-      return;
-    }
-    const instance = initializeSiteMeasurement();
-    if (instance) logEvent(instance, name, payload);
+    send(name, currentPage(), params);
   } catch {
     // Analytics is optional.
   }

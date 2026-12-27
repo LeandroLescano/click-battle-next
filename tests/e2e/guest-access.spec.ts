@@ -248,10 +248,12 @@ test("a direct solo test waits for an invitation to the lobby before loading pla
   await expect
     .poll(async () => (await readAnalytics(page)).map((event) => event.name))
     .toEqual([
+      "page_view",
       "click_speed_test_view",
       "click_speed_test_start",
       "click_speed_test_complete",
       "click_speed_test_challenge_click",
+      "page_view",
       "click_speed_test_lobby_view"
     ]);
   await page

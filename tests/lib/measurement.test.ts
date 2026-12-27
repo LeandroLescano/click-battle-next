@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createPageObserver,
   isProductionSite,
   measurementParams,
   measurementUrl
@@ -83,4 +84,73 @@ test("keeps public pages and safe attribution but excludes user info, nested URL
   );
   assert.equal(measurementUrl("mailto:foo@example.org"), "");
   assert.equal(measurementUrl("garbage"), "");
+});
+
+test("the first view keeps marketing attribution and strips the external referrer", () => {
+  const observe = createPageObserver();
+  const source = "https://source.example/invite/id?name=hidden";
+  const view = observe(
+    origin + "/how-to-play?utm_campaign=red+team&email=private#hash",
+    source
+  );
+  assert.deepEqual(view, {
+    changed: true,
+    details: {
+      page_location: origin + "/how-to-play?utm_campaign=red+team",
+      page_referrer: "https://source.example",
+      page_title: "How to play"
+    }
+  });
+  for (const suffix of ["", "#part", "?pwd=test", "?utm_source=modal"]) {
+    const repeated = observe(origin + "/how-to-play" + suffix, source);
+    assert.equal(repeated.changed, false);
+    assert.deepEqual(repeated.details, view.details);
+  }
+  const lobby = observe(origin + "/", source);
+  assert.equal(lobby.details.page_referrer, view.details.page_location);
+  assert.equal(lobby.details.page_title, "Click Battle | Play online");
+  assert.equal(
+    observe(origin + "/how-to-play", source).details.page_referrer,
+    origin + "/"
+  );
+});
+
+test("successive rooms are separate screens but their identifiers never enter event data", () => {
+  const observe = createPageObserver();
+  const first = observe(
+    origin + "/game/blue-id?pwd=test",
+    origin + "/legacy/game/old-id?invite=1"
+  );
+  const repeat = observe(origin + "/game/blue-id?other=1", "");
+  const second = observe(origin + "/game/red-id", "");
+  assert.deepEqual(
+    [first.changed, repeat.changed, second.changed],
+    [true, false, true]
+  );
+  assert.equal(first.details.page_location, origin + "/game");
+  assert.equal(first.details.page_referrer, origin + "/legacy/game");
+  assert.equal(second.details.page_referrer, origin + "/game");
+  assert.equal(second.details.page_location, origin + "/game");
+  assert.doesNotMatch(
+    JSON.stringify([first, repeat, second]),
+    /blue-id|red-id|old-id|pwd=|invite=|other=/
+  );
+  const unknown = observe(origin + "/user/name@example.org", "");
+  assert.equal(unknown.details.page_location, origin + "/404");
+  assert.equal(unknown.details.page_referrer, origin + "/game");
+  assert.equal(unknown.details.page_title, "Click Battle");
+});
+
+test("a new document starts its own view and treats local test locations like deployed routes", () => {
+  const local = "http://localhost:4101";
+  for (let i = 0; i < 2; i++) {
+    const first = createPageObserver()(
+      local + "/click-speed-test",
+      local + "/game/hidden",
+      local
+    );
+    assert.equal(first.changed, true);
+    assert.equal(first.details.page_location, local + "/click-speed-test");
+    assert.equal(first.details.page_referrer, local + "/game");
+  }
 });

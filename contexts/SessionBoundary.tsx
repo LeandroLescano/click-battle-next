@@ -2,7 +2,7 @@
 import {usePathname} from "next/navigation";
 import {lazy, useEffect, useState, type ReactNode} from "react";
 
-import {initializeSiteMeasurement} from "services/analytics";
+import {trackPageView} from "services/analytics";
 
 // Keep providers out of public-only routes. A loading boundary around the
 // whole document would commit 200 before a malformed room can return 404.
@@ -23,8 +23,8 @@ export function SessionBoundary({children}: {children: ReactNode}) {
   const needsPlayer = !publicOnly.has(path);
   const [started, setStarted] = useState(needsPlayer);
   useEffect(() => {
-    initializeSiteMeasurement();
-  }, []);
+    trackPageView();
+  }, [path]);
   useEffect(() => {
     if (needsPlayer) setStarted(true);
   }, [needsPlayer]);

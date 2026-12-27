@@ -69,7 +69,10 @@ test("emits the complete analytics funnel without sending test hits to Google", 
     })
   );
   await challenge.click();
-  const events = () => readAnalytics(page);
+  const events = async () =>
+    (await readAnalytics(page)).filter((event) =>
+      event.name.startsWith("click_speed_test_")
+    );
   await expect
     .poll(async () => (await events()).map((event) => event.name))
     .toEqual([

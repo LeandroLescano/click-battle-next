@@ -31,5 +31,6 @@ export const trackAdLifecycle = (
     ad_format: placement.format
   });
 
-  trackEvent("ad_slot_lifecycle", eventData);
+  // Mounts help diagnose missing requests but do not signal a delivery attempt.
+  if (event !== "rendered") trackEvent("ad_slot_lifecycle", eventData);
 };

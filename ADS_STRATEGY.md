@@ -1,80 +1,30 @@
-# Ads Strategy
+# Publicidad en Click Battle
 
-## Product Goal
+La prioridad es que el jugador pueda crear una sala, invitar, competir y repetir sin tocar publicidad por accidente. Las decisiones del servidor y del cliente usan la misma política en `lib/ads/placements.ts`.
 
-Ads should help cover hosting costs without getting in the way of the core loop: create room, join friends, click or react, see results, and play again. Click Battle is a fast-input game, so ads must be small, clearly separated from controls, and never positioned where a player could accidentally hit one while playing.
+## Dónde se carga
 
-## Current State
+| Pantalla | Script de AdSense al abrir el enlace | Bloque manual |
+| --- | --- | --- |
+| Inicio | Sí, si el entorno lo permite | Uno en la lista de salas cuando el jugador tiene nombre. |
+| Ranking | Sólo si las dos clasificaciones están disponibles | Uno para pantallas de al menos 1536 px. |
+| Sala, cuenta regresiva, juego, resultados, práctica y versión anterior | No | Ninguno en Classic ni en Reaction. |
+| Guía, prueba de velocidad, páginas legales y error | No | Ninguno. |
 
-- AdSense is loaded manually from the root layouts.
-- Home uses a compact ad card inside the available rooms grid.
-- Classic mode shows a desktop ad below the local player controls.
-- Reaction Battle currently has no dedicated ad placement.
-- `public/ads.txt` authorizes the current AdSense publisher ID.
-- Ad placements are centralized in `lib/ads/placements.ts`.
-- Ad lifecycle events are tracked as `ad_slot_lifecycle`.
+El sitio necesita una compilación de producción, `NEXT_PUBLIC_DEPLOYMENT_ENV=production`, el dominio canónico y un `NEXT_PUBLIC_ADSENSE_PUBLISHER_ID` válido. Verificá que el vendedor en `public/ads.txt` corresponda al de la cuenta. Para desactivar los bloques y la carga del script desde el sitio, compilá con `NEXT_PUBLIC_ADS_ENABLED=false`. Estos valores públicos se fijan al compilar.
 
-## Policy Guardrails
+## Qué configurar en la cuenta
 
-- Do not encourage or imply clicking ads.
-- Do not make ads look like navigation, menus, rooms, game buttons, or gameplay content.
-- Keep ads away from active game controls. Google specifically calls out game windows and play buttons near ads as accidental-click risks, and recommends meaningful distance around game surfaces.
-- Do not auto-refresh ads or reload ad elements without a user-requested page/action refresh.
-- If an ad is labeled, use safe labels such as `Advertisements` or `Sponsored Links`.
+El script que se cargó en inicio puede seguir activo al entrar a una sala sin recargar el documento. Si se usan anuncios automáticos, aplicá [exclusiones de sección](https://support.google.com/adsense/answer/9262311?hl=es) para `/game` y `/legacy`, incluidos sus descendientes. Revisá también la prueba de velocidad y el resto de superficies interactivas. Una coincidencia exacta de `/game` deja afuera de la exclusión a `/game/<id>`. Verificá tanto el acceso directo como el recorrido inicio → sala → revancha. El sitio no modifica la cuenta.
 
-References:
+## Tamaño, estabilidad y diagnóstico
 
-- https://support.google.com/adsense/answer/1346295
-- https://adsense.googleblog.com/2012/03/avoiding-accidental-clicks-pt-3-tips.html
-- https://support.google.com/adsense/answer/9183362
-- https://support.google.com/adsense/answer/9183363
+- En inicio se elige un formato al montar el bloque. A partir de 805 px se usa el fluido con al menos 250 px disponibles. En pantallas más chicas se usa el fijo de 149 × 63 px. El ranking reutiliza la unidad fluida.
+- El bloque lleva la etiqueta `Advertisements`. La lista puede ganar o perder salas sin volver a solicitar el bloque. Al rotar la pantalla se conserva el pedido. Si falta ancho se espera hasta que haya espacio. Un estado `unfilled` oculta la tarjeta vacía. Se respetan los bloqueos cosméticos.
+- No agregues recargas periódicas, incentivos ni bloques junto a los controles. Revisá las [políticas de colocación](https://support.google.com/adsense/answer/1346295?hl=es).
+- `ad_slot_lifecycle` distingue ubicación (`adPlacement`), formato (`adFormat`) y etapa (`adEvent`). En GA4 se registran `hidden_by_size`, `push`, `push_error`, `filled` y `unfilled` una vez por etapa y montaje. El montaje (`rendered`) queda en el diagnóstico de Sentry. Contabilizá impresiones e ingresos con AdSense. Un `push` sólo indica que se encoló un pedido.
+- Al comparar períodos separá cambios de implementación y variaciones de cobertura. Revisá primero el Centro de políticas, las solicitudes, las que devuelven anuncios y las impresiones por sitio, día y unidad. Evitá generar tráfico de prueba con publicidad real.
 
-## Recommended Placements
+## Verificación local
 
-### Home
-
-- Keep one compact sponsor tile in the room list when there are no rooms, one room, or after a small group of rooms.
-- The tile should be visually related to the arcade UI but not identical to room cards.
-- It should include a tiny `Advertisements` label.
-- It should collapse completely when unfilled.
-
-### Classic Speed
-
-- Show ads only in low-risk states: lobby, waiting, or post-game surfaces.
-- Hide ads during countdown and playing.
-- Keep desktop placement away from the click button. Mobile should avoid gameplay ads entirely for now.
-
-### Reaction Battle
-
-- Desktop-only ad below the action panel is allowed when viewport height is at least 820px.
-- No mobile ad for now.
-- The ad must never overlay, shift, or sit inside the action button area.
-
-### Ranking
-
-- Candidate for a low-risk bottom banner because it is content browsing, not active gameplay.
-- Avoid delaying navigation to ranking or blocking the leaderboard.
-- Current implementation uses a bottom placement with existing home ad slots and separate internal lifecycle tracking names.
-
-## Provider Direction
-
-Stay with manual AdSense for now. It gives the most control over gameplay safety and visual restraint.
-
-Ezoic is worth revisiting only after traffic is meaningful enough to justify the integration overhead. Their current setup expectations include JavaScript integration, Google MCM approval, `ads.txt` reseller entries, privacy/CMP work, and removing non-Ezoic ad code so their system can optimize placements.
-
-Reference:
-
-- https://osticket.ezoic.com/kb/article/ezoic-site-requirements-for-monetization
-
-## Implementation Plan
-
-1. Review the home placement after a few days of fill/unfilled data.
-2. Review whether the Reaction Battle desktop-only ad feels safe during live play.
-3. Add an admin panel section later for ad performance by page/mode once enough data exists.
-
-## Open Questions
-
-- Should home ads stay inside the room grid, or become a small separate row under available rooms?
-- Should ranking get dedicated AdSense slots later to separate AdSense-side reporting from home placements?
-- Should Reaction Battle get dedicated AdSense slots later if the desktop-only placement stays?
-- Do we want a feature flag/env toggle for ads on dev and preview deployments?
+Corré `rtk npm run test:unit` para validar la política y los límites de ancho. En una compilación aislada con servicios simulados comprobá que el ranking parcial no cargue anuncios, que el listado mantenga un único pedido mientras cambia y que el bloque se oculte cuando no hay oferta. Probá en celular y escritorio con el proveedor bloqueado. No hagas clic sobre anuncios.

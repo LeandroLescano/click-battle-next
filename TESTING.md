@@ -41,6 +41,16 @@ rtk npm run test:cross
 - La prueba de proveedores depende de poder cargar el JavaScript público de Google. Los diálogos, cuentas y escrituras usan el emulador de Auth. Una prueba con un proveedor real necesita cuentas y un proyecto de ensayo específicos.
 - Las pruebas no necesitan anuncios, correo ni eventos reales. Probá una vez los estados de carga, rechazo y reintento sin tocar servicios productivos. Revisá errores de consola y red. Evitá compartir trazas o capturas que puedan contener credenciales.
 
+## Vistas y privacidad en Analytics
+
+La aplicación envía la primera vista y cada cambio efectivo de ruta. El adaptador desactiva la vista inicial del SDK con `send_page_view: false`. En el flujo web de GA4 mantené desactivadas las vistas por cambios del historial al desplegar este código. Si se reactiva la medición mejorada, verificá ese ajuste antes de publicar. [Google documenta ambos mecanismos](https://developers.google.com/analytics/devguides/collection/ga4/views).
+
+- En local y en las vistas previas, observá `clickbattle:analytics`. Corré `tests/e2e/navigation-metrics.spec.ts` con los emuladores y la preparación de cuentas habitual. `page_view` debe preceder a los eventos de interacción.
+- Probá guía → inicio → atrás → adelante y una recarga. Esperá una vista por pantalla y la pantalla anterior en `page_referrer`. Un cambio de idioma, fragmento o parámetros por sí solo conserva la pantalla.
+- Usá invitaciones sintéticas. Dos salas sucesivas deben generar dos vistas de `/game`. Inspeccioná que no aparezcan nombres de usuario, claves, identificadores ni enlaces privados en los parámetros. En una propiedad de prueba verificá también los eventos automáticos en [DebugView](https://developers.google.com/analytics/devguides/collection/ga4/single-page-applications).
+- Como segunda protección revisá la [ocultación de datos en GA4](https://support.google.com/analytics/answer/13544947?hl=es) para correos y los parámetros `pwd` e `invite`. Esto no cubre identificadores en la ruta. Mantené el filtrado de la aplicación y verificá el destino de la etiqueta después de un cambio de flujo.
+- Para publicidad consultá [la estrategia y las exclusiones](./ADS_STRATEGY.md). En GA4, compará cada etapa por separado y anotá cuándo se dejó de enviar el montaje inicial.
+
 ## Compilación y promoción
 
 Detené Next dev antes de `rtk npm run build` en la misma carpeta. Comprobá tanto la configuración habitual como la de diagnóstico si se usa Sentry. Sin token de carga, la compilación de prueba no necesita subir mapas. Para Analytics y AdSense el código comprueba explícitamente despliegue y dominio. Validá la medición con datos sintéticos, sin hacer clic en anuncios.
