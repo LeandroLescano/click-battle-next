@@ -15,9 +15,10 @@ test("a host that misses zero closes the round once and can play again", async (
   const visitor = userPage.page;
   await userPage.openRoomByName(roomName);
   await host.getByRole("button", {name: "Start!"}).click();
-  await expect(
-    host.getByRole("button", {name: "Click", exact: true})
-  ).toBeEnabled({timeout: 8000});
+  for (const page of [host, visitor])
+    await expect(
+      page.getByRole("button", {name: "Click", exact: true})
+    ).toBeEnabled({timeout: 8000});
 
   // Jump past the deadline without running intermediate one-second ticks.
   await host.clock.setSystemTime(new Date(Date.now() + 20000));

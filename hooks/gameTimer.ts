@@ -1,5 +1,5 @@
 import {getAuth} from "firebase/auth";
-import {getDatabase, ref, set} from "firebase/database";
+import {getDatabase, ref, runTransaction} from "firebase/database";
 import {Timestamp} from "firebase/firestore";
 import {useEffect, useRef, useState} from "react";
 
@@ -15,6 +15,21 @@ import {recordCompletedRound} from "services/rooms";
 import {saveScoreChanges} from "services/user";
 
 const COUNTDOWN = 3;
+
+// A delayed write from an old host must not undo a different phase.
+// Keep both controls and results on the last acknowledged server state.
+function advanceClassicStatus(
+  db: ReturnType<typeof getDatabase>,
+  room: string,
+  expected: "countdown" | "playing"
+) {
+  const next = expected === "countdown" ? "playing" : "ended";
+  return runTransaction(
+    ref(db, `games/${room}/status`),
+    (current) => (current === expected ? next : undefined),
+    {applyLocally: false}
+  );
+}
 
 const toGameDate = (value: unknown) => {
   if (value instanceof Date && !Number.isNaN(value.getTime())) {
@@ -43,6 +58,10 @@ const useGameTimer = ({
   const [failedRound, setFailedRound] = useState<string | null>(null);
   const startingRef = useRef<string | null>(null);
   const observedRoundRef = useRef<string | null>(null);
+  const finishingRef = useRef<{
+    key: string;
+    confirmed: Promise<boolean>;
+  } | null>(null);
   const handledFinishRef = useRef<string | null>(null);
   const db = getDatabase();
 
@@ -75,6 +94,7 @@ const useGameTimer = ({
   const retryRound = () => {
     if (!roundError) return;
     handledFinishRef.current = null;
+    finishingRef.current = null;
     startingRef.current = null;
     setFailedRound(null);
   };
@@ -107,8 +127,11 @@ const useGameTimer = ({
         completed = true;
         if (countingDown && owner && key && startingRef.current !== roundKey) {
           startingRef.current = roundKey;
-          void set(ref(db, `games/${key}/status`), "playing").catch(() =>
-            setFailedRound(roundKey)
+          void advanceClassicStatus(db, key, "countdown").then(
+            ({committed}) => {
+              if (!committed) setFailedRound(roundKey);
+            },
+            () => setFailedRound(roundKey)
           );
         }
         return;
@@ -134,93 +157,88 @@ const useGameTimer = ({
     roundError
   ]);
 
-  // useEffect for update timer in state and show result
   useEffect(() => {
-    if (disabled || roundError) return;
-    if (game) {
-      if (game.status !== "ended" && game.status !== "playing") {
-        handledFinishRef.current = null;
-      }
-
-      if (!game.startTime && game.settings.timer !== remainingTime) {
-        setRemainingTime(game.settings.timer);
-      }
-
-      if (
-        !localUser.key ||
-        localUser.key !== gUser?.uid ||
-        !game.key ||
-        startMs == null
-      )
-        return;
-      const finishKey = [game.key, startMs, localUser.key].join(":");
-      if (game.status === "playing") observedRoundRef.current = finishKey;
-      if (game.status === "ended") {
-        if (handledFinishRef.current === finishKey) return;
-        handledFinishRef.current = finishKey;
-        // On a reload, display standings only. A profile is updated by a
-        // player who actually saw this round transition to the ended state.
-        const restoreOnly = owner || observedRoundRef.current !== finishKey;
-        const {localPosition} = calculatePosition(restoreOnly);
-        if (!restoreOnly) {
-          updateLocalMaxScore(localPosition);
-        }
-        return;
-      }
-      if (owner) {
-        // localUser is owner
-        if (
-          remainingTime === 0 &&
-          game.status === "playing" &&
-          startMs != null &&
-          Date.now() + serverTimeOffset >= startMs + (COUNTDOWN + timer) * 1000
-        ) {
-          if (handledFinishRef.current === finishKey) return;
-          handledFinishRef.current = finishKey;
-          const gameMode = game.gameMode ?? DEFAULT_GAME_MODE;
-
-          const {results, localPosition} = calculatePosition();
-          const winner = results[0];
-          const maxClicks = winner?.clicks ?? 0;
-
-          const startedAt = toGameDate(game.startTime);
-          const gamePlayed = {
-            roundId: `classic:${startMs}`,
-            durationSeconds: game.settings.timer,
-            finishedAt: new Date(),
-            maxClicks,
-            numberOfUsers: game.listUsers.length,
-            timer: game.settings.timer,
-            gameMode,
-            ...(startedAt ? {startedAt} : {}),
-            winnerMetric: "clicks" as const,
-            winnerScore: maxClicks,
-            ...(winner?.username ? {winnerUsername: winner.username} : {})
-          };
-
-          // The SDK emits an optimistic "ended" snapshot before the server
-          // accepts the transition. History and profile points need the ACK.
-          const stats = roomStats?.current;
-          void set(ref(db, `games/${game.key}/status`), "ended").then(
-            () => {
-              if (stats) recordCompletedRound(stats, gamePlayed);
-              trackEvent("game_finish", {
-                gameMode,
-                users: results.length,
-                maxClicks
-              });
-              metricCounter("game_finished", undefined, {
-                game_mode: gameMode,
-                is_host: "1"
-              });
-
-              updateLocalMaxScore(localPosition);
-            },
-            () => setFailedRound(roundKey)
-          );
-        }
-      }
+    if (
+      disabled ||
+      roundError ||
+      !localUser.key ||
+      localUser.key !== gUser?.uid ||
+      !game.key
+    )
+      return;
+    if (status !== "ended" && status !== "playing") {
+      handledFinishRef.current = null;
     }
+    if (!game.startTime && timer !== remainingTime) setRemainingTime(timer);
+    if (startMs == null) return;
+
+    const finishKey = [game.key, startMs, localUser.key].join(":");
+    if (status === "playing") {
+      observedRoundRef.current = finishKey;
+      if (
+        owner &&
+        remainingTime === 0 &&
+        finishingRef.current?.key !== finishKey &&
+        Date.now() + serverTimeOffset >= startMs + (COUNTDOWN + timer) * 1000
+      ) {
+        const confirmed = advanceClassicStatus(db, game.key, "playing").then(
+          ({committed}) => committed,
+          () => false
+        );
+        finishingRef.current = {key: finishKey, confirmed};
+        void confirmed.then((committed) => {
+          if (!committed) setFailedRound(roundKey);
+        });
+      }
+      return;
+    }
+    if (status !== "ended" || handledFinishRef.current === finishKey) return;
+    handledFinishRef.current = finishKey;
+
+    // Use the first confirmed ended snapshot. A click sent before zero may
+    // arrive after the host requests the finish but before the server accepts it.
+    const attempt = finishingRef.current;
+    const restoreOnly =
+      observedRoundRef.current !== finishKey ||
+      (owner && attempt?.key !== finishKey);
+    const {results, localPosition} = calculatePosition(restoreOnly);
+    if (restoreOnly) return;
+    if (!owner) {
+      updateLocalMaxScore(localPosition);
+      return;
+    }
+    if (attempt?.key !== finishKey) return;
+    const stats = roomStats?.current;
+    const finishedAt = new Date();
+    void attempt.confirmed.then((committed) => {
+      // Two tabs can observe the same finish. Only the one whose
+      // transaction succeeded should credit the host or write history.
+      if (!committed) return;
+      const gameMode = game.gameMode ?? DEFAULT_GAME_MODE;
+      const winner = results[0];
+      const maxClicks = winner?.clicks ?? 0;
+      const startedAt = toGameDate(game.startTime);
+      if (stats)
+        recordCompletedRound(stats, {
+          roundId: `classic:${startMs}`,
+          durationSeconds: timer,
+          finishedAt,
+          maxClicks,
+          numberOfUsers: results.length,
+          timer,
+          gameMode,
+          ...(startedAt ? {startedAt} : {}),
+          winnerMetric: "clicks",
+          winnerScore: maxClicks,
+          ...(winner?.username ? {winnerUsername: winner.username} : {})
+        });
+      trackEvent("game_finish", {gameMode, users: results.length, maxClicks});
+      metricCounter("game_finished", undefined, {
+        game_mode: gameMode,
+        is_host: "1"
+      });
+      updateLocalMaxScore(localPosition);
+    });
   }, [
     calculatePosition,
     db,
@@ -233,6 +251,7 @@ const useGameTimer = ({
     remainingTime,
     startMs,
     serverTimeOffset,
+    status,
     timer,
     roomStats,
     roundKey,
