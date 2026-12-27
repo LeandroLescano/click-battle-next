@@ -15,6 +15,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useReducer,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent
@@ -26,6 +27,7 @@ import {RoomLeaderboard} from "components-new/RoomLeaderboard";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {ReactionInputType, ReactionResult, RoomStats} from "interfaces";
+import {reactionClock} from "lib/game/compatReactionClock";
 import {
   canRankReaction,
   compareReactionTimes
@@ -105,11 +107,13 @@ const ReactionBattle = ({
   );
   const signalShownAtRef = useRef<number | null>(null);
   const signalShownAtPerformanceRef = useRef<number | null>(null);
-  const promotedSignalAtRef = useRef<number | null>(null);
-  const finalizedSignalAtRef = useRef<number | null>(null);
-  const recordedRoundStatsSignalAtRef = useRef<number | null>(null);
+  const visibleRound = useRef<string | null>(null);
+  const transitionRef = useRef<string | null>(null);
+  const recordedRoundId = useRef<string | null>(null);
+  const [finishedRound, setFinishedRound] = useState<string | null>(null);
+  const [failedStatus, setFailedStatus] = useState<string | null>(null);
   const submittingRef = useRef(false);
-  const [localSignalVisible, setLocalSignalVisible] = useState(false);
+  const [, refreshClock] = useReducer((n) => n + 1, 0);
   const [submitting, setSubmitting] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<string | null>(
     null
@@ -119,10 +123,14 @@ const ReactionBattle = ({
 
   const reactionWindowMs =
     session?.windowMs ?? getReactionWindowMs(currentGame.modeSettings);
-  const estimatedNow = estimateServerNow(serverTimeOffset);
+  const {phase, nextAt} = reactionClock(
+    session,
+    isServerTimeReady ? estimateServerNow(serverTimeOffset) : null
+  );
+  const isSignalConfirmed = phase === "open";
+  const timedOut = phase === "closing" || phase === "expired";
   const signalAt = session?.signalAt ?? null;
   const activeRoundId = session?.roundId ?? null;
-  const signalReached = Boolean(signalAt && estimatedNow >= signalAt);
   const isWaitingForOpponent = currentGame.listUsers.length < 2;
   const telemetryTags = useMemo(
     () => ({
@@ -198,11 +206,15 @@ const ReactionBattle = ({
       : null;
 
   const recordRoundFinished = useCallback(() => {
-    if (!signalAt || recordedRoundStatsSignalAtRef.current === signalAt) {
+    if (
+      !activeRoundId ||
+      !signalAt ||
+      recordedRoundId.current === activeRoundId
+    ) {
       return;
     }
 
-    recordedRoundStatsSignalAtRef.current = signalAt;
+    recordedRoundId.current = activeRoundId;
 
     const finalResults = buildReactionResultList(
       currentGame.listUsers,
@@ -244,7 +256,7 @@ const ReactionBattle = ({
         ? new Date(startedAtMs)
         : undefined;
     const gamePlayed = {
-      roundId: activeRoundId ?? `reaction:${signalAt}`,
+      roundId: activeRoundId,
       clickInputs: finalResults.filter((result) => result.inputType === "click")
         .length,
       durationSeconds: reactionWindowMs / 1000,
@@ -306,190 +318,139 @@ const ReactionBattle = ({
     [telemetryTags]
   );
 
+  // Wake only at a boundary, including expiry on a guest whose host is offline.
+  // Re-check the clock when a browser fires a timer slightly early.
   useEffect(() => {
-    if (
-      !signalAt ||
-      session?.status === "ended" ||
-      session?.status === "waiting"
-    ) {
-      signalShownAtRef.current = null;
-      signalShownAtPerformanceRef.current = null;
-      setLocalSignalVisible(false);
-      return;
-    }
-
-    if (signalReached) {
-      setLocalSignalVisible(true);
-      return;
-    }
-
-    setLocalSignalVisible(false);
-    signalShownAtRef.current = null;
-    signalShownAtPerformanceRef.current = null;
-    const timeoutId = window.setTimeout(
-      () => {
-        setLocalSignalVisible(true);
-      },
-      Math.max(0, signalAt - estimatedNow)
-    );
-
-    return () => window.clearTimeout(timeoutId);
-  }, [estimatedNow, signalAt, signalReached, session?.status]);
+    if (nextAt === null) return;
+    let timer: number | undefined;
+    const wake = () => {
+      const delay = nextAt - estimateServerNow(serverTimeOffset);
+      if (delay <= 0) refreshClock();
+      else
+        timer = window.setTimeout(
+          wake,
+          Math.min(2_147_483_647, Math.ceil(delay))
+        );
+    };
+    wake();
+    return () => window.clearTimeout(timer);
+  }, [nextAt, serverTimeOffset]);
 
   useLayoutEffect(() => {
-    if (!localSignalVisible || localResult || session?.status === "ended") {
-      return;
+    if (visibleRound.current !== activeRoundId) {
+      visibleRound.current = activeRoundId;
+      signalShownAtRef.current = null;
+      signalShownAtPerformanceRef.current = null;
+      submittingRef.current = false;
+      setSubmitting(false);
+      setFailedStatus(null);
+      setTransitionError(null);
     }
-
+    // Do not charge the player for the host's transaction or delivery latency.
     if (
-      signalShownAtRef.current !== null &&
-      signalShownAtPerformanceRef.current !== null
+      isSignalConfirmed &&
+      !localResult &&
+      signalShownAtRef.current === null
     ) {
-      return;
+      signalShownAtRef.current = Date.now();
+      signalShownAtPerformanceRef.current = performance.now();
     }
-
-    signalShownAtRef.current = Date.now();
-    signalShownAtPerformanceRef.current = performance.now();
-  }, [localSignalVisible, localResult, session?.status, signalAt]);
+  }, [activeRoundId, isSignalConfirmed, localResult]);
 
   useEffect(() => {
-    if (localResult || !session || session.status === "ended") {
+    if (localResult || !activeRoundId || isRoundFinished) {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [localResult, session]);
+  }, [activeRoundId, localResult, isRoundFinished]);
+
+  useEffect(() => {
+    if (isRoundFinished) {
+      setFailedStatus(null);
+      setTransitionError(null);
+    }
+  }, [isRoundFinished]);
+
+  const allResponded = Boolean(
+    session && haveAllPlayersReacted(currentGame.listUsers, session.results)
+  );
+  const nextStatus =
+    allResponded || phase === "expired"
+      ? "ended"
+      : phase === "confirming"
+        ? "signal"
+        : null;
 
   useEffect(() => {
     if (
       !isHost ||
-      !signalAt ||
-      !signalReached ||
-      session?.status !== "scheduled"
-    ) {
+      !activeRoundId ||
+      isRoundFinished ||
+      !nextStatus ||
+      pendingTransition ||
+      failedStatus === nextStatus
+    )
       return;
-    }
-
-    if (promotedSignalAtRef.current === signalAt) {
-      return;
-    }
-
-    promotedSignalAtRef.current = signalAt;
+    const operation = activeRoundId + ":" + nextStatus;
+    if (transitionRef.current === operation) return;
+    transitionRef.current = operation;
+    setPendingTransition(nextStatus);
+    setTransitionError(null);
+    setFailedStatus(null);
     void runTransaction(
       ref(db, `games/${idGame}/reactionRounds/${activeRoundId}/status`),
       (current) => {
-        if (current === "signal") return current;
-        return current === "scheduled" ? "signal" : undefined;
+        if (current === nextStatus) return current;
+        if (
+          current === "scheduled" ||
+          (nextStatus === "ended" && current === "signal")
+        )
+          return nextStatus;
+        return undefined;
       },
       {applyLocally: false}
     )
       .then(({committed}) => {
-        if (!committed) promotedSignalAtRef.current = null;
+        if (!committed) throw Error("Reaction transition not committed");
+        if (nextStatus === "ended") setFinishedRound(activeRoundId);
       })
       .catch(() => {
-        promotedSignalAtRef.current = null;
+        transitionRef.current = null;
+        if (visibleRound.current !== activeRoundId) return;
+        setFailedStatus(nextStatus);
         setTransitionError(t("Unable to update the round. Try again."));
-      });
+      })
+      .finally(() => setPendingTransition(null));
   }, [
     activeRoundId,
     db,
+    failedStatus,
     idGame,
     isHost,
-    session?.status,
-    signalAt,
-    signalReached,
+    isRoundFinished,
+    nextStatus,
+    pendingTransition,
     t
   ]);
 
+  // The listener can receive an opponent's last result while the host is
+  // waiting for the final write. Record the confirmed state, not an old closure.
   useEffect(() => {
-    if (!isHost || !session || !signalAt || session.status === "ended") {
-      return;
-    }
-
-    const shouldFinalize =
-      haveAllPlayersReacted(currentGame.listUsers, session.results) ||
-      estimatedNow >= signalAt + reactionWindowMs;
-
-    if (!shouldFinalize || finalizedSignalAtRef.current === signalAt) {
-      return;
-    }
-
-    finalizedSignalAtRef.current = signalAt;
-    void finalizeRound();
-  }, [
-    currentGame.listUsers,
-    db,
-    estimatedNow,
-    idGame,
-    isHost,
-    reactionWindowMs,
-    recordRoundFinished,
-    session,
-    signalAt,
-    winner?.playerKey
-  ]);
-
-  useEffect(() => {
-    if (!isHost || !session || !signalAt || session.status === "ended") {
-      return;
-    }
-
-    if (haveAllPlayersReacted(currentGame.listUsers, session.results)) {
-      return;
-    }
-
-    const timeoutId = window.setTimeout(
-      () => {
-        if (finalizedSignalAtRef.current === signalAt) {
-          return;
-        }
-
-        finalizedSignalAtRef.current = signalAt;
-        void finalizeRound();
-      },
-      Math.max(
-        0,
-        signalAt + reactionWindowMs - estimateServerNow(serverTimeOffset)
-      )
-    );
-
-    return () => window.clearTimeout(timeoutId);
-  }, [
-    currentGame.listUsers,
-    db,
-    idGame,
-    isHost,
-    reactionWindowMs,
-    recordRoundFinished,
-    serverTimeOffset,
-    session,
-    signalAt,
-    winner?.playerKey
-  ]);
-
-  async function finalizeRound() {
-    if (!activeRoundId || !session || pendingTransition) return;
-
-    setPendingTransition("finalize");
-    setTransitionError(null);
-    try {
-      const {committed} = await runTransaction(
-        ref(db, `games/${idGame}/reactionRounds/${activeRoundId}/status`),
-        (current) => {
-          if (current === "ended") return current;
-          return current === "scheduled" || current === "signal"
-            ? "ended"
-            : undefined;
-        }
-      );
-      if (!committed) throw new Error("Reaction round could not be finalized");
+    if (
+      isHost &&
+      activeRoundId &&
+      finishedRound === activeRoundId &&
+      isRoundFinished
+    ) {
       recordRoundFinished();
-    } catch {
-      finalizedSignalAtRef.current = null;
-      setTransitionError(t("Unable to update the round. Try again."));
-    } finally {
-      setPendingTransition(null);
     }
-  }
+  }, [
+    activeRoundId,
+    finishedRound,
+    isHost,
+    isRoundFinished,
+    recordRoundFinished
+  ]);
 
   const handleStartRound = async () => {
     if (!isServerTimeReady || pendingTransition) {
@@ -505,13 +466,6 @@ const ReactionBattle = ({
       estimateServerNow(serverTimeOffset) +
       DEFAULT_REACTION_SYNC_BUFFER_MS +
       signalDelayMs;
-
-    promotedSignalAtRef.current = null;
-    finalizedSignalAtRef.current = null;
-    signalShownAtRef.current = null;
-    signalShownAtPerformanceRef.current = null;
-    setLocalSignalVisible(false);
-    recordedRoundStatsSignalAtRef.current = null;
 
     const roundId = nextReactionRoundId();
     const nextRound = {
@@ -539,7 +493,8 @@ const ReactionBattle = ({
         (current) => {
           if (!current || current === activeRoundId) return roundId;
           return;
-        }
+        },
+        {applyLocally: false}
       );
       if (!committed) throw new Error("Reaction round already active");
     } catch {
@@ -564,19 +519,14 @@ const ReactionBattle = ({
   };
 
   const handleReturnToLobby = async () => {
-    promotedSignalAtRef.current = null;
-    finalizedSignalAtRef.current = null;
-    signalShownAtRef.current = null;
-    signalShownAtPerformanceRef.current = null;
-    setLocalSignalVisible(false);
-
     if (pendingTransition) return;
     setPendingTransition("lobby");
     setTransitionError(null);
     try {
       const {committed} = await runTransaction(
         ref(db, `games/${idGame}/reactionCurrentRoundId`),
-        (current) => (current === activeRoundId ? null : undefined)
+        (current) => (current === activeRoundId ? null : undefined),
+        {applyLocally: false}
       );
       if (!committed) throw new Error("Reaction round changed");
       setGame({
@@ -612,7 +562,8 @@ const ReactionBattle = ({
           db,
           `games/${idGame}/reactionRounds/${activeRoundId}/results/${localPlayerKey}`
         ),
-        (current) => (current === null ? result : undefined)
+        (current) => (current === null ? result : undefined),
+        {applyLocally: false}
       );
       if (!committed) throw new Error("Reaction result already submitted");
     },
@@ -622,91 +573,81 @@ const ReactionBattle = ({
   const handleReactionInput = useCallback(
     async (inputType: ReactionInputType) => {
       if (
+        !session ||
         !localPlayerKey ||
         !gameUser?.username ||
         localResult ||
-        submittingRef.current
-      ) {
+        submittingRef.current ||
+        !isServerTimeReady ||
+        visibleRound.current !== session.roundId
+      )
         return;
-      }
 
-      let resultPersisted = false;
-
-      submittingRef.current = true;
-      setSubmitting(true);
-      try {
-        const clickedAt = Date.now();
-        const clickedAtPerformance = performance.now();
-        let result: ReactionResult;
-
-        const canSubmitValidResult =
-          localSignalVisible && session?.status === "signal";
-
-        if (!canSubmitValidResult) {
-          // The local countdown can reach zero a few milliseconds before the
-          // host transition is confirmed in RTDB. Do not turn that narrow
-          // interval into an invalid "valid" result that rules reject.
-          if (localSignalVisible) {
-            return;
-          }
-
-          result = {
-            playerKey: localPlayerKey,
-            username: gameUser.username,
-            status: "false-start",
-            clickedAt,
-            inputType
-          };
-          await persistResult(result);
-          logReactionInput(result);
-          resultPersisted = true;
-          return;
-        }
-
+      const clickedAt = Date.now();
+      const clickedAtPerformance = performance.now();
+      // A suspended tab can receive input before its expiry timer runs.
+      const currentPhase = reactionClock(
+        session,
+        clickedAt + serverTimeOffset
+      ).phase;
+      if (phase !== currentPhase || (phase !== "armed" && phase !== "open"))
+        return;
+      const base = {
+        playerKey: localPlayerKey,
+        username: gameUser.username,
+        clickedAt,
+        inputType
+      };
+      let result: ReactionResult;
+      if (phase === "armed") {
+        result = {...base, status: "false-start"};
+      } else {
         if (
           signalShownAtRef.current === null ||
           signalShownAtPerformanceRef.current === null
-        ) {
-          signalShownAtRef.current = clickedAt;
-          signalShownAtPerformanceRef.current = clickedAtPerformance;
-        }
-
+        )
+          return;
+        const reactionMs = Math.round(
+          Math.max(
+            MIN_PLAUSIBLE_REACTION_MS,
+            clickedAtPerformance - signalShownAtPerformanceRef.current
+          )
+        );
+        if (reactionMs > session.windowMs) return;
         result = {
-          playerKey: localPlayerKey,
-          username: gameUser.username,
+          ...base,
           status: "valid",
           ...(publishWin ? {publishWin: true} : {}),
-          clickedAt,
           signalShownAt: signalShownAtRef.current,
-          reactionMs: Math.round(
-            Math.max(
-              MIN_PLAUSIBLE_REACTION_MS,
-              clickedAtPerformance - signalShownAtPerformanceRef.current
-            )
-          ),
-          inputType
+          reactionMs
         };
+      }
+
+      submittingRef.current = true;
+      setSubmitting(true);
+      setTransitionError(null);
+      try {
         await persistResult(result);
         logReactionInput(result);
-        resultPersisted = true;
       } catch {
+        if (visibleRound.current !== session.roundId) return;
+        submittingRef.current = false;
+        setSubmitting(false);
         setTransitionError(t("Unable to save your reaction. Try again."));
-      } finally {
-        if (!resultPersisted) {
-          submittingRef.current = false;
-          setSubmitting(false);
-        }
       }
     },
     [
       gameUser?.username,
+      isServerTimeReady,
       localPlayerKey,
       localResult,
-      localSignalVisible,
-      publishWin,
       logReactionInput,
       persistResult,
-      session?.status
+      phase,
+      publishWin,
+      serverTimeOffset,
+      session,
+      t
     ]
   );
 
@@ -721,7 +662,12 @@ const ReactionBattle = ({
   };
 
   useEffect(() => {
-    if (!session || localResult || isRoundFinished) {
+    if (
+      !session ||
+      localResult ||
+      isRoundFinished ||
+      (phase !== "armed" && phase !== "open")
+    ) {
       return;
     }
 
@@ -744,7 +690,7 @@ const ReactionBattle = ({
     window.addEventListener("keydown", handleKeyDown);
 
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleReactionInput, isRoundFinished, localResult, session]);
+  }, [handleReactionInput, isRoundFinished, localResult, phase, session]);
 
   const resultSummary = (() => {
     if (session?.status === "ended") {
@@ -821,13 +767,12 @@ const ReactionBattle = ({
     "!bg-primary-100 !border-primary-300 !text-primary-500 dark:!bg-primary-700 dark:!border-primary-300 dark:!text-primary-100";
   const falseStartActionTone =
     "!bg-primary-100 !border-rose-300 !text-rose-700 dark:!bg-primary-700 dark:!border-rose-400 dark:!text-rose-100";
-  const isSignalConfirmed = localSignalVisible && session?.status === "signal";
   const actionState: ReactionActionState = (() => {
     if (isRoundFinished && isHost) {
       return {
         className:
           "h-full w-full px-4 py-3 text-xl md:px-6 md:py-4 md:text-3xl",
-        disabled: false,
+        disabled: Boolean(pendingTransition),
         label: t("Rematch"),
         onClick: handleStartRound,
         secondaryAction: {
@@ -889,8 +834,12 @@ const ReactionBattle = ({
         !localPlayerKey ||
         !session ||
         session.status === "ended" ||
-        (localSignalVisible && !isSignalConfirmed),
-      label: isSignalConfirmed ? t("Click!") : t("Stay ready..."),
+        (phase !== "armed" && !isSignalConfirmed),
+      label: timedOut
+        ? t("No reaction this round")
+        : isSignalConfirmed
+          ? t("Click!")
+          : t("Stay ready..."),
       loading: submitting,
       onPointerDown: handleReactionPointerDown
     };
@@ -949,6 +898,7 @@ const ReactionBattle = ({
     if (!session) return isHost ? t("Round setup") : t("Game lobby");
     if (localResult?.status === "false-start") return t("False start");
     if (localResult?.status === "valid") return t("You're locked in");
+    if (timedOut) return t("Result");
     if (isSignalConfirmed) return t("Click now");
     return t("Get ready");
   })();
@@ -974,6 +924,7 @@ const ReactionBattle = ({
       return t("Locked in");
     }
 
+    if (timedOut) return t("No reaction this round");
     return isSignalConfirmed ? t("Click!") : t("Do not click yet");
   })();
   const arenaDetail = (() => {
@@ -1001,6 +952,7 @@ const ReactionBattle = ({
       return getReactionSummary(localResult, t);
     }
 
+    if (timedOut) return t("Fastest click after the signal wins");
     if (isSignalConfirmed) return t("React with click, tap, or Space");
     return t("Click, tap, or press Space after the signal");
   })();
@@ -1109,6 +1061,19 @@ const ReactionBattle = ({
                     role="alert"
                   >
                     {transitionError}
+                    {failedStatus && isHost && !isRoundFinished && (
+                      <button
+                        className="ml-2 min-h-11 underline"
+                        type="button"
+                        disabled={Boolean(pendingTransition)}
+                        onClick={() => {
+                          setFailedStatus(null);
+                          setTransitionError(null);
+                        }}
+                      >
+                        {t("Try again")}
+                      </button>
+                    )}
                   </p>
                 )}
                 {overlayTag && (
