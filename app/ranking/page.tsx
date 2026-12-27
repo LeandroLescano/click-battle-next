@@ -13,13 +13,14 @@ import {getRankingRooms} from "lib/ranking/queries";
 import {availableRankings, boundedRankingRead} from "lib/ranking/recovery";
 import {createRouteMetadata} from "lib/seo/metadata";
 
-customInitApp();
-
 export async function generateMetadata(): Promise<Metadata> {
   return createRouteMetadata("ranking");
 }
 
-const readRooms = boundedRankingRead(() => getRankingRooms(getFirestore()));
+const readRooms = boundedRankingRead(() => {
+  customInitApp();
+  return getRankingRooms(getFirestore());
+});
 
 const loadReactionRanking = unstable_cache(
   async () => ({

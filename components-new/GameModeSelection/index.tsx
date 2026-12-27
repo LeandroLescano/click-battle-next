@@ -1,5 +1,5 @@
 import type {GameMode} from "@leandrolescano/click-battle-core";
-import React from "react";
+import {useId} from "react";
 import {useTranslation} from "react-i18next";
 
 import {moveModeFocus} from "components-new/gameModeKeyboard";
@@ -19,7 +19,7 @@ export const GameModeSelection = ({
 }: GameModeSelectionProps) => {
   const {t} = useTranslation();
   const hydrated = useHydrated();
-  const headingId = React.useId();
+  const headingId = useId();
 
   return (
     <section aria-labelledby={headingId} className="w-full">

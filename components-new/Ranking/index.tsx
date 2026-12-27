@@ -1,10 +1,9 @@
 "use client";
 
-import {useRouter, useSearchParams} from "next/navigation";
-import React, {useTransition} from "react";
+import {useSearchParams} from "next/navigation";
+import React from "react";
 import {useTranslation} from "react-i18next";
 
-import {Button} from "components-new/Button";
 import {ButtonLink} from "components-new/Button/ButtonLink";
 import {GameModeTabs} from "components-new/GameModeTabs";
 import {LanguageDropdown} from "components-new/LanguageDropdown";
@@ -12,13 +11,12 @@ import {LeftArrow} from "icons/LeftArrow";
 
 import {RankingAd} from "./components/RankingAd";
 import {RankingList} from "./components/RankingList";
+import {RankingPanel} from "./RankingPanel";
 import {RankingMode, RankingProps} from "./types";
 import {UpdatedAt} from "./UpdatedAt";
 
 export const Ranking = ({rankings}: RankingProps) => {
   const {t} = useTranslation();
-  const router = useRouter();
-  const [refreshing, startTransition] = useTransition();
   const selectedMode: RankingMode =
     useSearchParams().get("mode") === "reaction" ? "reaction" : "classic-speed";
   const setSelectedMode = (mode: RankingMode) => {
@@ -75,31 +73,13 @@ export const Ranking = ({rankings}: RankingProps) => {
           />
         </div>
 
-        <section
-          id="ranking-results"
-          role="tabpanel"
-          aria-busy={refreshing}
-          aria-labelledby={`ranking-tab-${selectedMode}`}
-          tabIndex={0}
-          className="relative flex min-h-0 flex-1 items-stretch justify-center overflow-hidden"
-        >
-          {active ? (
+        <RankingPanel mode={selectedMode}>
+          {active && (
             <div className="mx-auto flex min-h-0 w-full max-w-[58rem] flex-1 flex-col overflow-hidden">
               <RankingList mode={selectedMode} users={active.entries} />
             </div>
-          ) : (
-            <div className="flex max-w-full flex-col items-center gap-4 overflow-y-auto px-2 py-3 text-center text-xl font-semibold text-primary-700 dark:text-primary-100">
-              <p role="status">{t("We couldn’t load this ranking.")}</p>
-              <Button
-                className="px-5 py-3"
-                loading={refreshing}
-                onClick={() => startTransition(() => router.refresh())}
-              >
-                {t("Try again")}
-              </Button>
-            </div>
           )}
-        </section>
+        </RankingPanel>
 
         {rankings["classic-speed"] && rankings.reaction && (
           <div className="pointer-events-none absolute bottom-0 right-0 hidden 2xl:block">

@@ -91,6 +91,19 @@ test("Reaction keeps player rows, opt-in and invitations separate on phones", as
   const id = await hostPage.createRoom({roomName: name, gameMode: "reaction"});
   try {
     await checkRoom(hostPage.page);
+    for (const name of ["Go Back!", "Settings"]) {
+      const control = hostPage.page.getByRole("button", {name, exact: true});
+      await expect(control.locator("svg")).toHaveAttribute(
+        "aria-hidden",
+        "true"
+      );
+      expect(
+        await control.evaluate((button) => {
+          const icon = button.querySelector("path")!;
+          return getComputedStyle(icon).fill === getComputedStyle(button).color;
+        })
+      ).toBe(true);
+    }
     await userPage.openRoomByName(name);
     const opponent = userPage.page;
     await expect(opponent.locator(".opponent-row")).toHaveCount(2);
