@@ -1011,14 +1011,31 @@ test.describe("Game", () => {
       expect(initialLease).not.toBeNull();
       expect(room?.ownerUser?.key).toBeTruthy();
 
-      // A fresh visit may reclaim an obsolete lease. An active tab must
-      // yield to a newer one (covered in room-presence.spec.ts).
+      // A new document reclaims the room with a fresh ID. Restoring the
+      // previous ID would also let a duplicate tab renew the new lease.
       await hostPage.page.goto("/");
       await hostPage.replaceHostLeaseSession(roomID, "obsolete-session");
       await hostPage.page.goto("/game/" + roomID);
+      await expect(
+        hostPage.page.getByRole("button", {name: "Settings", exact: true})
+      ).toBeVisible();
       await expect
-        .poll(async () => (await hostPage.getHostLease(roomID))?.sessionId)
-        .toBe(initialLease!.sessionId);
+        .poll(async () =>
+          (await hostPage.getHostLease(roomID))?.sessionId.startsWith(
+            initialLease!.ownerId + "-"
+          )
+        )
+        .toBe(true);
+      const reclaimed = (await hostPage.getHostLease(roomID))!;
+      expect(reclaimed.ownerId).toBe(initialLease!.ownerId);
+      expect(reclaimed.sessionId).not.toBe(initialLease!.sessionId);
+      await expect(
+        hostPage.attemptLeaseRenewal(
+          roomID,
+          initialLease!.ownerId,
+          initialLease!.sessionId
+        )
+      ).resolves.toBe(false);
 
       await hostPage.setDisconnectSignal(
         roomID,
@@ -1037,7 +1054,9 @@ test.describe("Game", () => {
           "obsolete-session"
         )
       ).resolves.toBe(false);
-      await expect.poll(() => hostPage.getRoom(roomID)).not.toBeNull();
+      expect((await hostPage.getHostLease(roomID))?.sessionId).toBe(
+        reclaimed.sessionId
+      );
 
       await hostPage.removeRoom(roomID);
     });
