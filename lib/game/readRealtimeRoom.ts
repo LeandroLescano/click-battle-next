@@ -5,7 +5,7 @@ import {
 
 // Compatibility with core 1.3.0. RTDB record ids override stale embedded keys.
 // Pass the current kick marker to the game, but do not count removed users as seats.
-export function prepareRealtimeRoom(raw: unknown, uid?: string) {
+function prepareRealtimeRoom(raw: unknown, uid?: string) {
   if (
     !raw ||
     typeof raw !== "object" ||
@@ -24,7 +24,8 @@ export function prepareRealtimeRoom(raw: unknown, uid?: string) {
   )
     return null;
   const users = "listUsers" in raw ? raw.listUsers : null;
-  const listUsers: Record<string, object> = Object.create(null);
+  const listUsers: Record<string, {key: string; kickOut?: unknown}> =
+    Object.create(null);
   if (users && typeof users === "object") {
     for (const [id, player] of Object.entries(users)) {
       if (
@@ -35,12 +36,16 @@ export function prepareRealtimeRoom(raw: unknown, uid?: string) {
       )
         continue;
       const key = Array.isArray(users) ? player.key : id;
-      if (typeof key !== "string" || !key || (player.kickOut && key !== uid))
-        continue;
+      if (typeof key !== "string" || !key) continue;
       listUsers[key] = {...player, key};
     }
   }
-  return {...raw, listUsers};
+  return {
+    ...raw,
+    listUsers: Object.values(listUsers).filter(
+      (player) => !player.kickOut || player.key === uid
+    )
+  };
 }
 
 function entryTime(player: RoomUser): [number, number] {
@@ -97,6 +102,13 @@ export function readRealtimeRoom(
   const parsed = parseGameSnapshot(record, key, uid);
   if (!parsed) return null;
   const {game, listUsers, kickedOut} = parsed;
+  // The installed 1.3 parser only checks that normalized values are positive.
+  if (
+    !Number.isSafeInteger(game.settings.timer) ||
+    !Number.isSafeInteger(game.settings.maxUsers) ||
+    !Object.values(game.modeSettings.config).every(Number.isSafeInteger)
+  )
+    return null;
   return {
     ...parsed,
     isRoomFull:
