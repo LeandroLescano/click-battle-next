@@ -52,7 +52,7 @@ const useGameTimer = ({
   roomStats?: {current: RoomStats};
 }) => {
   const {user: gUser, gameUser, updateGameUser} = useAuth();
-  const {game, calculatePosition, localUser, isHost} = useGame();
+  const {game, calculatePosition, localUser, isHost, pendingClicks} = useGame();
   const [remainingTime, setRemainingTime] = useState(game.settings.timer);
   const [countdown, setCountdown] = useState(COUNTDOWN);
   const [failedRound, setFailedRound] = useState<string | null>(null);
@@ -85,6 +85,26 @@ const useGameTimer = ({
   } = game;
   const roundKey = [key, startMs].join(":");
   const owner = isHost && !!gUser?.uid && game.ownerUser?.key === gUser.uid;
+
+  const [settled, setSettled] = useState<typeof pendingClicks>();
+  const waitingForClicks =
+    !disabled &&
+    status === "ended" &&
+    pendingClicks.size > 0 &&
+    settled !== pendingClicks;
+  useEffect(() => {
+    if (!waitingForClicks) return;
+    let active = true;
+    // The SDK may still include an unconfirmed local increment in "ended".
+    // No new clicks are accepted here. Re-read the rendered snapshot once
+    // every pending write has either been accepted or rolled back.
+    void Promise.allSettled(pendingClicks).then(() => {
+      if (active) setSettled(pendingClicks);
+    });
+    return () => {
+      active = false;
+    };
+  }, [pendingClicks, waitingForClicks]);
 
   const roundError =
     owner &&
@@ -192,7 +212,12 @@ const useGameTimer = ({
       }
       return;
     }
-    if (status !== "ended" || handledFinishRef.current === finishKey) return;
+    if (
+      status !== "ended" ||
+      waitingForClicks ||
+      handledFinishRef.current === finishKey
+    )
+      return;
     handledFinishRef.current = finishKey;
 
     // Use the first confirmed ended snapshot. A click sent before zero may
@@ -254,6 +279,7 @@ const useGameTimer = ({
     status,
     timer,
     roomStats,
+    waitingForClicks,
     roundKey,
     roundError
   ]);
@@ -282,7 +308,7 @@ const useGameTimer = ({
     updateGameUser({maxScores, points: (gameUser.points ?? 0) + earned});
   };
 
-  return {remainingTime, countdown, roundError, retryRound};
+  return {remainingTime, countdown, roundError, retryRound, waitingForClicks};
 };
 
 export default useGameTimer;

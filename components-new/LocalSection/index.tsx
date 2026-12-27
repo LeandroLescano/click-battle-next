@@ -32,7 +32,7 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
     null
   );
   const [disableUI, setDisableUI] = useState(false);
-  const {game, isHost} = useGame();
+  const {game, isHost, pendingClicks} = useGame();
   // 1000ms / 20 clicks = 50ms
   const antiCheat = useRef(new AntiClickCheat(50, 10));
 
@@ -89,7 +89,13 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
           });
 
           try {
-            await update(refGame, {clicks: increment(1)});
+            const write = update(refGame, {clicks: increment(1)});
+            pendingClicks.add(write);
+            try {
+              await write;
+            } finally {
+              pendingClicks.delete(write);
+            }
             setClickFailure(null);
           } catch {
             setClickFailure(gUser.uid);

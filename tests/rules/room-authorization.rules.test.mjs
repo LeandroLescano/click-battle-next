@@ -256,6 +256,10 @@ test("an atomic host and a same-name guest use distinct identities", async () =>
   await assertFails(set(member, {...newcomer, rol: "owner"}));
   await assertFails(set(member, {...newcomer, key: "host"}));
   await assertSucceeds(set(member, {...newcomer, key: "second"}));
+  await assertFails(update(member, {clicks: 1}));
+  await assertSucceeds(
+    set(ref(rtdb("host"), "games/room-1/status"), "playing")
+  );
   await assertSucceeds(update(member, {clicks: 1}));
   await assertFails(update(member, {rol: "owner"}));
   await assertSucceeds(remove(member));
@@ -272,6 +276,7 @@ test("a room marked for cleanup cannot acquire a new participant", async () => {
 test("a room without a mode keeps legacy classic inputs and rejects input from removed guests", async () => {
   const old = room();
   delete old.gameMode;
+  old.status = "playing";
   await seedRoom(old);
   const clicks = ref(rtdb("guest"), "games/room-1/listUsers/guest/clicks");
   await assertSucceeds(set(clicks, 1));

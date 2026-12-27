@@ -23,6 +23,7 @@ interface GameContextState {
   localUser: GameUser;
   setLocalUser: (user: GameUser) => void;
   isHost: boolean;
+  pendingClicks: Set<Promise<void>>;
   finalResults?: FinalResults;
   setIsHost: (isHost: boolean) => void;
   calculatePosition: (restoreOnly?: boolean) => FinalResults;
@@ -52,6 +53,7 @@ const initialGame: Game = {
 const GameContext = createContext<GameContextState>({
   game: initialGame,
   isHost: false,
+  pendingClicks: new Set(),
   localUser: {
     username: "",
     clicks: 0
@@ -90,6 +92,12 @@ function useGameProvider(): GameContextState {
     clicks: 0
   });
   const [isHost, setIsHost] = useState(false);
+  // Clicks are optimistic until Firebase acknowledges or rolls them back.
+  // An old room or round must never delay the next result.
+  const pendingClicks = useMemo(
+    () => new Set<Promise<void>>(),
+    [game.key, game.startTime, localUser.key]
+  );
 
   const {t} = useTranslation();
 
@@ -139,6 +147,7 @@ function useGameProvider(): GameContextState {
       game,
       localUser,
       isHost,
+      pendingClicks,
       finalResults,
       setGame: setPartialGame,
       setLocalUser,
@@ -151,6 +160,7 @@ function useGameProvider(): GameContextState {
       game,
       localUser,
       isHost,
+      pendingClicks,
       finalResults,
       setPartialGame,
       resetGame,

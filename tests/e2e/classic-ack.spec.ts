@@ -182,3 +182,46 @@ test("a guest click delivered before the finish is visible in both results and h
     });
   await hostPage.removeRoom(id);
 });
+
+test("a click delivered after the finish cannot change the recorded tie", async ({
+  hostPage,
+  userPage
+}) => {
+  const host = hostPage.page;
+  const guest = userPage.page;
+  const lastClick = await delayChange(guest, "click");
+  const name = "closed-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName: name});
+  await userPage.openRoomByName(name);
+  await host.getByRole("button", {name: "Start!"}).click();
+  await guest
+    .getByRole("button", {name: "Click", exact: true})
+    .click({timeout: 9000});
+  await expect.poll(lastClick.held).toBe(true);
+  await expect(host.getByText("Tie broken by player ID")).toBeVisible({
+    timeout: 22000
+  });
+  const winner = (
+    await host.locator("#result-container h2 b").innerText()
+  ).trim();
+  lastClick.release();
+  await expect.poll(lastClick.ack).toBe("permission_denied");
+  await expect(guest.getByText("Tie broken by player ID")).toBeVisible();
+  await expect(guest.locator("#result-container h2 b")).toHaveText(winner);
+  await expect
+    .poll(async () => (await hostPage.getRoomHistory(id))?.gamesPlayed?.[0])
+    .toMatchObject({
+      winnerScore: 0,
+      winnerUsername: winner
+    });
+  await host.getByRole("button", {name: "Rematch"}).click();
+  await expect(
+    guest.getByRole("button", {name: "Click", exact: true})
+  ).toBeEnabled({timeout: 8000});
+  expect(
+    Object.values((await hostPage.getRoom(id))?.listUsers ?? {}).map(
+      (user) => user.clicks
+    )
+  ).toEqual([0, 0]);
+  await hostPage.removeRoom(id);
+});

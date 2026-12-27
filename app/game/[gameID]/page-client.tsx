@@ -164,14 +164,15 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
     roomStats
   });
 
-  const {countdown, remainingTime, roundError, retryRound} = useGameTimer({
-    serverTimeOffset,
-    disabled: Boolean(error) || !modeView.usesClassicTimer,
-    roomStats
-  });
+  const {countdown, remainingTime, roundError, retryRound, waitingForClicks} =
+    useGameTimer({
+      serverTimeOffset,
+      disabled: Boolean(error) || !modeView.usesClassicTimer,
+      roomStats
+    });
 
   if (error) return <Recovery message={t("Couldn’t load this room.")} />;
-  if (authLoading || (isAuthenticated && !currentGame?.key))
+  if (authLoading || waitingForClicks || (isAuthenticated && !currentGame?.key))
     return <PendingRoom />;
   if (roundError)
     return (
