@@ -110,7 +110,7 @@ export const RoomInvitePrompt = ({
               <p className="mt-1 text-base font-semibold text-primary-500 dark:text-primary-200 md:text-xl">
                 {qr
                   ? game.settings.password
-                    ? t("Scan with your camera, then enter the room password.")
+                    ? t("After scanning, enter the room password.")
                     : t("Point your camera at the code to enter this room.")
                   : t("You need one more player to start.")}
               </p>
@@ -136,7 +136,7 @@ export const RoomInvitePrompt = ({
             <div className={"invite-actions flex flex-col gap-2"}>
               {game.settings.password && (
                 <p className="mb-1 text-center text-sm font-semibold">
-                  {t("The link skips the password for 5 minutes.")}
+                  {t("The link includes the password. Auto-join lasts 5 min.")}
                 </p>
               )}
               <Button
@@ -148,7 +148,7 @@ export const RoomInvitePrompt = ({
               {qr ? (
                 <Button
                   variant="outlined"
-                  className="min-h-10 px-2 font-bold text-lg"
+                  className="min-h-11 px-2 font-bold text-lg"
                   onClick={() => setView("prompt")}
                 >
                   {t("Back to invitation")}

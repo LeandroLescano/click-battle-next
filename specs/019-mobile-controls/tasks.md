@@ -7,3 +7,4 @@
 - [x] Check localized layouts, fonts, accessibility and release build.
 - [x] Exercise keyboard access to the list and a seat becoming available.
 - [x] Verify selector indicators and navigation icons in light and dark themes.
+- [x] Prevent unnecessary QR scrolling and clarify what a shared link includes.

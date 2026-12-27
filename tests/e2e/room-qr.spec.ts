@@ -88,6 +88,21 @@ for (const locked of [false, true]) {
             () => document.documentElement.scrollWidth <= innerWidth
           )
         ).toBe(true);
+        if (locked) {
+          await host.setViewportSize({width: 568, height: 320});
+          await host.evaluate(() => document.fonts.ready.then(() => true));
+          await expect
+            .poll(() =>
+              panel(host).evaluate((el) => {
+                const viewport = el.parentElement!;
+                return viewport.scrollHeight - viewport.clientHeight;
+              })
+            )
+            .toBeLessThanOrEqual(1);
+          await expect(
+            panel(host).getByRole("button", {name: "Back to invitation"})
+          ).toBeInViewport({ratio: 0.99});
+        }
         await guest.goto(address!);
         if (locked) {
           const field = guest.locator("#swal2-input");

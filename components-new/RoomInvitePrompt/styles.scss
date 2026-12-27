@@ -47,6 +47,15 @@
   }
 }
 
+@media (min-width: 550px) and (max-height: 360px) {
+  .invite-panel.has-code {
+    padding-block: 0.5rem;
+    .invite-actions {
+      gap: 0.375rem;
+    }
+  }
+}
+
 .practice-panel {
   display: grid;
   gap: 1rem;
