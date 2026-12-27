@@ -16,6 +16,7 @@ import useGameTimer from "hooks/gameTimer";
 import {useRoomGame} from "hooks/useRoomGame";
 import {Game} from "interfaces";
 import {RoomStats} from "interfaces/RoomStats";
+import {canEditRoomSettings} from "lib/game/compatRoomSettings";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {getReactionRound, getReactionWinner} from "lib/game/reactionBattle";
 
@@ -151,6 +152,12 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
     error
   } = useRoomGame(gameID);
   const modeView = getModeView(currentGame?.gameMode);
+  const canEdit = Boolean(
+    isHost && currentGame && canEditRoomSettings(currentGame) && !leaving
+  );
+  useEffect(() => {
+    if (!canEdit) setShowSideBar(false);
+  }, [canEdit]);
   const shouldCelebrate = modeView.getShouldCelebrate({
     currentGame,
     localUser,
@@ -189,8 +196,10 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
               </div>
             )}
             <CelebrationResult shouldCelebrate={shouldCelebrate} />
-            {isHost && (
+            {canEdit && (
               <SettingsSidebar
+                key={currentGame.key}
+                playerCount={currentGame.listUsers.length}
                 canChangeGameMode={
                   currentGame.status === "lobby" &&
                   !currentGame.reactionCurrentRoundId
@@ -212,6 +221,7 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
             )}
             <div className="room-stage flex flex-col gap-4 h-full shrink-0">
               <GameHeader
+                showSettings={canEdit}
                 onOpenSettings={() => setShowSideBar(true)}
                 onBack={handleBackNavigation}
                 leaving={leaving}
@@ -230,7 +240,7 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
               <RoomInvitePrompt
                 key={currentGame.key}
                 game={currentGame}
-                isHost={isHost}
+                isHost={canEdit}
                 onInvite={handleInvite}
                 onOpenSettings={() => setShowSideBar(true)}
               />

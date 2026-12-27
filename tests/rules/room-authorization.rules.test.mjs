@@ -283,3 +283,44 @@ test("a room without a mode keeps legacy classic inputs and rejects input from r
     remove(ref(rtdb("guest"), "games/room-1/listUsers/guest"))
   );
 });
+
+test("Classic settings cannot change during countdown or play, even in a multi-path write", async () => {
+  const game = room({mode: "classic-speed"});
+  delete game.reactionCurrentRoundId;
+  delete game.reactionRounds;
+  game.modeSettings = {gameMode: "classic-speed", config: {}};
+  const host = ref(rtdb("host"), "games/room-1");
+  const guest = ref(rtdb("guest"), "games/room-1");
+  for (const status of ["lobby", "ended"]) {
+    await seedRoom({...game, status});
+    await assertFails(update(guest, {"settings/timer": 10}));
+    await assertSucceeds(update(host, {"settings/timer": 10, roomName: "New"}));
+    await assertFails(
+      update(host, {status: "countdown", "settings/timer": 15})
+    );
+  }
+  for (const status of ["countdown", "playing"]) {
+    await seedRoom({...game, status});
+    await assertFails(update(host, {"settings/timer": 60}));
+    await assertFails(update(host, {"settings/password": null}));
+    await assertFails(update(host, {roomName: "Live"}));
+    await assertFails(update(host, {status: "ended", "settings/timer": 10}));
+    await assertSucceeds(update(host, {status: "ended"}));
+  }
+});
+test("Reaction settings stay locked until the selected signal ends", async () => {
+  const host = ref(rtdb("host"), "games/room-1");
+  for (const roundStatus of ["scheduled", "signal"]) {
+    await seedRoom(room({roundStatus}));
+    await assertFails(update(host, {"settings/maxUsers": 2}));
+    await assertFails(update(host, {roomName: "Changed"}));
+  }
+  await seedRoom(room({roundStatus: "ended"}));
+  await assertSucceeds(
+    update(host, {
+      "settings/password": null,
+      "settings/timer": 15,
+      roomName: "Done"
+    })
+  );
+});

@@ -14,11 +14,11 @@
           ".validate": "(!newData.exists() || !newData.parent().child('cleanupTombstone').exists()) && (!newData.parent().child('cleanupTombstone').exists() && newData.hasChildren(['ownerId', 'sessionId', 'claimedAt', 'lastRenewedAt']) && newData.child('ownerId').isString() && newData.child('sessionId').isString() && newData.child('claimedAt').isNumber() && newData.child('lastRenewedAt').isNumber())"
         },
         "roomName": {
-          ".write": "auth != null && data.parent().child('ownerUser/key').val() === auth.uid",
+          ".write": "auth != null && data.parent().child('ownerUser/key').val() === auth.uid && ((data.parent().child('status').val() === 'lobby' || data.parent().child('status').val() === 'ended') && (!data.parent().child('reactionCurrentRoundId').exists() || (data.parent().child('reactionCurrentRoundId').isString() && data.parent().child('reactionRounds').child(data.parent().child('reactionCurrentRoundId').val()).child('status').val() === 'ended'))) && ((newData.parent().child('status').val() === 'lobby' || newData.parent().child('status').val() === 'ended') && (!newData.parent().child('reactionCurrentRoundId').exists() || (newData.parent().child('reactionCurrentRoundId').isString() && newData.parent().child('reactionRounds').child(newData.parent().child('reactionCurrentRoundId').val()).child('status').val() === 'ended')))",
           ".validate": "!newData.exists() || !newData.parent().child('cleanupTombstone').exists()"
         },
         "settings": {
-          ".write": "auth != null && data.parent().child('ownerUser/key').val() === auth.uid",
+          ".write": "auth != null && data.parent().child('ownerUser/key').val() === auth.uid && ((data.parent().child('status').val() === 'lobby' || data.parent().child('status').val() === 'ended') && (!data.parent().child('reactionCurrentRoundId').exists() || (data.parent().child('reactionCurrentRoundId').isString() && data.parent().child('reactionRounds').child(data.parent().child('reactionCurrentRoundId').val()).child('status').val() === 'ended'))) && ((newData.parent().child('status').val() === 'lobby' || newData.parent().child('status').val() === 'ended') && (!newData.parent().child('reactionCurrentRoundId').exists() || (newData.parent().child('reactionCurrentRoundId').isString() && newData.parent().child('reactionRounds').child(newData.parent().child('reactionCurrentRoundId').val()).child('status').val() === 'ended')))",
           ".validate": "!newData.exists() || !newData.parent().child('cleanupTombstone').exists()"
         },
         "status": {

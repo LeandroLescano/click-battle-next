@@ -1,6 +1,6 @@
 import {getDatabase, ref, update} from "@firebase/database";
 import {clsx} from "clsx";
-import React, {useEffect, useState} from "react";
+import React, {useEffect, useState, useRef} from "react";
 import {useTranslation} from "react-i18next";
 import Swal from "sweetalert2";
 
@@ -10,6 +10,7 @@ import {Input} from "components-new/Input";
 import {Select} from "components-new/Select";
 import {useRoomCapacity, useSettingsPanel} from "hooks/useRoomSettings";
 import {Cross} from "icons/Cross";
+import {roomCapacityBounds} from "lib/game/compatRoomSettings";
 import {getWebModeSettings, isReactionMode} from "lib/game/gameModes";
 import {AVAILABLE_TIMES} from "resources/constants";
 import {sha256} from "services/encode";
@@ -30,6 +31,7 @@ const Toast = Swal.mixin({
 
 export const SettingsSidebar = ({
   canChangeGameMode,
+  playerCount,
   options,
   idGame,
   showSideBar,
@@ -41,6 +43,16 @@ export const SettingsSidebar = ({
   });
   const [saving, setSaving] = useState(false);
   const capacity = useRoomCapacity(showSideBar);
+  const {min, max} = roomCapacityBounds(playerCount, capacity);
+  const liveMin = useRef(min);
+  liveMin.current = min;
+  const active = useRef(false);
+  useEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
   const panel = useSettingsPanel(showSideBar, handleSideBar);
   const db = getDatabase();
   const {t} = useTranslation();
@@ -75,15 +87,16 @@ export const SettingsSidebar = ({
       } else {
         const {roomName, maxUsers, timer, gameMode} = adjustRoomSettings({
           settings,
-          maxUsers: capacity
+          maxUsers: max
         });
         // Omitting a path preserves it in RTDB. A blank password is not a deletion.
         const password = settings.password
           ? await sha256(settings.password)
           : undefined;
+        if (!active.current) return;
         await update(room, {
           roomName: roomName ?? "",
-          "settings/maxUsers": maxUsers,
+          "settings/maxUsers": Math.max(liveMin.current, maxUsers),
           "settings/timer": timer,
           ...(password ? {"settings/password": password} : {}),
           ...(canChangeGameMode && gameMode !== options.gameMode
@@ -184,12 +197,12 @@ export const SettingsSidebar = ({
             className="mb-2 h-9 md:h-12 text-xs md:text-lg"
             containerClassName="flex-1"
             data-label="Max number of users"
-            value={settings.maxUsers}
+            value={Math.min(max, Math.max(min, settings.maxUsers))}
             onChange={(ref) =>
               setSettings({...settings, maxUsers: Number(ref.target.value)})
             }
           >
-            {[...Array.from(range(2, capacity + 1))].map((val, i) => (
+            {[...Array.from(range(min, max + 1))].map((val, i) => (
               <option key={i} value={val}>
                 {val}
               </option>

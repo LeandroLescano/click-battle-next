@@ -9,6 +9,7 @@ export interface Settings {
 }
 
 export type SettingsSidebarProps = {
+  playerCount: number;
   canChangeGameMode: boolean;
   options: Settings;
   idGame: string;
