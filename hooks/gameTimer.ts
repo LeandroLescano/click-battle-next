@@ -226,6 +226,9 @@ const useGameTimer = ({
     const restoreOnly =
       observedRoundRef.current !== finishKey ||
       (owner && attempt?.key !== finishKey);
+    // RTDB can roll a rejected lobby/rematch update back to this same
+    // result. Restore the podium again without granting another finish.
+    observedRoundRef.current = null;
     const {results, localPosition} = calculatePosition(restoreOnly);
     if (restoreOnly) return;
     if (!owner) {

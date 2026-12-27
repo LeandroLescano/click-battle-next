@@ -19,9 +19,7 @@ test("reloading a completed Classic round keeps the winner and rematch without r
   await expect(visitor.locator(winner)).toHaveText("guestuser1", {
     timeout: 15000
   });
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 1});
+  await hostPage.expectRoomHistory(id, {roundsPlayed: 1});
   await host.reload();
   await expect.soft(host.locator(winner)).toHaveText("guestuser1");
   await expect.soft(host.locator("#result")).toHaveText(/2nd place/i);
@@ -33,9 +31,7 @@ test("reloading a completed Classic round keeps the winner and rematch without r
       (e) => e.name === "game_finish" || e.name === "room_ready"
     )
   ).toHaveLength(0);
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 1});
+  await hostPage.expectRoomHistory(id, {roundsPlayed: 1});
   await host.getByRole("button", {name: "Rematch"}).click();
   await expect
     .poll(async () => (await hostPage.getRoom(id))?.status)

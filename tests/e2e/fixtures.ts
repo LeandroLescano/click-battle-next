@@ -315,6 +315,17 @@ class GenericPage {
     await getTestAdminFirestore().collection("rooms").doc(roomID).set(data);
   }
 
+  // Firestore commits run after the realtime result. A busy local emulator
+  // can take more than five seconds even when the UI finished on time.
+  async expectRoomHistory(roomID: string, expected: Record<string, unknown>) {
+    await expect
+      .poll(() => this.getRoomHistory(roomID), {
+        timeout: 15_000,
+        message: "Expected the completed round or room exit in Firestore"
+      })
+      .toMatchObject(expected);
+  }
+
   async getRoomHistory(roomID: string) {
     const snapshot = await getTestAdminFirestore()
       .collection("rooms")

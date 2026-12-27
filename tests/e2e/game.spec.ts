@@ -307,23 +307,21 @@ test.describe("Game", () => {
     await expect(userPage.getByText(/Your reaction was .* ms/i)).toBeVisible();
     // Closing the host tab after a completed round must not lose that round
     // or manufacture a normal host exit.
-    await expect
-      .poll(() => hostPage.getRoomHistory(roomID))
-      .toMatchObject({
-        roundsPlayed: 1,
-        hadAnyGame: true,
-        gamesPlayed: [
-          {
-            gameMode: "reaction",
-            winnerUsername: "guestuser1",
-            falseStarts: 1,
-            eligible: true,
-            validReactions: 1,
-            noReactions: 0,
-            numberOfUsers: 2
-          }
-        ]
-      });
+    await hostPage.expectRoomHistory(roomID, {
+      roundsPlayed: 1,
+      hadAnyGame: true,
+      gamesPlayed: [
+        {
+          gameMode: "reaction",
+          winnerUsername: "guestuser1",
+          falseStarts: 1,
+          eligible: true,
+          validReactions: 1,
+          noReactions: 0,
+          numberOfUsers: 2
+        }
+      ]
+    });
     await hostPage.page.close();
     const history = await hostPage.getRoomHistory(roomID);
     expect(history?.closedReason).not.toBe("host-left");
@@ -367,17 +365,15 @@ test.describe("Game", () => {
     expectStableBox(armedBox, signalBox);
 
     await finishReactionRoundWithHostWinner(hostPage.page, userPage);
-    await expect
-      .poll(() => hostPage.getRoomHistory(roomID))
-      .toMatchObject({
-        gamesPlayed: [
-          {
-            gameMode: "reaction",
-            eligible: false,
-            validReactions: expect.any(Number)
-          }
-        ]
-      });
+    await hostPage.expectRoomHistory(roomID, {
+      gamesPlayed: [
+        {
+          gameMode: "reaction",
+          eligible: false,
+          validReactions: expect.any(Number)
+        }
+      ]
+    });
     const saved = await hostPage.getRoomHistory(roomID);
     expect(saved?.gamesPlayed?.[0]).not.toHaveProperty("winnerUsername");
 

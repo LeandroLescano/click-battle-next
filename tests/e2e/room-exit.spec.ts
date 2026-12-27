@@ -120,15 +120,13 @@ test("a quick exit after reopening a checkpoint closes exactly the saved rounds"
   await page.getByRole("button", {name: "Go Back!"}).click();
   await expect(page).toHaveURL(/\/$/);
   await expect.poll(() => hostPage.getRoom(id)).toBeNull();
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({
-      closedReason: "host-left",
-      firstRivalMs: 1250,
-      roundsPlayed: 1,
-      gamesPlayed: [round],
-      maxUsersConnected: 3
-    });
+  await hostPage.expectRoomHistory(id, {
+    closedReason: "host-left",
+    firstRivalMs: 1250,
+    roundsPlayed: 1,
+    gamesPlayed: [round],
+    maxUsersConnected: 3
+  });
 });
 
 test("a short empty room does not inflate the list of saved rooms", async ({

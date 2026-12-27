@@ -116,9 +116,7 @@ test("reaction submitted in time can arrive just after the window and is counted
   await expect(guest.getByText(/Your reaction was .* - key/i)).toBeVisible({
     timeout: 7000
   });
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({gamesPlayed: [{validReactions: 2}]});
+  await hostPage.expectRoomHistory(id, {gamesPlayed: [{validReactions: 2}]});
   const events = (await readAnalytics(host)).filter(
     (event) => event.name === "game_finish"
   );
@@ -155,7 +153,7 @@ test("reaction expires on both clients even if the end confirmation is delayed",
   ).toBe(false);
   delayed.resume();
   await expect(host.getByRole("button", {name: "Rematch"})).toBeEnabled();
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({gamesPlayed: [{validReactions: 0, noReactions: 2}]});
+  await hostPage.expectRoomHistory(id, {
+    gamesPlayed: [{validReactions: 0, noReactions: 2}]
+  });
 });

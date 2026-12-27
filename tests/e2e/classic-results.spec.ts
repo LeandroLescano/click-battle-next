@@ -26,9 +26,7 @@ test("a host that misses zero closes the round once and can play again", async (
     .poll(async () => (await hostPage.getRoom(id))?.status)
     .toBe("ended");
   await expect(visitor.locator("#result")).toBeVisible();
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 1, hadAnyGame: true});
+  await hostPage.expectRoomHistory(id, {roundsPlayed: 1, hadAnyGame: true});
   await host.clock.setSystemTime(new Date());
   await host.getByRole("button", {name: "Rematch"}).click();
   await expect
@@ -39,20 +37,16 @@ test("a host that misses zero closes the round once and can play again", async (
   ).toBeEnabled({timeout: 8000});
   await host.clock.setSystemTime(new Date(Date.now() + 20000));
   await expect(host.locator("#result")).toBeVisible();
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 2, hadAnyGame: true});
+  await hostPage.expectRoomHistory(id, {roundsPlayed: 2, hadAnyGame: true});
   const events = await readAnalytics(host);
   const ready = events.filter((e) => e.name === "room_ready");
   expect(ready).toHaveLength(1);
   expect(ready[0].params.wait_seconds).toEqual(expect.any(Number));
   expect(ready[0].params.within_two_minutes).toBe(1);
   expect(JSON.stringify(events)).not.toContain(id);
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({
-      firstRivalMs: Math.round(Number(ready[0].params.wait_seconds) * 1000)
-    });
+  await hostPage.expectRoomHistory(id, {
+    firstRivalMs: Math.round(Number(ready[0].params.wait_seconds) * 1000)
+  });
   expect(
     events.filter((e) => e.name === "start_game").map((e) => e.params.isRematch)
   ).toEqual([0, 1]);
@@ -61,12 +55,11 @@ test("a host that misses zero closes the round once and can play again", async (
   ).toEqual([2, 2]);
   expect(JSON.stringify(events)).not.toContain(roomName);
   await host.getByRole("button", {name: "Go Back!"}).click();
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 2, closedReason: "host-left"});
-  await expect
-    .poll(async () => (await hostPage.getRoomHistory(id))?.gamesPlayed?.length)
-    .toBe(2);
+  await hostPage.expectRoomHistory(id, {
+    roundsPlayed: 2,
+    closedReason: "host-left",
+    gamesPlayed: [expect.anything(), expect.anything()]
+  });
 });
 
 test("equal Classic scores agree on the trophy, local positions and the saved winner", async ({
@@ -109,11 +102,14 @@ test("equal Classic scores agree on the trophy, local positions and the saved wi
     hostWon ? /2nd place/i : /1st place/i
   );
   await host.getByRole("button", {name: "Go Back!"}).click();
-  await expect
-    .poll(async () => (await hostPage.getRoomHistory(id))?.gamesPlayed?.[0])
-    .toMatchObject({
-      winnerScore: 1,
-      winnerUsername: winner,
-      numberOfUsers: 2
-    });
+  await hostPage.expectRoomHistory(id, {
+    roundsPlayed: 1,
+    gamesPlayed: [
+      {
+        winnerScore: 1,
+        winnerUsername: winner,
+        numberOfUsers: 2
+      }
+    ]
+  });
 });

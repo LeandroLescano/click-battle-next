@@ -174,12 +174,15 @@ test("a guest click delivered before the finish is visible in both results and h
       "guestuser1"
     );
   }
-  await expect
-    .poll(async () => (await hostPage.getRoomHistory(id))?.gamesPlayed?.[0])
-    .toMatchObject({
-      winnerScore: 1,
-      winnerUsername: "guestuser1"
-    });
+  await hostPage.expectRoomHistory(id, {
+    roundsPlayed: 1,
+    gamesPlayed: [
+      {
+        winnerScore: 1,
+        winnerUsername: "guestuser1"
+      }
+    ]
+  });
   await hostPage.removeRoom(id);
 });
 
@@ -208,12 +211,15 @@ test("a click delivered after the finish cannot change the recorded tie", async 
   await expect.poll(lastClick.ack).toBe("permission_denied");
   await expect(guest.getByText("Tie broken by player ID")).toBeVisible();
   await expect(guest.locator("#result-container h2 b")).toHaveText(winner);
-  await expect
-    .poll(async () => (await hostPage.getRoomHistory(id))?.gamesPlayed?.[0])
-    .toMatchObject({
-      winnerScore: 0,
-      winnerUsername: winner
-    });
+  await hostPage.expectRoomHistory(id, {
+    roundsPlayed: 1,
+    gamesPlayed: [
+      {
+        winnerScore: 0,
+        winnerUsername: winner
+      }
+    ]
+  });
   await host.getByRole("button", {name: "Rematch"}).click();
   await expect(
     guest.getByRole("button", {name: "Click", exact: true})

@@ -215,9 +215,7 @@ for (const status of ["playing", "ended"]) {
       );
       await page.getByRole("button", {name: "Try again", exact: true}).click();
       await expect(page.locator("#result")).toBeVisible({timeout: 20000});
-      await expect
-        .poll(() => hostPage.getRoomHistory(id))
-        .toMatchObject({roundsPlayed: 1});
+      await hostPage.expectRoomHistory(id, {roundsPlayed: 1});
       expect(
         (await readAnalytics(page)).filter(({name}) => name === "game_finish")
       ).toHaveLength(1);
@@ -357,14 +355,22 @@ test("a rejected return leaves the round visible, offers a second attempt and ne
   await host.reload();
   await userPage.openRoomByName(roomName);
   await host.getByRole("button", {name: "Start!"}).click();
+  await host
+    .getByRole("button", {name: "Click", exact: true})
+    .click({timeout: 9000});
   const back = host.getByRole("button", {name: "Back to lobby"});
-  await back.click({timeout: 22000});
+  await expect(host.locator("#result-container h2 b")).toHaveText(
+    "guesthost1",
+    {timeout: 15000}
+  );
+  await back.click();
   await expect.poll(denied).toBe(true);
   await expect(
     host.getByText("Unable to return to the lobby. Try again.")
   ).toBeVisible();
   await host.getByRole("button", {name: "OK", exact: true}).click();
-  await expect(host.locator("#result")).toBeVisible();
+  await expect(host.locator("#result")).toHaveText(/1st place/i);
+  await expect(host.locator("#result-container h2 b")).toHaveText("guesthost1");
   await back.click();
   await expect(host.getByRole("button", {name: "Start!"})).toBeEnabled();
   await expect
@@ -373,9 +379,10 @@ test("a rejected return leaves the round visible, offers a second attempt and ne
   expect(
     (await readAnalytics(host)).filter((e) => e.name === "game_finish")
   ).toHaveLength(1);
-  await expect
-    .poll(() => hostPage.getRoomHistory(id))
-    .toMatchObject({roundsPlayed: 1});
+  await hostPage.expectRoomHistory(id, {
+    roundsPlayed: 1,
+    gamesPlayed: [{winnerScore: 1, winnerUsername: "guesthost1"}]
+  });
   await hostPage.removeRoom(id);
 });
 
@@ -429,9 +436,10 @@ for (const blocked of ["signal", "ended", "persistent"] as const) {
         await alert.getByRole("button", {name: "Try again"}).click();
       }
       await expect(host.getByRole("button", {name: "Rematch"})).toBeEnabled();
-      await expect
-        .poll(() => hostPage.getRoomHistory(id))
-        .toMatchObject({roundsPlayed: 1, gamesPlayed: [{validReactions: 2}]});
+      await hostPage.expectRoomHistory(id, {
+        roundsPlayed: 1,
+        gamesPlayed: [{validReactions: 2}]
+      });
       expect(await finishes()).toMatchObject([{params: {validReactions: 2}}]);
       await expect(alert).toHaveCount(0);
       await hostPage.removeRoom(id);
@@ -502,9 +510,10 @@ test("a refused host exit keeps the room open and records the exit only after re
     await page.getByRole("button", {name: "OK", exact: true}).click();
     await page.getByRole("button", {name: "Go Back!"}).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect
-      .poll(() => hostPage.getRoomHistory(id))
-      .toMatchObject({closedReason: "host-left", roundsPlayed: 0});
+    await hostPage.expectRoomHistory(id, {
+      closedReason: "host-left",
+      roundsPlayed: 0
+    });
     expect(await hostPage.getRoom(id)).toBeNull();
   } finally {
     await hostPage.removeRoom(id);
