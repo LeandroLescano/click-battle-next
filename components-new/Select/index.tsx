@@ -16,23 +16,32 @@ export const Select = ({
   className,
   descriptionClassName,
   containerClassName,
-  labelClassName = "text-white",
+  labelClassName,
   ...rest
 }: SelectProps) => {
   return (
     <Field className={containerClassName}>
       {label && (
-        <Label className={twMerge("text-lg font-medium", labelClassName)}>
+        <Label
+          className={twMerge(
+            "text-lg font-medium text-primary-500 dark:text-primary-200",
+            labelClassName
+          )}
+        >
           {label}
         </Label>
       )}
       <div className="relative">
         <HeadLessSelect
-          className={`cursor-pointer mt-1.5 md:mt-3 block w-full rounded-lg border dark:border-white/60 bg-primary-50 dark:bg-primary-700 py-1.5 px-6 text-base text-primary-700 dark:text-white appearance-none ${className}`}
+          className={twMerge(
+            "cursor-pointer mt-1.5 md:mt-3 block w-full rounded-lg border dark:border-white/60 bg-primary-50 dark:bg-primary-700 py-1.5 px-6 text-base text-primary-700 dark:text-white appearance-none",
+            className
+          )}
           {...rest}
         />
         <svg
-          className="pointer-events-none absolute top-3 right-3 md:top-4 md:right-5 size-3 md:size-4 transition-all"
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 right-3 size-3 -translate-y-1/2 text-primary-700 dark:text-white md:right-5 md:size-4"
           width="16"
           height="10"
           viewBox="0 0 16 10"
@@ -41,7 +50,7 @@ export const Select = ({
         >
           <path
             d="M1 1.5L8 8.5L15 1.5"
-            stroke="#6B6B6B"
+            stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"

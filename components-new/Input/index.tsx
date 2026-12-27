@@ -25,7 +25,10 @@ export const Input = ({
       {label && (
         <label
           htmlFor={controlId}
-          className={twMerge("text-lg font-medium text-white", labelClassName)}
+          className={twMerge(
+            "text-lg font-medium text-primary-500 dark:text-primary-200",
+            labelClassName
+          )}
         >
           {label}
         </label>
@@ -36,7 +39,10 @@ export const Input = ({
           [describedBy, hintId].filter(Boolean).join(" ") || undefined
         }
         ref={inputRef}
-        className={`mt-1.5 md:mt-3 block w-full rounded-lg border dark:border-white/60 bg-primary-50 dark:bg-primary-700 py-1.5 px-3 md:px-6 text-base text-primary-700 placeholder:text-slate-600 dark:text-white dark:placeholder:text-primary-100 ${className}`}
+        className={twMerge(
+          "mt-1.5 md:mt-3 block w-full rounded-lg border dark:border-white/60 bg-primary-50 dark:bg-primary-700 py-1.5 px-3 md:px-6 text-base text-primary-700 placeholder:text-slate-600 dark:text-white dark:placeholder:text-primary-100",
+          className
+        )}
         {...rest}
       />
       {description && (

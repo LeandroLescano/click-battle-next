@@ -165,6 +165,19 @@ test("a phone can jump to rooms, keep the draft and join when a seat opens", asy
     await expect(card).toHaveAccessibleName(/Room is full/);
     for (const colorScheme of ["dark", "light"] as const) {
       await page.emulateMedia({colorScheme});
+      const capacity = page.getByLabel("Max number of users", {exact: true});
+      const icon = capacity.locator("..").locator("svg");
+      await expect(icon).toHaveAttribute("aria-hidden", "true");
+      await expect(icon.locator("path")).toHaveCSS(
+        "stroke",
+        await capacity.evaluate((el) => getComputedStyle(el).color)
+      );
+      const arrow = await icon.boundingBox();
+      const select = await capacity.boundingBox();
+      if (!arrow || !select) throw Error("Hidden capacity control");
+      expect(
+        Math.abs(arrow.y + arrow.height / 2 - select.y - select.height / 2)
+      ).toBeLessThanOrEqual(1);
       const background = await card.evaluate(
         (el) => getComputedStyle(el).backgroundColor
       );
