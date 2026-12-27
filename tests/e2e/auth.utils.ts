@@ -41,3 +41,18 @@ export const authenticate = async (
   await restrictToLocalEmulators(page, baseURL);
   await loginAsGuest(page, type === "host" ? "guesthost1" : "guestuser1");
 };
+
+// These tests delay individual RTDB WebSocket frames. The SDK writes this
+// marker before opening a socket and clears it once the connection is healthy.
+// Reloading sooner can send the very next write over HTTP long polling instead.
+// Limit the reset to the isolated local test page before its next navigation.
+export async function prepareSocketTest(page: Page) {
+  await page.addInitScript(() => {
+    if (
+      window === window.top &&
+      ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)
+    ) {
+      localStorage.removeItem("firebase:previous_websocket_failure");
+    }
+  });
+}

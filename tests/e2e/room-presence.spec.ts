@@ -1,4 +1,4 @@
-import {restrictToLocalEmulators} from "./auth.utils";
+import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
 
@@ -9,6 +9,7 @@ async function monitor(page: Page) {
   let paused: Promise<void> | undefined;
   let registrations = 0,
     clears = 0;
+  await prepareSocketTest(page);
   await page.routeWebSocket(
     (url) =>
       ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "9000",

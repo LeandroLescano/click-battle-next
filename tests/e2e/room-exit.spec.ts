@@ -1,9 +1,10 @@
-import {restrictToLocalEmulators} from "./auth.utils";
+import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 
 async function holdExit(page: Page, id: string) {
   let release: (() => void) | undefined;
   let count = 0;
+  await prepareSocketTest(page);
   await page.routeWebSocket(
     (url) =>
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",

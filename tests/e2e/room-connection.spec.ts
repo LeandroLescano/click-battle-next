@@ -1,3 +1,4 @@
+import {prepareSocketTest} from "./auth.utils";
 import {test, expect} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
 
@@ -9,6 +10,7 @@ test("a slow creation waits for the server exactly once and then opens the room"
   const writes: string[] = [];
   const queue: Array<() => void> = [];
   let hold = true;
+  await prepareSocketTest(host);
   await host.routeWebSocket(
     (url) =>
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",

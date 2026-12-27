@@ -1,3 +1,4 @@
+import {prepareSocketTest} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
 
@@ -6,6 +7,7 @@ import {observeAnalytics, readAnalytics} from "./observe-analytics";
 async function delayPacket(page: Page, kind: "signal" | "result" | "end") {
   let paused = true;
   const pending: Array<() => void> = [];
+  await prepareSocketTest(page);
   await page.routeWebSocket(
     (url) =>
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",

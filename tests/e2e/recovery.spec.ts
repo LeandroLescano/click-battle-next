@@ -1,4 +1,4 @@
-import {restrictToLocalEmulators} from "./auth.utils";
+import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
 
@@ -12,6 +12,7 @@ async function denyRequest(
   stillBlocked?: (denied: number) => boolean
 ) {
   let count = 0;
+  await prepareSocketTest(page);
   await page.routeWebSocket(
     (url) =>
       ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "9000",
@@ -101,6 +102,7 @@ test("a slow initial room connection recovers without a reload or a second join"
   const id = await hostPage.createRoom({roomName: name});
   const later: Array<() => void> = [];
   let pause = true;
+  await prepareSocketTest(page);
   await page.routeWebSocket(
     (url) =>
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",
