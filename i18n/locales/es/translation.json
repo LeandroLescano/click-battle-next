@@ -55,6 +55,8 @@
   "Custom": "Personalizado",
   "Theme color": "Color del tema",
   "Theme": "Tema",
+  "Kick player": "Expulsar a {{name}}",
+  "Remove this player?": "¿Expulsar a este jugador?",
   "The player was removed.": "Se expulsó al jugador.",
   "Could not remove the player. Try again.": "No se pudo expulsar al jugador. Volvé a intentarlo.",
   "Could not link the two sign-in methods.": "No se pudieron vincular los dos métodos de acceso.",

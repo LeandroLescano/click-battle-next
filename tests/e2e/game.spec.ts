@@ -669,7 +669,7 @@ test.describe("Game", () => {
     expect(userPage.url().split("/").pop()).toEqual(roomID);
   });
 
-  test("Should kick user when press on Kick button", async ({
+  test("Should remove the selected player only after confirmation", async ({
     hostPage,
     userPage: {page: userPage}
   }) => {
@@ -688,7 +688,15 @@ test.describe("Game", () => {
       userPage.getByRole("button", {name: "Kick"})
     ).not.toBeVisible();
 
-    await hostPage.page.getByRole("button", {name: "Kick"}).click();
+    await hostPage.page.getByRole("button", {name: "Kick guestuser1"}).click();
+    const confirmation = hostPage.page.getByRole("dialog", {
+      name: "Remove this player?"
+    });
+    await expect(
+      confirmation.getByText("guestuser1", {exact: true})
+    ).toBeVisible();
+    await expect(userPage.getByText("Players (2/2)")).toBeVisible();
+    await confirmation.getByRole("button", {name: "Kick", exact: true}).click();
 
     await expect(hostPage.page.getByText("Players (1/2)")).toBeVisible();
     await expect(

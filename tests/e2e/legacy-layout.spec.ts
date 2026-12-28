@@ -41,6 +41,41 @@ test("the legacy design notice leaves room for the create action", async ({
   await expect(notice).toBeHidden();
 });
 
+test("a late font swap keeps the legacy close button under the pointer", async ({
+  userPage: {page}
+}) => {
+  let release!: () => void;
+  const fontResponse = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(/\.woff2?(\?.*)?$/, async (route) => {
+    await fontResponse;
+    await route.continue();
+  });
+  const notice = page.locator(".toast.show");
+  const close = notice.getByRole("button", {name: "Close"});
+  try {
+    await page.goto("/legacy", {waitUntil: "domcontentloaded"});
+    await expect(close).toBeVisible();
+    const before = (await close.boundingBox())!;
+    expect(before.height).toBeGreaterThanOrEqual(44);
+    await page.mouse.move(
+      before.x + before.width / 2,
+      before.y + before.height * 0.86
+    );
+    await page.mouse.down();
+    release();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const after = (await close.boundingBox())!;
+    expect(Math.abs(after.y - before.y)).toBeLessThan(2);
+    expect(Math.abs(after.x - before.x)).toBeLessThan(2);
+  } finally {
+    release();
+    await page.mouse.up();
+  }
+  await expect(notice).toBeHidden();
+});
+
 test("returning to the lobby restores its typography, scroll and controls", async ({
   userPage: {page}
 }) => {

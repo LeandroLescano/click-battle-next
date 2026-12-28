@@ -25,7 +25,16 @@ test("two different guests can share a display name without sharing host control
   await expect(guest.getByRole("button", {name: "Kick"})).toHaveCount(0);
   const kick = host.getByRole("button", {name: "Kick"});
   await expect(kick).toHaveCount(1);
+  const label = (await guest
+    .locator(".opponent-row.local p")
+    .first()
+    .textContent())!.trim();
+  expect(label).toMatch(/^\[[AB]\] guesthost1$/);
+  await expect(kick).toHaveAccessibleName("Kick " + label);
   await kick.click();
+  const dialog = host.getByRole("dialog", {name: "Remove this player?"});
+  await expect(dialog.getByText(label, {exact: true})).toBeVisible();
+  await dialog.getByRole("button", {name: "Kick", exact: true}).click();
   await expect(host.getByText("Players (1/2)")).toBeVisible();
   await expect(
     guest.getByText("You have been removed by the host")

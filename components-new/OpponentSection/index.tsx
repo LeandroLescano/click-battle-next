@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import {RoomLeaderboard} from "components-new/RoomLeaderboard";
 import {useGame} from "contexts/GameContext";
 import {compareClassicScores} from "lib/game/compatMaxScores";
+import {getDuplicatePlayerLabels} from "lib/game/compatPlayerLabels";
 
 interface OpponentSectionProps {
   localUserKey: string;
@@ -23,10 +24,10 @@ function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
     [game.listUsers]
   );
 
-  const kickUser = (userKey: string | null) => {
+  const kickUser = async (userKey: string | null) => {
     if (userKey && isHost && userKey !== localUserKey && game.key) {
       const userRef = ref(db, `games/${game.key}/listUsers/${userKey}`);
-      update(userRef, {kickOut: true})
+      await update(userRef, {kickOut: true})
         .then(() => {
           Swal.fire({
             title: t("The player was removed."),
@@ -46,21 +47,24 @@ function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
     }
   };
 
+  const labels = useMemo(
+    () => getDuplicatePlayerLabels(game.listUsers),
+    [game.listUsers]
+  );
   const leaderboardRows = sortedUsers.map((user, index) => {
     const rowKey = getUserKey(user, index);
+    const name = labels.get(user.key ?? "") ?? user.username;
     return {
       key: rowKey,
-      primary: user.username,
+      primary: name,
       secondary: game.ownerUser?.key === user.key ? t("Host") : undefined,
       value: String(user.clicks || 0),
       highlighted: localUserKey === user.key,
-      action:
+      removal:
         isHost && user.key && game.ownerUser.key !== user.key
           ? {
-              label: t("Kick"),
-              onClick: () => {
-                kickUser(user.key || null);
-              }
+              playerName: name,
+              onConfirm: () => kickUser(user.key || null)
             }
           : undefined
     };
@@ -69,6 +73,7 @@ function OpponentSection({localUserKey, maxUsers}: OpponentSectionProps) {
   return (
     <div className="w-full md:w-1/2 max-h-full text-sm md:text-3xl px-4 md:px-0 font-medium h-full flex flex-col min-h-0">
       <RoomLeaderboard
+        key={game.key}
         title={`${t("Players")} (${game.listUsers.length}/${maxUsers})`}
         leftLabel={t("Name")}
         rightLabel={t("Clicks")}

@@ -28,6 +28,7 @@ import {RoomLeaderboard} from "components-new/RoomLeaderboard";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {ReactionInputType, ReactionResult, RoomStats} from "interfaces";
+import {getDuplicatePlayerLabels} from "lib/game/compatPlayerLabels";
 import {reactionClock} from "lib/game/compatReactionClock";
 import {
   canRankReaction,
@@ -142,6 +143,10 @@ const ReactionBattle = ({
     [isHost]
   );
 
+  const labels = useMemo(
+    () => getDuplicatePlayerLabels(currentGame.listUsers),
+    [currentGame.listUsers]
+  );
   const participantResults = useMemo(
     () =>
       buildReactionResultList(currentGame.listUsers, session?.results).sort(
@@ -182,6 +187,9 @@ const ReactionBattle = ({
     [currentGame.listUsers, session?.results]
   );
   const winnerReactionMs = winner?.reactionMs ?? null;
+  const winnerLabel = winner
+    ? (labels.get(winner.playerKey) ?? winner.username)
+    : undefined;
   const isLocalWinner = winner?.playerKey === localPlayerKey;
   const validResults = participantResults.filter(
     (player) =>
@@ -946,7 +954,7 @@ const ReactionBattle = ({
   })();
   const arenaMessage = (() => {
     if (session?.status === "ended") {
-      if (winner) return winner.username;
+      if (winnerLabel) return winnerLabel;
       return t("No valid reaction");
     }
 
@@ -1003,13 +1011,13 @@ const ReactionBattle = ({
     if (!session || session.status !== "ended") return null;
     if (localResult?.status === "false-start") return t("False start");
     if (isLocalWinner && winner) {
-      return t("Reaction winner", {name: winner.username});
+      return t("Reaction winner", {name: winnerLabel});
     }
     if (localPlacementLabel) {
       return t("resultPosition", {position: localPlacementLabel});
     }
     if (winner) {
-      return t("Reaction winner", {name: winner.username});
+      return t("Reaction winner", {name: winnerLabel});
     }
     return t("No valid reaction");
   })();
@@ -1023,24 +1031,23 @@ const ReactionBattle = ({
   const leaderboardRows = participantResults.map((player, index) => {
     const isLocal = player.playerKey === localPlayerKey;
     const isRoomHost = currentGame.ownerUser?.key === player.playerKey;
+    const name = labels.get(player.playerKey) ?? player.username;
     const status = getResultStatus(player, t, isRoundFinished);
 
     return {
       key: player.playerKey,
-      primary: `${index + 1}. ${player.username}`,
+      primary: `${index + 1}. ${name}`,
       secondary: [isRoomHost ? t("Host") : null, status]
         .filter(Boolean)
         .join(" · "),
       value: getResultMsLabel(player, t),
       highlighted: isLocal,
       muted: player.status === "waiting",
-      action:
+      removal:
         isHost && !isLocal
           ? {
-              label: t("Kick"),
-              onClick: () => {
-                void handleKickUser(player.playerKey);
-              }
+              playerName: name,
+              onConfirm: () => handleKickUser(player.playerKey)
             }
           : undefined
     };
@@ -1187,6 +1194,7 @@ const ReactionBattle = ({
 
         <div className="reaction-battle-leaderboard w-full md:w-1/2 flex flex-col px-0 md:pl-6 min-h-0 gap-4">
           <RoomLeaderboard
+            key={idGame}
             title={leaderboardTitle}
             leftLabel={t("Name")}
             rightLabel="Ms"

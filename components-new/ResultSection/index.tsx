@@ -8,6 +8,7 @@ import {Card} from "components-new/Card";
 import {useGame} from "contexts/GameContext";
 import {useClassicStart} from "hooks/useClassicStart";
 import {Trophy} from "icons/Trophy";
+import {getDuplicatePlayerLabels} from "lib/game/compatPlayerLabels";
 import {getSuffixPosition} from "utils/string";
 
 import "./styles.scss";
@@ -16,6 +17,9 @@ const ResultSection = () => {
   const db = getDatabase();
   const {t} = useTranslation();
   const {game, isHost, finalResults} = useGame();
+
+  const labels = getDuplicatePlayerLabels(finalResults?.results ?? []);
+  const winner = finalResults?.results[0];
 
   const getResetClicks = () =>
     Object.fromEntries(
@@ -56,12 +60,12 @@ const ResultSection = () => {
           <h2 className="text-2xl md:text-6xl flex gap-1.5 md:gap-3 justify-center items-center">
             <Trophy />
             <b className="min-w-0 truncate text-primary-400 dark:text-primary-100">
-              {finalResults?.results[0]?.username}{" "}
+              {labels.get(winner?.key ?? "") ?? winner?.username}{" "}
             </b>
-            {finalResults?.results[0]?.clicks === 1
+            {winner?.clicks === 1
               ? t("with 1 click!")
               : t("with n clicks!", {
-                  clicks: finalResults?.results[0]?.clicks ?? 0
+                  clicks: winner?.clicks ?? 0
                 })}
           </h2>
           <div
@@ -92,7 +96,7 @@ const ResultSection = () => {
                         position: getSuffixPosition(i + 1, t)
                       })}
                     </b>{" "}
-                    {user.username}
+                    {labels.get(user.key ?? "") ?? user.username}
                   </div>
                   <b>{user.clicks}</b>
                 </Card>

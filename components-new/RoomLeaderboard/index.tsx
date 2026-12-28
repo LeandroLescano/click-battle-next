@@ -1,7 +1,7 @@
 import {cloneElement} from "react";
 import {Flipped, Flipper} from "react-flip-toolkit";
 
-import {Button} from "components-new/Button";
+import {RemovePlayerButton, type PlayerRemoval} from "./RemovePlayerButton";
 
 type LeaderboardRow = {
   key: string;
@@ -10,10 +10,7 @@ type LeaderboardRow = {
   value: string;
   highlighted?: boolean;
   muted?: boolean;
-  action?: {
-    label: string;
-    onClick: () => void;
-  };
+  removal?: PlayerRemoval;
 };
 
 type RoomLeaderboardProps = {
@@ -53,21 +50,7 @@ export const RoomLeaderboard = ({
           )}
         </div>
 
-        {row.action && (
-          <Button
-            variant="outlined"
-            className="shrink-0 px-2 text-sm md:text-2xl"
-            onClick={row.action.onClick}
-          >
-            <span
-              className={
-                row.highlighted ? "text-primary-100" : "text-primary-500"
-              }
-            >
-              {row.action.label}
-            </span>
-          </Button>
-        )}
+        {row.removal && <RemovePlayerButton {...row.removal} />}
       </div>
     );
 
