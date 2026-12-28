@@ -3,6 +3,7 @@ import {connection} from "next/server";
 import React from "react";
 
 import {RankingList} from "components-new/Ranking/components/RankingList";
+import {RankingFrame} from "components-new/Ranking/RankingFrame";
 import {RankingPanel} from "components-new/Ranking/RankingPanel";
 import {UpdatedAt} from "components-new/Ranking/UpdatedAt";
 import {getServerTranslations} from "i18n/server";
@@ -17,8 +18,8 @@ export default async function Ranking() {
     return null;
   });
   return (
-    <main className="mx-auto flex h-dvh min-h-[32rem] w-full max-w-[58rem] flex-col gap-4 p-4 text-primary-700 dark:text-primary-100 md:p-8">
-      <div className="flex items-center gap-4">
+    <RankingFrame>
+      <div className="mx-auto flex w-full max-w-[58rem] flex-wrap items-center gap-4 text-primary-700 dark:text-primary-100">
         <Link
           href="/legacy"
           aria-label={t("Go Back!")}
@@ -30,7 +31,7 @@ export default async function Ranking() {
       </div>
       {ranking ? (
         <>
-          <p className="text-lg font-semibold">
+          <p className="mx-auto w-full max-w-[58rem] text-lg font-semibold text-primary-700 dark:text-primary-100">
             {t("Last update")}: <UpdatedAt date={ranking.lastUpdate} />
           </p>
           <RankingList mode="classic-speed" users={ranking.users} />
@@ -38,6 +39,6 @@ export default async function Ranking() {
       ) : (
         <RankingPanel />
       )}
-    </main>
+    </RankingFrame>
   );
 }

@@ -1,0 +1,47 @@
+.ranking-page {
+  container: ranking / inline-size;
+  overflow-wrap: anywhere;
+}
+
+/* Tall headings and controls must leave room for the results. */
+@container ranking (max-width: 17rem) {
+  .ranking-page [role="tablist"] {
+    flex-wrap: wrap;
+    padding: 0;
+    button {
+      flex-basis: 12rem;
+      margin: 0;
+      border-bottom-width: 1px;
+      border-radius: 0.5rem;
+    }
+  }
+}
+
+@container ranking (max-width: 26rem) {
+  .ranking-page .ranking-body {
+    height: auto;
+  }
+  .ranking-page .ranking-list {
+    padding-inline: 4px;
+    flex: none;
+    overflow: visible;
+  }
+  .ranking-page .click-master-list {
+    flex: none;
+    overflow: visible;
+  }
+  .ranking-page .ranking-empty {
+    padding: min(1rem, 5vw);
+  }
+  .ranking-row {
+    gap: 0.625rem;
+    .card {
+      flex-direction: column;
+      align-items: stretch;
+      > span {
+        text-align: start;
+        align-items: flex-start;
+      }
+    }
+  }
+}

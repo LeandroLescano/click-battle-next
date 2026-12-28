@@ -174,7 +174,7 @@ export function EntryOptions({
                   "Log in with your account to save your name, score and more!"
                 )}
           </p>
-          <div className="flex justify-center gap-5">
+          <div className="flex flex-wrap justify-center gap-[min(1.25rem,5vw)]">
             <SocialButton
               disabled={disabled}
               variant="google"

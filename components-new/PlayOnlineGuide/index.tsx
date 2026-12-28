@@ -33,9 +33,9 @@ export const PlayOnlineGuide = () => {
   const {t} = useTranslation();
 
   return (
-    <main className="min-h-dvh px-5 py-6 text-primary-700 md:px-8 md:py-8">
+    <main className="min-h-dvh px-[min(1.25rem,6.25vw)] py-6 text-primary-700 md:px-8 md:py-8">
       <div className="relative mx-auto flex w-full max-w-[96rem] flex-col gap-6">
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-[min(1rem,4vw)] [&>:last-child]:ms-auto">
           <ButtonLink
             href="/"
             variant="outlined"

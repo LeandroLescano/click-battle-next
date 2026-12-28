@@ -110,7 +110,7 @@ export const LanguageDropdown = () => {
           role="menu"
           id={menuId}
           aria-labelledby={triggerId}
-          className="absolute right-0 top-full mt-2 z-[1100] w-36 rounded-md bg-white py-1 shadow-lg ring-1 ring-black/10"
+          className="absolute right-0 top-full mt-2 z-[1100] w-36 max-w-[calc(100vw-2.5rem)] rounded-md bg-white py-1 shadow-lg ring-1 ring-black/10"
         >
           {languages.map((language, index) => (
             <button
@@ -126,7 +126,7 @@ export const LanguageDropdown = () => {
               lang={language === "pr" ? "pt" : language}
               className={`${
                 current === language ? "font-bold" : ""
-              } flex min-h-11 items-center w-full px-4 py-2 text-lg text-gray-700 focus:bg-primary-100 hover:bg-primary-100`}
+              } flex min-h-11 items-center w-full px-[min(1rem,4vw)] py-2 text-lg [overflow-wrap:anywhere] text-gray-700 focus:bg-primary-100 hover:bg-primary-100`}
               onClick={() => {
                 close();
                 void i18n.changeLanguage(language);
@@ -137,7 +137,7 @@ export const LanguageDropdown = () => {
                 alt=""
                 width={20}
                 height={16}
-                className="w-5 h-4 mr-3 object-cover"
+                className="w-5 h-4 mr-[min(0.75rem,3vw)] object-cover"
               />
               {names[language]}
             </button>
