@@ -8,7 +8,6 @@ test("a host that misses zero closes the round once and can play again", async (
   userPage
 }) => {
   await observeAnalytics(hostPage.page);
-  await hostPage.page.clock.install();
   const roomName = newRoom();
   const id = await hostPage.createRoom({roomName});
   const host = hostPage.page;
@@ -20,14 +19,35 @@ test("a host that misses zero closes the round once and can play again", async (
       page.getByRole("button", {name: "Click", exact: true})
     ).toBeEnabled({timeout: 8000});
 
-  // Jump past the deadline without running intermediate one-second ticks.
-  await host.clock.setSystemTime(new Date(Date.now() + 20000));
-  await expect
-    .poll(async () => (await hostPage.getRoom(id))?.status)
-    .toBe("ended");
+  // Simulate a background tab resuming after the round. Jump only the
+  // host's elapsed time, then restore its clock before the next countdown.
+  // Moving Date.now() alone should have no effect on a synchronized game.
+  const missDeadline = async () => {
+    const restore = await host.evaluateHandle(() => {
+      const descriptor = Object.getOwnPropertyDescriptor(performance, "now");
+      const sample = performance.now.bind(performance);
+      Object.defineProperty(performance, "now", {
+        value: () => sample() + 20_000,
+        configurable: true
+      });
+      document.dispatchEvent(new Event("visibilitychange"));
+      return () => {
+        if (descriptor) Object.defineProperty(performance, "now", descriptor);
+        else Reflect.deleteProperty(performance, "now");
+      };
+    });
+    try {
+      await expect
+        .poll(async () => (await hostPage.getRoom(id))?.status)
+        .toBe("ended");
+    } finally {
+      await restore.evaluate((reset) => reset());
+      await restore.dispose();
+    }
+  };
+  await missDeadline();
   await expect(visitor.locator("#result")).toBeVisible();
   await hostPage.expectRoomHistory(id, {roundsPlayed: 1, hadAnyGame: true});
-  await host.clock.setSystemTime(new Date());
   await host.getByRole("button", {name: "Rematch"}).click();
   await expect
     .poll(async () => (await hostPage.getRoom(id))?.status)
@@ -35,7 +55,7 @@ test("a host that misses zero closes the round once and can play again", async (
   await expect(
     host.getByRole("button", {name: "Click", exact: true})
   ).toBeEnabled({timeout: 8000});
-  await host.clock.setSystemTime(new Date(Date.now() + 20000));
+  await missDeadline();
   await expect(host.locator("#result")).toBeVisible();
   await hostPage.expectRoomHistory(id, {roundsPlayed: 2, hadAnyGame: true});
   const events = await readAnalytics(host);

@@ -7,9 +7,11 @@ El temporizador y el cierre usan la misma función, también después de un
 cambio de visibilidad. Los observadores de sala ya existentes conservan la
 referencia válida más reciente. No abrir una segunda suscripción.
 
-Las pruebas usan dos identidades locales, solo cambian Date.now en una
-página y comprueban la fase en la base emulada. El origen del reloj depende
-del navegador. Las reglas de dominio del núcleo se mantienen.
+Las pruebas usan dos identidades locales y comprueban la fase en la base
+emulada. Para simular ajustes de la hora del sistema cambian Date.now().
+Para representar una pestaña suspendida adelantan performance.now() al
+reanudar la vista y restauran el reloj antes de la revancha. Las reglas
+de dominio del núcleo se mantienen.
 
 Conservar una única muestra desde el listado hasta la partida. Probar un
 evento de entrada encolado antes del siguiente tick y una marca de inicio
