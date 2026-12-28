@@ -321,5 +321,17 @@
   "n clicks": "{{clicks}} cliques",
   "Try again": "Tentar novamente",
   "Start test": "Iniciar teste",
-  "Challenge a friend": "Desafiar um amigo"
+  "Clicks to beat": "Meta em cliques",
+  "You beat the score": "Você superou a marca",
+  "You tied the score": "Você empatou",
+  "Below the target": "Abaixo da meta",
+  "1 click": "1 clique",
+  "Play live": "Jogar ao vivo",
+  "Share my challenge": "Compartilhar desafio",
+  "Copy challenge link": "Copiar link do desafio",
+  "Challenge link copied": "Link do desafio copiado",
+  "Select and copy the link": "Selecione e copie o link",
+  "I got {{cps}} CPS in 5 seconds. Try my challenge!": "Fiz {{cps}} CPS em 5 segundos. Quer tentar?",
+  "Share your score after the test. A friend can open the link and try to beat it later, without an account.": "Compartilhe sua marca depois do teste. Um amigo pode abrir o link e jogar quando quiser, sem criar uma conta.",
+  "Play challenge": "Jogar desafio"
 }

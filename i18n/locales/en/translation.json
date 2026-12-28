@@ -175,7 +175,6 @@
   "Click!": "Click!",
   "Try again": "Try again",
   "Start test": "Start test",
-  "Challenge a friend": "Challenge a friend",
   "Choose your battle": "Choose your battle",
   "Pick a mode, then set up your room.": "Pick a mode, then set up your room.",
   "Make more clicks than your opponents before time runs out.": "Make more clicks than your opponents before time runs out.",
@@ -197,5 +196,18 @@
   "You want to be here?": "Want a spot here?",
   "The room is complete. All that remains is for the host to start the game - get ready to begin!": "The room is full. Get ready for the host to start the game!",
   "Oops, we have a problem sending your feedback": "We couldn't send your feedback.",
-  "Tell us what we can improve. Your opinion will help us to offer you a better service.": "Tell us what we could improve."
+  "Tell us what we can improve. Your opinion will help us to offer you a better service.": "Tell us what we could improve.",
+  "Clicks to beat": "Clicks to beat",
+  "You beat the score": "You beat the score",
+  "You tied the score": "You tied the score",
+  "Below the target": "Below the target",
+  "1 click": "1 click",
+  "Play live": "Play live",
+  "Share my challenge": "Share my challenge",
+  "Copy challenge link": "Copy challenge link",
+  "Challenge link copied": "Challenge link copied",
+  "Select and copy the link": "Select and copy the link",
+  "I got {{cps}} CPS in 5 seconds. Try my challenge!": "I got {{cps}} CPS in 5 seconds. Try my challenge!",
+  "Share your score after the test. A friend can open the link and try to beat it later, without an account.": "Share your score after the test. A friend can open the link and try to beat it later, without an account.",
+  "Play challenge": "Play challenge"
 }

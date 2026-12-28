@@ -73,6 +73,11 @@ export function ClickSpeedTestGuide() {
               "Create a room, share its link and play Speed Battle or Reaction Battle with friends."
             )}
           </p>
+          <p className="mt-3">
+            {t(
+              "Share your score after the test. A friend can open the link and try to beat it later, without an account."
+            )}
+          </p>
           <nav
             aria-label={t("Explore Click Battle")}
             className="mt-5 flex flex-wrap gap-x-5 gap-y-3 font-semibold underline underline-offset-4"

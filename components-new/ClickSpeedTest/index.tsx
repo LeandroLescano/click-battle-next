@@ -8,6 +8,7 @@ import {Button} from "components-new/Button";
 import {ButtonLink} from "components-new/Button/ButtonLink";
 import {BrandTitle} from "components-new/Header/BrandTitle";
 import {LanguageDropdown} from "components-new/LanguageDropdown";
+import {readClickTarget} from "lib/click-speed-test/challenge";
 import {
   buildClickSpeedTestResult,
   CLICK_SPEED_TEST_DURATION_SECONDS,
@@ -16,12 +17,15 @@ import {
 } from "lib/click-speed-test/session";
 import {trackEvent} from "services/analytics";
 
+import {ShareScore} from "./ShareScore";
+
 import "./styles.scss";
 
 const COUNTDOWN_SECONDS = 3;
 
 export const ClickSpeedTest = () => {
   const {t} = useTranslation();
+  const [target, setTarget] = useState<number | null>(null);
   const [clicks, setClicks] = useState(0);
   const [remainingMs, setRemainingMs] = useState(DURATION_MS);
   const [countdown, setCountdown] = useState(COUNTDOWN_SECONDS);
@@ -36,7 +40,12 @@ export const ClickSpeedTest = () => {
   const finishedRef = useRef(false);
 
   useEffect(() => {
+    // Take the target only once. A jump to the instructions must not
+    // replace a challenge, especially in the middle of a round.
+    const score = readClickTarget(window.location.hash);
+    setTarget(score);
     trackEvent("click_speed_test_view", {
+      ...(score !== null ? {entry_point: "score_link"} : {}),
       duration_seconds: CLICK_SPEED_TEST_DURATION_SECONDS
     });
   }, []);
@@ -198,6 +207,11 @@ export const ClickSpeedTest = () => {
   const isRunning = phase === "running";
   const isLocked = phase === "locked";
   const showResult = isLocked || phase === "complete";
+  const comparison = () => {
+    if (target === null) return t("5-second test");
+    if (clicks === target) return t("You tied the score");
+    return clicks > target ? t("You beat the score") : t("Below the target");
+  };
   const timeLeft = (Math.ceil(remainingMs / 100) / 10).toFixed(1);
 
   return (
@@ -215,18 +229,7 @@ export const ClickSpeedTest = () => {
 
         <div className="cst-layout">
           <section className="cst-intro">
-            <p className="cst-eyebrow">{t("Click speed test")}</p>
             <h1>{t("5-Second Click Speed Test")}</h1>
-            <p className="cst-description">
-              {t(
-                "Click for 5 seconds to measure your clicks per second (CPS)."
-              )}
-            </p>
-            <p className="cst-caption">{t("No account required.")}</p>
-            <a className="cst-guide-link" href="#click-speed-test-guide">
-              {t("How your CPS is calculated")}{" "}
-              <span aria-hidden="true">↓</span>
-            </a>
           </section>
 
           <section
@@ -248,7 +251,15 @@ export const ClickSpeedTest = () => {
                         ? t("Test interrupted")
                         : t("Ready to play")}
               </span>
-              <span className="cst-round-label">{t("5-second test")}</span>
+              <span className="cst-round-label">
+                {target === null ? (
+                  t("5-second test")
+                ) : (
+                  <span data-testid="click-speed-test-target">
+                    {t("Clicks to beat")} · {target}
+                  </span>
+                )}
+              </span>
             </div>
 
             <div className="cst-metrics">
@@ -293,9 +304,13 @@ export const ClickSpeedTest = () => {
                     <span>CPS</span>
                   </div>
                   <p className="cst-result-summary">
-                    <span>{t("n clicks", {clicks: result.clicks})}</span>
+                    <span>
+                      {result.clicks === 1
+                        ? t("1 click")
+                        : t("n clicks", {clicks: result.clicks})}
+                    </span>
                     <span aria-hidden="true"> · </span>
-                    {t("5-second test")}
+                    {comparison()}
                   </p>
                   <div className="cst-actions">
                     {isLocked ? (
@@ -303,7 +318,7 @@ export const ClickSpeedTest = () => {
                         className="cst-challenge cst-action-disabled"
                         disabled
                       >
-                        {t("Challenge a friend")}
+                        {t("Play live")}
                       </Button>
                     ) : (
                       <ButtonLink
@@ -317,7 +332,7 @@ export const ClickSpeedTest = () => {
                           })
                         }
                       >
-                        {t("Challenge a friend")}
+                        {t("Play live")}
                       </ButtonLink>
                     )}
                     <Button
@@ -330,6 +345,11 @@ export const ClickSpeedTest = () => {
                       {t("Try again")}
                     </Button>
                   </div>
+                  <ShareScore
+                    locked={isLocked}
+                    clicks={result.clicks}
+                    cps={result.clicksPerSecond}
+                  />
                 </div>
               ) : (
                 <Button
@@ -384,7 +404,9 @@ export const ClickSpeedTest = () => {
                         ? t("Click!")
                         : phase === "interrupted"
                           ? t("Try again")
-                          : t("Start test")}
+                          : target !== null
+                            ? t("Play challenge")
+                            : t("Start test")}
                   </strong>
                   <span>
                     {isCountingDown
@@ -399,6 +421,18 @@ export const ClickSpeedTest = () => {
               )}
             </div>
           </section>
+          <div className="cst-how">
+            <p className="cst-description">
+              {t(
+                "Click for 5 seconds to measure your clicks per second (CPS)."
+              )}
+            </p>
+            <p className="cst-caption">{t("No account required.")}</p>
+            <a className="cst-guide-link" href="#click-speed-test-guide">
+              {t("How your CPS is calculated")}{" "}
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
         </div>
       </div>
     </main>
