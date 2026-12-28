@@ -9,7 +9,6 @@ import {
 import {HostLease} from "interfaces";
 
 export const HOST_LEASE_HEARTBEAT_MS = 20 * 1000;
-export const HOST_LEASE_EXPIRY_MS = 90 * 1000;
 
 const randomToken = () => {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {

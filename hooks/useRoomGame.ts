@@ -166,7 +166,7 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
         () => {
           safelyApply(latestRoomRaw, latestSignalRaw);
         },
-        Math.max(0, cleanupAt - getServerNow())
+        Math.min(2_147_483_647, Math.max(1, cleanupAt - getServerNow()))
       );
     };
 

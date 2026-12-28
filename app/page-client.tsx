@@ -19,9 +19,11 @@ import {WelcomeMessage} from "components-new/WelcomeMessage";
 import {useAuth} from "contexts/AuthContext";
 import {useGame} from "contexts/GameContext";
 import {useOpenRoom} from "hooks/useOpenRoom";
-import {Game, HostDisconnectSignal} from "interfaces";
+import {Game} from "interfaces";
+import {lobbySignals} from "lib/game/lobbySignals";
 import {readRealtimeRoom} from "lib/game/readRealtimeRoom";
 import {
+  assessListedRoom,
   deleteRoomIfStillStale,
   partitionRoomSnapshots
 } from "lib/game/roomCleanup";
@@ -55,7 +57,8 @@ const Home = () => {
   const {gameUser, user} = useAuth();
   const {resetGame} = useGame();
   const handleEnterGame = useOpenRoom();
-  const {offsetMs: serverTimeOffset} = useServerTimeOffset();
+  const {offsetMs: serverTimeOffset, isReady: clockReady} =
+    useServerTimeOffset();
   const {t} = useTranslation();
 
   useEffect(() => {
@@ -88,13 +91,8 @@ const Home = () => {
 
   useEffect(() => {
     let mounted = true;
-    let receivedRooms = false;
     setListError(false);
     let latestList: Record<string, ListedGameSnapshot> | null = null;
-    let latestSignals: Record<
-      string,
-      Record<string, HostDisconnectSignal>
-    > | null = null;
     let evaluationTimeout: number | null = null;
     let cleanupRetryTimeout: number | null = null;
     let cleanupInFlight = false;
@@ -125,6 +123,7 @@ const Home = () => {
     const flushStaleRoomCleanup = async () => {
       if (
         !mounted ||
+        !clockReady ||
         cleanupInFlight ||
         pendingCleanupRoomKeys.size === 0 ||
         !user
@@ -141,23 +140,21 @@ const Home = () => {
         let nextRoomIndex = 0;
         const failedRoomIds: string[] = [];
         const cleanupWorker = async () => {
-          while (nextRoomIndex < roomIds.length) {
+          while (mounted && nextRoomIndex < roomIds.length) {
             const roomId = roomIds[nextRoomIndex++];
             const rawRoom = latestList?.[roomId];
-            const lease =
-              rawRoom?.hostLease && typeof rawRoom.hostLease === "object"
-                ? (rawRoom.hostLease as {sessionId?: unknown})
-                : null;
-            const sessionId =
-              typeof lease?.sessionId === "string" ? lease.sessionId : null;
-            const disconnectedAt = sessionId
-              ? (latestSignals?.[roomId]?.[sessionId]?.disconnectedAt ?? null)
-              : null;
+            if (!rawRoom || !signals.ready(roomId)) continue;
+            const current = assessListedRoom(
+              rawRoom,
+              signals.values[roomId],
+              getServerNow()
+            );
+            if (!current.mayDelete) continue;
 
             try {
               await deleteRoomIfStillStale(db, roomId, getServerNow, {
-                expectedSessionId: sessionId,
-                observedDisconnectedAt: disconnectedAt
+                expectedSessionId: current.expectedSessionId,
+                observedDisconnectedAt: current.observedDisconnectedAt
               });
             } catch (cleanupError) {
               console.error(cleanupError);
@@ -197,29 +194,19 @@ const Home = () => {
       }
     };
 
-    const evaluateList = (
-      list: Record<string, ListedGameSnapshot> | null,
-      disconnectSignals: Record<
-        string,
-        Record<string, HostDisconnectSignal>
-      > | null = latestSignals
-    ) => {
-      latestList = list;
-      latestSignals = disconnectSignals;
+    const evaluateList = () => {
+      if (!mounted) return;
       clearEvaluationTimeout();
-
+      pendingCleanupRoomKeys.clear();
+      const list = latestList;
       if (!list) {
         setListGames([]);
         return;
       }
 
-      if (!mounted) {
-        return;
-      }
-
-      const now = getServerNow();
+      const now = clockReady ? getServerNow() : NaN;
       const {nextEvaluationAt, staleRoomKeys, visibleEntries} =
-        partitionRoomSnapshots(list, disconnectSignals, now);
+        partitionRoomSnapshots(list, signals.values, now);
       const games: LobbyRoom[] = [];
       if (gameUser?.username) {
         for (const [key, rawGame] of visibleEntries) {
@@ -232,15 +219,22 @@ const Home = () => {
         }
       }
       setListGames(games);
-      staleRoomKeys.forEach((roomKey) => pendingCleanupRoomKeys.add(roomKey));
+      for (const roomKey of staleRoomKeys) {
+        // A newer disconnect can extend grace beyond the lease deadline.
+        // Never mark the room closed before its first signal is known.
+        if (signals.ready(roomKey)) pendingCleanupRoomKeys.add(roomKey);
+      }
       void flushStaleRoomCleanup();
 
       if (nextEvaluationAt !== null) {
         evaluationTimeout = window.setTimeout(
           () => {
-            evaluateList(latestList, latestSignals);
+            evaluateList();
           },
-          Math.max(0, nextEvaluationAt - getServerNow())
+          Math.min(
+            2_147_483_647,
+            Math.max(1, nextEvaluationAt - getServerNow())
+          )
         );
       }
     };
@@ -250,24 +244,27 @@ const Home = () => {
       mounted = false;
       clearEvaluationTimeout();
       clearCleanupRetryTimeout();
+      signals.close();
       setListGames(null);
       setListError(true);
     };
+    const signals = lobbySignals(
+      (room, session, receive, fail) =>
+        onValue(
+          ref(db, "roomHostDisconnects/" + room + "/" + session),
+          (snapshot) => receive(snapshot.val()),
+          fail
+        ),
+      evaluateList,
+      failList
+    );
     const unsubscribeRooms = onValue(
       refGames,
       (snapshot) => {
         if (!mounted) return;
-        receivedRooms = true;
-        evaluateList(snapshot.val(), latestSignals);
-      },
-      failList
-    );
-    const unsubscribeSignals = onValue(
-      ref(db, "roomHostDisconnects"),
-      (snapshot) => {
-        if (!mounted) return;
-        latestSignals = snapshot.val();
-        if (receivedRooms) evaluateList(latestList, latestSignals);
+        latestList = snapshot.val();
+        signals.sync(latestList);
+        evaluateList();
       },
       failList
     );
@@ -277,9 +274,9 @@ const Home = () => {
       clearEvaluationTimeout();
       clearCleanupRetryTimeout();
       unsubscribeRooms();
-      unsubscribeSignals();
+      signals.close();
     };
-  }, [db, gameUser?.username, serverTimeOffset, user, listAttempt]);
+  }, [db, gameUser?.username, serverTimeOffset, clockReady, user, listAttempt]);
 
   return (
     <main>

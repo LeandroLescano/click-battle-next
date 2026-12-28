@@ -1,10 +1,10 @@
-import {HOST_LEASE_EXPIRY_MS} from "./hostLease";
-
-export const HOST_DISCONNECT_GRACE_MS = 30 * 1000;
+// Compatibility with the published core 1.3. Replace this module with the
+// roomLifecycle exports when the updated package ships.
+export const HOST_DISCONNECT_GRACE_MS = 30_000;
+export const HOST_LEASE_EXPIRY_MS = 90_000;
 export const LEGACY_ROOM_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 export type RoomLifecycleState = "active" | "pending" | "stale" | "unknown";
-
 export type RoomLifecycleReason =
   | "cleanup-pending"
   | "lease-active"
@@ -23,210 +23,47 @@ export type RoomLifecycleAssessment = {
   state: RoomLifecycleState;
 };
 
-type RoomPresenceSnapshot = {
-  cleanupTombstone?: unknown;
-  created?: unknown;
-  hostConnectionId?: unknown;
-  hostDisconnectedAt?: unknown;
-  hostDisconnectSignal?: unknown;
-  hostLease?: unknown;
-};
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
 
-type HostLease = {
-  ownerId: string;
-  sessionId: string;
-  claimedAt: number;
-  lastRenewedAt: number;
-};
+function timestamp(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
 
-type HostDisconnectSignal = {
-  disconnectedAt: number;
-};
-
-const isFiniteTimestamp = (value: unknown): value is number =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0;
-
-const hasHostConnection = (value: unknown): value is string =>
-  typeof value === "string" && value.trim().length > 0;
-
-const isHostLease = (value: unknown): value is HostLease => {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const candidate = value as Partial<HostLease>;
-
-  return (
-    typeof candidate.ownerId === "string" &&
-    candidate.ownerId.trim().length > 0 &&
-    typeof candidate.sessionId === "string" &&
-    candidate.sessionId.trim().length > 0 &&
-    isFiniteTimestamp(candidate.claimedAt) &&
-    isFiniteTimestamp(candidate.lastRenewedAt)
-  );
-};
-
-const isHostDisconnectSignal = (
-  value: unknown
-): value is HostDisconnectSignal => {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const candidate = value as Partial<HostDisconnectSignal>;
-
-  return isFiniteTimestamp(candidate.disconnectedAt);
-};
-
-const isCleanupTombstone = (value: unknown) => {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-
-  const candidate = value as {closedAt?: unknown; version?: unknown};
-
-  return candidate.version === 1 && isFiniteTimestamp(candidate.closedAt);
-};
-
-export const assessRoomLifecycle = (
-  room: RoomPresenceSnapshot,
-  now = Date.now()
-): RoomLifecycleAssessment => {
-  if (isCleanupTombstone(room.cleanupTombstone)) {
-    return {
-      cleanupAt: null,
-      expectedSessionId: null,
-      mayDelete: true,
-      observedDisconnectedAt: null,
-      reason: "cleanup-pending",
-      state: "stale"
-    };
-  }
-
-  const lease = isHostLease(room.hostLease) ? room.hostLease : null;
-  const matchingDisconnectSignal = isHostDisconnectSignal(
-    room.hostDisconnectSignal
+function leaseOf(value: unknown) {
+  if (
+    !record(value) ||
+    typeof value.ownerId !== "string" ||
+    !value.ownerId.trim() ||
+    typeof value.sessionId !== "string" ||
+    !value.sessionId.trim() ||
+    !timestamp(value.claimedAt) ||
+    !timestamp(value.lastRenewedAt)
   )
-    ? room.hostDisconnectSignal
-    : null;
+    return null;
+  return {sessionId: value.sessionId, renewedAt: value.lastRenewedAt};
+}
 
-  if (lease) {
-    const leaseCleanupAt = lease.lastRenewedAt + HOST_LEASE_EXPIRY_MS;
-    const signalDisconnectAt = matchingDisconnectSignal?.disconnectedAt ?? null;
+function closing(marker: unknown) {
+  return record(marker) && marker.version === 1 && timestamp(marker.closedAt);
+}
 
-    if (
-      signalDisconnectAt !== null &&
-      signalDisconnectAt >= lease.lastRenewedAt
-    ) {
-      const cleanupAt = signalDisconnectAt + HOST_DISCONNECT_GRACE_MS;
+/** Only this session's signal belongs to the current lifetime of a room. */
+export function currentHostSessionId(room: unknown): string | null {
+  if (!record(room) || closing(room.cleanupTombstone)) return null;
+  return leaseOf(room.hostLease)?.sessionId ?? null;
+}
 
-      if (now < cleanupAt) {
-        return {
-          cleanupAt,
-          expectedSessionId: lease.sessionId,
-          mayDelete: false,
-          observedDisconnectedAt: signalDisconnectAt,
-          reason: "disconnect-grace",
-          state: "pending"
-        };
-      }
-
-      return {
-        cleanupAt: null,
-        expectedSessionId: lease.sessionId,
-        mayDelete: true,
-        observedDisconnectedAt: signalDisconnectAt,
-        reason: "host-disconnected",
-        state: "stale"
-      };
-    }
-
-    if (now < leaseCleanupAt) {
-      return {
-        cleanupAt: leaseCleanupAt,
-        expectedSessionId: lease.sessionId,
-        mayDelete: false,
-        observedDisconnectedAt: null,
-        reason: "lease-active",
-        state: "active"
-      };
-    }
-
-    return {
-      cleanupAt: null,
-      expectedSessionId: lease.sessionId,
-      mayDelete: true,
-      observedDisconnectedAt: null,
-      reason: "lease-expired",
-      state: "stale"
-    };
-  }
-
-  if (isFiniteTimestamp(room.hostDisconnectedAt)) {
-    const cleanupAt = room.hostDisconnectedAt + HOST_DISCONNECT_GRACE_MS;
-
-    if (now < cleanupAt) {
-      return {
-        cleanupAt,
-        expectedSessionId: null,
-        mayDelete: false,
-        observedDisconnectedAt: room.hostDisconnectedAt,
-        reason: "disconnect-grace",
-        state: "pending"
-      };
-    }
-
-    return {
-      cleanupAt: null,
-      expectedSessionId: null,
-      mayDelete: true,
-      observedDisconnectedAt: room.hostDisconnectedAt,
-      reason: "host-disconnected",
-      state: "stale"
-    };
-  }
-
-  const hasLegacyDisconnectEvidence =
-    room.hostDisconnectedAt !== null && room.hostDisconnectedAt !== undefined;
-
-  if (!hasLegacyDisconnectEvidence && isFiniteTimestamp(room.created)) {
-    const cleanupAt = room.created + LEGACY_ROOM_MAX_AGE_MS;
-
-    if (now >= cleanupAt) {
-      return {
-        cleanupAt: null,
-        expectedSessionId: null,
-        mayDelete: true,
-        observedDisconnectedAt: null,
-        reason: "legacy-age",
-        state: "stale"
-      };
-    }
-
-    return {
-      cleanupAt,
-      expectedSessionId: null,
-      mayDelete: false,
-      observedDisconnectedAt: null,
-      reason: "insufficient-evidence",
-      state: "unknown"
-    };
-  }
-
-  if (hasHostConnection(room.hostConnectionId)) {
-    return {
-      cleanupAt: isFiniteTimestamp(room.created)
-        ? room.created + LEGACY_ROOM_MAX_AGE_MS
-        : null,
-      expectedSessionId: null,
-      mayDelete: false,
-      observedDisconnectedAt: null,
-      reason: "insufficient-evidence",
-      state: "unknown"
-    };
-  }
-
-  return {
+/**
+ * Pass server-adjusted time and only the signal for currentHostSessionId.
+ * A stale observation is a candidate for a fresh transactional check.
+ */
+export function assessRoomLifecycle(
+  room: unknown,
+  now: number
+): RoomLifecycleAssessment {
+  const unknown: RoomLifecycleAssessment = {
     cleanupAt: null,
     expectedSessionId: null,
     mayDelete: false,
@@ -234,4 +71,66 @@ export const assessRoomLifecycle = (
     reason: "insufficient-evidence",
     state: "unknown"
   };
-};
+  if (!record(room)) return unknown;
+  if (closing(room.cleanupTombstone)) {
+    return {
+      ...unknown,
+      mayDelete: true,
+      state: "stale",
+      reason: "cleanup-pending"
+    };
+  }
+  if (!timestamp(now)) return unknown;
+
+  const lease = leaseOf(room.hostLease);
+  const signal = room.hostDisconnectSignal;
+  // A renewal supersedes earlier signals. An old inline signal only
+  // applies to legacy rooms, never to a new session in the same room.
+  let disconnectedAt: unknown = null;
+  if (lease) {
+    if (
+      record(signal) &&
+      timestamp(signal.disconnectedAt) &&
+      signal.disconnectedAt >= lease.renewedAt
+    ) {
+      disconnectedAt = signal.disconnectedAt;
+    }
+  } else if (room.hostLease == null) {
+    disconnectedAt = room.hostDisconnectedAt;
+  }
+
+  if (timestamp(disconnectedAt)) {
+    const end = disconnectedAt + HOST_DISCONNECT_GRACE_MS;
+    const stale = now >= end;
+    return {
+      cleanupAt: stale ? null : end,
+      expectedSessionId: lease?.sessionId ?? null,
+      mayDelete: stale,
+      observedDisconnectedAt: disconnectedAt,
+      reason: stale ? "host-disconnected" : "disconnect-grace",
+      state: stale ? "stale" : "pending"
+    };
+  }
+  if (lease) {
+    const end = lease.renewedAt + HOST_LEASE_EXPIRY_MS;
+    const stale = now >= end;
+    return {
+      cleanupAt: stale ? null : end,
+      expectedSessionId: lease.sessionId,
+      mayDelete: stale,
+      observedDisconnectedAt: null,
+      reason: stale ? "lease-expired" : "lease-active",
+      state: stale ? "stale" : "active"
+    };
+  }
+  // An incomplete lease or malformed disconnect isn't an old-style room.
+  if (
+    room.hostLease != null ||
+    room.hostDisconnectedAt != null ||
+    !timestamp(room.created)
+  )
+    return unknown;
+  const end = room.created + LEGACY_ROOM_MAX_AGE_MS;
+  if (now < end) return {...unknown, cleanupAt: end};
+  return {...unknown, mayDelete: true, state: "stale", reason: "legacy-age"};
+}

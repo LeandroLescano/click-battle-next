@@ -6,8 +6,9 @@ import {
   RoomLifecycleSnapshot
 } from "interfaces";
 
-import {HOST_LEASE_EXPIRY_MS} from "./hostLease";
 import {
+  HOST_LEASE_EXPIRY_MS,
+  currentHostSessionId,
   HOST_DISCONNECT_GRACE_MS,
   LEGACY_ROOM_MAX_AGE_MS,
   assessRoomLifecycle
@@ -81,6 +82,18 @@ const buildCleanupTombstone = (
   };
 };
 
+export function assessListedRoom(
+  room: RoomLifecycleSnapshot,
+  signals: Record<string, HostDisconnectSignal> | undefined,
+  now: number
+) {
+  const session = currentHostSessionId(room);
+  return assessRoomLifecycle(
+    {...room, hostDisconnectSignal: session ? signals?.[session] : null},
+    now
+  );
+}
+
 export type RoomSnapshotEntry<T extends RoomLifecycleSnapshot> = [string, T];
 
 export type RoomSnapshotPartition<T extends RoomLifecycleSnapshot> = {
@@ -108,21 +121,7 @@ export const partitionRoomSnapshots = <T extends RoomLifecycleSnapshot>(
   }
 
   Object.entries(rooms).forEach(([key, room]) => {
-    const sessionId =
-      room.hostLease &&
-      typeof room.hostLease === "object" &&
-      typeof (room.hostLease as {sessionId?: unknown}).sessionId === "string"
-        ? (room.hostLease as {sessionId: string}).sessionId
-        : null;
-    const assessment = assessRoomLifecycle(
-      {
-        ...room,
-        hostDisconnectSignal: sessionId
-          ? (disconnectSignals?.[key]?.[sessionId] ?? null)
-          : null
-      },
-      now
-    );
+    const assessment = assessListedRoom(room, disconnectSignals?.[key], now);
 
     if (assessment.mayDelete) {
       result.staleRoomKeys.push(key);
