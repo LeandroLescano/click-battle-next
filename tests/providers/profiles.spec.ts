@@ -515,6 +515,31 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     const unplayed = page.getByRole("region", {
       name: "Rooms without a completed game"
     });
+    await expect(page.getByRole("img", {name: "Rooms vs games"})).toBeVisible();
+    await expect(page.getByRole("img", {name: "Player density"})).toBeVisible();
+    await expect(
+      page.getByRole("img", {name: "Classic game data"})
+    ).toBeVisible();
+    const showDaily = page.getByRole("button", {
+      name: "Show data for Rooms vs games"
+    });
+    const daily = page.getByRole("table", {name: "Rooms vs games"});
+    await expect(showDaily).toHaveAttribute("aria-expanded", "false");
+    await expect(daily).toHaveCount(0);
+    await showDaily.press("Enter");
+    await expect(daily).toBeVisible();
+    await expect(daily.getByRole("cell")).toHaveText(["3", "3", "1"]);
+    await expect(daily.getByRole("columnheader")).toHaveText([
+      "Category",
+      "Saved rooms",
+      "Games played",
+      "Rooms with a rematch"
+    ]);
+    await page
+      .getByRole("button", {name: "Hide data for Rooms vs games"})
+      .press("Space");
+    await expect(daily).toHaveCount(0);
+    await showDaily.click();
     const fixture = page.getByRole("row").filter({hasText: "Fixture 0"});
     await expect(fixture.getByRole("cell").nth(2)).toHaveText("3");
     await expect(fixture.getByRole("cell").nth(3)).toHaveText("—");
@@ -557,6 +582,13 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
       [1366, 768]
     ]) {
       await page.setViewportSize({width, height});
+      if (width === 320) {
+        const records = page.getByRole("region", {name: "Room records"});
+        await records.press("ArrowRight");
+        await expect
+          .poll(() => records.evaluate((el) => el.scrollLeft))
+          .toBeGreaterThan(0);
+      }
       await expect
         .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
         .toBeLessThanOrEqual(width);
@@ -567,6 +599,11 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     );
     await expect(metrics).toContainText("0 of 0 saved rooms finished a game");
     await expect(page.getByText("No rooms match this range.")).toBeVisible();
+    await expect(daily).toHaveCount(0);
+    await expect(showDaily).toHaveCount(0);
+    await expect(page.getByRole("img", {name: "Rooms vs games"})).toHaveCount(
+      0
+    );
     await expect(
       page.getByText("No timed arrivals for this period.")
     ).toBeVisible();
@@ -580,6 +617,12 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
       page.getByText("Limit recorded in 2 of 3 saved rooms.")
     ).toBeVisible();
     await expect(metrics).toContainText("0 exits measured, 3 unconfirmed");
+    await showDaily.click();
+    await expect(daily.getByRole("cell")).toHaveText(["3", "0", "0"]);
+    await expect(page.getByRole("img", {name: "Room capacity"})).toBeVisible();
+    await expect(page.getByRole("img", {name: "Player density"})).toHaveCount(
+      0
+    );
     await expect(
       page
         .getByRole("row")

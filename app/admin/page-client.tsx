@@ -70,7 +70,6 @@ const gradientFilter = (
 
 const chartFont = {family: handjetFont.style.fontFamily, size: 17};
 const chartTextColor = "rgba(200, 214, 250, 0.9)";
-const chartMutedColor = "rgba(200, 214, 250, 0.55)";
 const chartGridColor = "rgba(200, 214, 250, 0.14)";
 
 // Chart.js already coalesces responsive events. A delayed resize can still
@@ -84,6 +83,7 @@ const commonLineOpts = (): ChartOptions<"line"> => ({
       labels: {
         boxHeight: 8,
         boxWidth: 8,
+        usePointStyle: true,
         color: chartTextColor,
         font: chartFont
       }
@@ -105,18 +105,19 @@ const commonLineOpts = (): ChartOptions<"line"> => ({
   },
   scales: {
     x: {
+      offset: true,
       grid: {color: chartGridColor},
-      ticks: {color: chartMutedColor, font: chartFont}
+      ticks: {color: chartTextColor, font: chartFont}
     },
     y: {
       beginAtZero: true,
       grid: {color: chartGridColor},
-      ticks: {color: chartMutedColor, font: chartFont}
+      ticks: {color: chartTextColor, font: chartFont, precision: 0}
     }
   }
 });
 
-const commonBarOpts = (stacked = false): ChartOptions<"bar"> => ({
+const commonBarOpts = (wholeNumbers = false): ChartOptions<"bar"> => ({
   responsive: true,
   maintainAspectRatio: false,
   plugins: {
@@ -147,23 +148,25 @@ const commonBarOpts = (stacked = false): ChartOptions<"bar"> => ({
   scales: {
     x: {
       grid: {display: false},
-      stacked,
-      ticks: {color: chartMutedColor, font: chartFont}
+      ticks: {color: chartTextColor, font: chartFont}
     },
     y: {
       beginAtZero: true,
       grid: {color: chartGridColor},
-      stacked,
-      ticks: {color: chartMutedColor, font: chartFont}
+      ticks: {
+        color: chartTextColor,
+        font: chartFont,
+        precision: wholeNumbers ? 0 : undefined
+      }
     }
   }
 });
 
 const commonHorizontalBarOpts = (): ChartOptions<"bar"> => ({
-  ...commonBarOpts(false),
+  ...commonBarOpts(),
   indexAxis: "y",
   plugins: {
-    ...commonBarOpts(false).plugins,
+    ...commonBarOpts().plugins,
     legend: {
       display: false
     }
@@ -214,8 +217,80 @@ type StatCardProps = {
   value: number | string;
 };
 
+type ChartValues = {
+  labels: string[];
+  datasets: {label?: string; data: (number | Point | null)[]}[];
+};
+
+function DataTable({data, title}: {data: ChartValues; title: string}) {
+  const [open, setOpen] = React.useState(false);
+  const id = React.useId();
+
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        className="min-h-11 rounded-md border border-primary-200/60 px-3 py-2 text-base font-bold text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        {open ? "Hide data" : "Show data"}
+        <span className="sr-only"> for {title}</span>
+      </button>
+      {open && (
+        <div
+          id={id}
+          tabIndex={0}
+          role="region"
+          aria-label={`${title} values`}
+          className="mt-2 max-h-72 overflow-auto rounded-md border border-primary-300/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        >
+          <table
+            className="w-full text-right font-handjet text-base tabular-nums text-white"
+            aria-label={title}
+          >
+            <thead className="sticky top-0 bg-[#252843]">
+              <tr>
+                <th scope="col" className="p-2 text-left">
+                  Category
+                </th>
+                {data.datasets.map(({label}) => (
+                  <th key={label} scope="col" className="p-2">
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {data.labels.map((label, index) => (
+                <tr key={label} className="odd:bg-white/10">
+                  <th scope="row" className="p-2 text-left">
+                    {label}
+                  </th>
+                  {data.datasets.map((series) => {
+                    const point = series.data[index];
+                    const value = typeof point === "number" ? point : point?.y;
+                    return (
+                      <td key={series.label} className="p-2">
+                        {value != null && Number.isFinite(value)
+                          ? formatMetric(value)
+                          : "—"}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}
+
 type ChartPanelProps = {
-  children: React.ReactNode;
+  children: React.ReactElement<{data?: ChartValues; "aria-label"?: string}>;
   className?: string;
   helper: string;
   icon?: MetricSymbol;
@@ -306,27 +381,48 @@ const AdminClientPage = ({uid}: {uid: string}) => {
     datasets.push({
       label: "Saved rooms",
       data: roomsCreated,
-      borderColor: "blue",
-      backgroundColor: (ctx) => gradientFilter(ctx, "rgba(0, 76, 255, 0.58)"),
+      borderColor: "#90cafa",
+      pointStyle: "circle",
+      backgroundColor: (ctx) =>
+        gradientFilter(ctx, "rgba(120, 180, 255, 0.25)"),
       ...commonOpts
     });
     datasets.push({
-      label: "Games Played",
+      label: "Games played",
       data: playedGames,
-      borderColor: "rgba(180,0,255,1)",
-      backgroundColor: (ctx) => gradientFilter(ctx, "rgba(214,0,255,0.58)"),
+      borderColor: "#ffb1de",
+      pointStyle: "rectRot",
+      backgroundColor: (ctx) => gradientFilter(ctx, "rgba(255,177,222,0.18)"),
       ...commonOpts
     });
     datasets.push({
       label: "Rooms with a rematch",
       data: summary.daily.map((d) => d.repeating),
-      borderColor: "rgba(185, 36, 36, 0.58)",
+      borderColor: "#ffda84",
+      pointStyle: "triangle",
+      fill: false,
       borderDash: [10],
       borderWidth: 1
     });
 
     return {labels, datasets};
   }, [summary]);
+  // Two one-day series with the same count would hide each other.
+  const singleDay = useMemo(() => {
+    if (roomsAndPlayersData.labels.length !== 1) return null;
+    return {
+      labels: roomsAndPlayersData.labels,
+      datasets: roomsAndPlayersData.datasets.map(
+        ({data, label, borderColor}) => ({
+          label,
+          data,
+          backgroundColor:
+            typeof borderColor === "string" ? borderColor : chartTextColor
+        })
+      )
+    };
+  }, [roomsAndPlayersData]);
+
   const playersPerGameData = useMemo(() => {
     const labels = summary.daily.map((d) => d.label);
     const datasets: ChartDataset<"bar", (number | Point | null)[]>[] = [];
@@ -357,17 +453,17 @@ const AdminClientPage = ({uid}: {uid: string}) => {
     datasets.push({
       label: `Number of users`,
       data: numberOfUsers,
-      backgroundColor: "rgb(255, 70, 70)"
+      backgroundColor: "#ffb1de"
     });
     datasets.push({
       label: "Best CPS",
       data: clicks,
-      backgroundColor: "rgb(90, 255, 84)"
+      backgroundColor: "#7afae0"
     });
     datasets.push({
       label: "Duration (s)",
       data: timers,
-      backgroundColor: "rgb(89, 67, 255)"
+      backgroundColor: "#9fc3ff"
     });
 
     return {labels, datasets};
@@ -839,10 +935,12 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 tall
                 title="Rooms vs games"
               >
-                {rooms.length > 0 ? (
-                  <Line data={roomsAndPlayersData} options={commonLineOpts()} />
-                ) : (
+                {rooms.length === 0 ? (
                   <EmptyChart />
+                ) : singleDay ? (
+                  <Bar data={singleDay} options={commonBarOpts(true)} />
+                ) : (
+                  <Line data={roomsAndPlayersData} options={commonLineOpts()} />
                 )}
               </ChartPanel>
 
@@ -867,7 +965,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 title="Classic game data"
               >
                 {gamesData.labels.length > 0 ? (
-                  <Bar data={gamesData} options={commonBarOpts(true)} />
+                  <Bar data={gamesData} options={commonBarOpts()} />
                 ) : (
                   <EmptyChart />
                 )}
@@ -945,7 +1043,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 title="Room capacity"
               >
                 {hasChartValues(roomCapacityData) ? (
-                  <Bar data={roomCapacityData} options={commonBarOpts()} />
+                  <Bar data={roomCapacityData} options={commonBarOpts(true)} />
                 ) : (
                   <EmptyChart />
                 )}
@@ -966,7 +1064,12 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 </span>
               </div>
 
-              <div className="max-h-[620px] overflow-auto">
+              <div
+                role="region"
+                aria-label="Room records"
+                tabIndex={0}
+                className="max-h-[620px] overflow-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500 dark:focus-visible:outline-white"
+              >
                 <table className="w-full min-w-[980px] table-fixed text-left font-handjet text-lg leading-6 text-primary-700 dark:text-primary-50">
                   <thead className="sticky top-0 z-10 border-b border-primary-300/35 bg-primary-200 text-base font-semibold uppercase text-primary-500 shadow-sm dark:border-primary-200/35 dark:bg-[#24242b] dark:text-primary-100">
                     <tr>
@@ -1015,7 +1118,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                     ) : (
                       rooms.map((room) => (
                         <tr
-                          className="bg-primary-50/85 transition odd:bg-primary-100/55 hover:bg-primary-200/70 dark:bg-[#18181d] dark:odd:bg-[#202027] dark:hover:bg-primary-700/80"
+                          className="bg-primary-50/85 odd:bg-primary-100/55 hover:bg-primary-200/70 dark:bg-[#18181d] dark:odd:bg-[#202027] dark:hover:bg-primary-700/80"
                           key={room.id}
                         >
                           <td className="px-4 py-4">
@@ -1112,27 +1215,32 @@ function ChartPanel({
   tall = false,
   title
 }: ChartPanelProps) {
+  // Only populated charts carry data. Reuse the plotted series so the
+  // keyboard view cannot disagree with a filter or add another query.
+  const {data} = children.props;
+
   return (
-    <article className={`${chartPanelClass} ${className}`}>
+    <article className={`min-w-0 ${chartPanelClass} ${className}`}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-2xl font-bold text-primary-100 md:text-3xl">
             {title}
           </h2>
-          <p className="text-sm text-primary-100/60">{helper}</p>
+          <p className="text-sm text-primary-100/85">{helper}</p>
         </div>
         <MetricIcon className="mt-1 text-primary-200/70" icon={icon} />
       </div>
       <div className={tall ? "h-[330px] min-h-0" : "h-[280px] min-h-0"}>
-        {children}
+        {data ? React.cloneElement(children, {"aria-label": title}) : children}
       </div>
+      {data && <DataTable data={data} title={title} />}
     </article>
   );
 }
 
 function EmptyChart() {
   return (
-    <div className="flex h-full items-center justify-center rounded-md border border-dashed border-primary-300/35 text-sm font-bold uppercase text-primary-100/45">
+    <div className="flex h-full items-center justify-center rounded-md border border-dashed border-primary-300/35 text-sm font-bold uppercase text-primary-100/85">
       No data for this range
     </div>
   );

@@ -6,3 +6,4 @@
 - [ ] Probar las variantes de privacidad y acceso en laboratorio.
 - [ ] Comprobar que un dato ausente no pasa a ser un límite, ni se representa como una cifra de asistencia.
 - [ ] Contrastar cierre válido, ausente, ilegible y anterior a la creación en la tabla y en el promedio.
+- [ ] Verificar que los gráficos estén identificados, los números sean accesibles por teclado, el cambio de período descarte datos anteriores y la tabla mantenga contraste en ambos temas.
