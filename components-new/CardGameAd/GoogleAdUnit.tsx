@@ -2,6 +2,7 @@
 import React, {ReactNode, useEffect, useRef} from "react";
 
 import {AdPlacement, getAvailableAdWidth} from "lib/ads/placements";
+import {waitForAdSlot} from "lib/ads/slot";
 import {trackAdLifecycle} from "lib/ads/tracking";
 
 type Props = {
@@ -23,7 +24,6 @@ const GoogleAdUnit = ({children, placement}: Props) => {
     const container = containerRef.current;
     if (!container) return;
 
-    let frame = 0;
     const trackedEvents = new Set<string>();
 
     const trackOnce = (
@@ -36,7 +36,7 @@ const GoogleAdUnit = ({children, placement}: Props) => {
     };
 
     const pushAd = () => {
-      if (pushedRef.current) return true;
+      if (!container.isConnected || pushedRef.current) return true;
 
       const slot = container.querySelector<HTMLElement>("ins.adsbygoogle");
       if (!slot) return false;
@@ -63,17 +63,15 @@ const GoogleAdUnit = ({children, placement}: Props) => {
       return true;
     };
 
-    const schedulePush = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        if (pushAd()) observer.disconnect();
-      });
-    };
-
     trackOnce("rendered");
 
     const slot = container.querySelector<HTMLElement>("ins.adsbygoogle");
-    const observer = new ResizeObserver(schedulePush);
+    const observer = new ResizeObserver(() => task.schedule());
+    const task = waitForAdSlot(() => {
+      if (!pushAd()) return false;
+      observer.disconnect();
+      return true;
+    });
     observer.observe(container);
     if (slot) observer.observe(slot);
 
@@ -94,10 +92,8 @@ const GoogleAdUnit = ({children, placement}: Props) => {
       });
     }
 
-    schedulePush();
-
     return () => {
-      window.cancelAnimationFrame(frame);
+      task.stop();
       observer.disconnect();
       mutationObserver.disconnect();
     };

@@ -8,6 +8,7 @@ import {
   AdPlacement,
   ADSENSE_PUBLISHER_ID
 } from "lib/ads/placements";
+import {waitForAdSlot} from "lib/ads/slot";
 
 import {canDisplayAds} from "./adVisibility";
 import GoogleAdUnit from "./GoogleAdUnit";
@@ -30,17 +31,26 @@ export const AdCard = ({
   // Select once per mount. Room updates, query strings and resizing should
   // neither refresh a live ad nor change the attributes of a filled slot.
   useEffect(() => {
-    if (!adsEnabledForHost(window.location.host)) return;
-    if (!canDisplayAds()) return;
-    const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
-    if (wide.matches || mobile) {
-      setPlacement(wide.matches ? desktop : (mobile ?? null));
+    if (
+      !adsEnabledForHost(window.location.host) ||
+      typeof window.matchMedia !== "function" ||
+      typeof ResizeObserver !== "function" ||
+      typeof MutationObserver !== "function"
+    )
       return;
-    }
-    // A desktop-only card must not emit impressions or diagnostics while hidden.
-    const show = () => setPlacement(desktop);
-    wide.addEventListener("change", show, {once: true});
-    return () => wide.removeEventListener("change", show);
+    const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
+    const task = waitForAdSlot(() => {
+      const selected = wide.matches ? desktop : mobile;
+      if (!selected) return false;
+      wide.removeEventListener?.("change", task.schedule);
+      if (canDisplayAds()) setPlacement(selected);
+      return true;
+    });
+    wide.addEventListener?.("change", task.schedule);
+    return () => {
+      wide.removeEventListener?.("change", task.schedule);
+      task.stop();
+    };
   }, [desktop, mobile, desktopMinWidth]);
 
   if (!placement) return null;
