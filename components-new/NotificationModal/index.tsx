@@ -1,4 +1,10 @@
-import {Dialog, DialogBackdrop, DialogPanel} from "@headlessui/react";
+import {
+  Description,
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle
+} from "@headlessui/react";
 import React from "react";
 import {useTranslation} from "react-i18next";
 
@@ -16,6 +22,11 @@ export const NotificationModal = ({
   const {t} = useTranslation();
 
   const TYPE_CONTENTS = {
+    otherTab: {
+      title: t("Room open in another tab"),
+      text: t("Keep playing there. To switch tabs, leave the room first."),
+      icon: Warning
+    },
     kickedOut: {
       title: t("Disconnected"),
       text: t(
@@ -44,27 +55,38 @@ export const NotificationModal = ({
   return (
     <Dialog
       open={show}
-      className="relative z-10 focus:outline-none"
+      className="fixed inset-0 z-50 focus:outline-none"
       onClose={onClose}
     >
       <DialogBackdrop className="fixed inset-0 bg-black/30 backdrop-blur-sm" />
       <div className="fixed inset-0 flex w-screen items-center justify-center dark:text-white">
-        <DialogPanel className="flex items-center content-center rounded-md max-w-2xl mx-3 sm:mx-0 px-7 py-16 md:px-36 bg-primary-50 dark:bg-primary-600">
-          <div className="flex flex-col items-center gap-8">
+        <DialogPanel className="flex items-start rounded-md max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto mx-3 sm:mx-0 px-7 py-6 md:py-10 md:px-20 bg-primary-50 dark:bg-primary-600">
+          <div className="flex flex-col items-center gap-5 md:gap-8">
             <div className="flex flex-col items-center gap-4">
-              <Icon />
-              <h2 className="text-3xl md:text-5xl text-center font-extrabold text-primary-700 dark:text-primary-200">
+              <span
+                aria-hidden="true"
+                className="[@media(max-height:459px)]:hidden"
+              >
+                <Icon />
+              </span>
+              <DialogTitle
+                as="h2"
+                className="text-3xl md:text-5xl text-center font-extrabold text-primary-700 dark:text-primary-200"
+              >
                 {TYPE_CONTENTS[type].title}
-              </h2>
+              </DialogTitle>
             </div>
             {TYPE_CONTENTS[type].text && (
-              <h3 className="md:last:text-3xl text-center font-semibold text-primary-700 dark:text-primary-200">
+              <Description
+                as="p"
+                className="text-xl md:text-3xl text-center font-semibold text-primary-700 dark:text-primary-200"
+              >
                 {TYPE_CONTENTS[type].text}
-              </h3>
+              </Description>
             )}
 
             <Button
-              className="p-1.5 md:backdrop:p-3 mb-3 flex justify-center items-center w-full md:text-2xl"
+              className="min-h-12 p-2 md:p-3 flex justify-center items-center w-full text-xl md:text-2xl"
               onClick={onClose}
             >
               {t("Accept")}

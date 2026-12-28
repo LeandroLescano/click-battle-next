@@ -2,6 +2,8 @@
   "Tie broken by player ID": "Desempate pelo ID do jogador",
   "Couldn’t leave the room. Try again.": "Não foi possível sair da sala. Tente novamente.",
   "Leaving…": "Saindo…",
+  "Room open in another tab": "Sala aberta em outra aba",
+  "Keep playing there. To switch tabs, leave the room first.": "Continue jogando lá. Para trocar de aba, saia da sala primeiro.",
   "Waiting for the server to confirm your room.": "Aguardando a confirmação da sua sala pelo servidor.",
   "Still connecting to the room. You can wait or try again.": "A conexão com a sala está demorando. Você pode esperar ou tentar novamente.",
   "Show my name and winning times in the public ranking": "Mostrar meu nome e meus tempos de vitória no ranking público",

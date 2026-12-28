@@ -216,7 +216,10 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
           !presence.current?.update(
             game as Game,
             dbLocalUser,
-            Boolean(currentLeaseSessionId && signalMap?.[currentLeaseSessionId])
+            Boolean(
+              currentLeaseSessionId && signalMap?.[currentLeaseSessionId]
+            ),
+            () => safelyApply(latestRoomRaw, latestSignalRaw)
           )
         )
           return;

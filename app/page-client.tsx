@@ -68,6 +68,9 @@ const Home = () => {
         icon: "error",
         title: t("Ups! We couldn't enter the room, please try again.")
       });
+    } else if (params.get("otherTab") === "true") {
+      router.replace("/");
+      setNotificationModal({show: true, type: "otherTab"});
     } else if (params.get("kickedOut") === "true") {
       router.replace("/");
       setNotificationModal({

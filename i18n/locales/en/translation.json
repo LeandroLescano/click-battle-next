@@ -2,6 +2,8 @@
   "Tie broken by player ID": "Tie broken by player ID",
   "Couldn’t leave the room. Try again.": "Couldn’t leave the room. Try again.",
   "Leaving…": "Leaving…",
+  "Room open in another tab": "Room open in another tab",
+  "Keep playing there. To switch tabs, leave the room first.": "Keep playing there. To switch tabs, leave the room first.",
   "Waiting for the server to confirm your room.": "Waiting for the server to confirm your room.",
   "Still connecting to the room. You can wait or try again.": "Still connecting to the room. You can wait or try again.",
   "Show my name and winning times in the public ranking": "Show my name and winning times in the public ranking",

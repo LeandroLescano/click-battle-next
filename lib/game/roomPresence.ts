@@ -14,6 +14,7 @@ import {Timestamp} from "firebase/firestore";
 import type {Game} from "interfaces";
 
 import {canCloseHostedRoom} from "./compatRoomExit";
+import {guestTab} from "./guestTab";
 import {
   bootstrapLegacyHostLease,
   clearHostDisconnectSignal,
@@ -25,7 +26,12 @@ import {
 import {getHostSession} from "./hostSession";
 import {readRealtimeRoom} from "./readRealtimeRoom";
 
-type Exit = "/" | "/?joinFailed=true" | "/?fullRoom=true" | "/?kickedOut=true";
+type Exit =
+  | "/"
+  | "/?otherTab=true"
+  | "/?joinFailed=true"
+  | "/?fullRoom=true"
+  | "/?kickedOut=true";
 
 // One lifetime per signed-in player and room. Changing the invitation URL,
 // locale or password prompt must not unregister the current connection.
@@ -54,6 +60,7 @@ export function watchRoomPresence(
   let connected = false;
   let stopped = false;
   let connection = 0;
+  const tab = guestTab(room, uid, () => leave("/?otherTab=true"));
 
   function leave(path: Exit) {
     if (stopped) return;
@@ -144,13 +151,19 @@ export function watchRoomPresence(
     }
   });
 
-  function update(game: Game, local: RoomUser | undefined, hasSignal: boolean) {
+  function update(
+    game: Game,
+    local: RoomUser | undefined,
+    hasSignal: boolean,
+    resume: VoidFunction
+  ) {
     if (stopped) return false;
     if (game.ownerUser.key !== uid) {
       if (host) {
         leave("/");
         return false;
       }
+      if (!tab.ready(resume)) return false;
       if (local && !local.kickOut) {
         guest = {
           name: local.username,
@@ -197,6 +210,7 @@ export function watchRoomPresence(
   function stop(removeSeat = true) {
     if (stopped) return;
     stopped = true;
+    tab.release();
     unsubscribe();
     window.clearInterval(heartbeat);
     if (guest && removeSeat) void remove(player).catch(console.error);

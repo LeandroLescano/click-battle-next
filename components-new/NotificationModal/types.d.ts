@@ -4,4 +4,4 @@ export interface NotificationModalProps {
   type: NotificationType;
 }
 
-export type NotificationType = "kickedOut" | "hacks" | "fullRoom";
+export type NotificationType = "kickedOut" | "hacks" | "fullRoom" | "otherTab";
