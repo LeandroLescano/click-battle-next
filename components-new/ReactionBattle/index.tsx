@@ -18,6 +18,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent
 } from "react";
 import {useTranslation} from "react-i18next";
@@ -73,7 +74,7 @@ type ReactionActionState = {
   disabled?: boolean;
   label: string;
   loading?: boolean;
-  onClick?: () => void;
+  onClick?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
   onPointerDown?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
   secondaryAction?: {
     className: string;
@@ -694,7 +695,9 @@ const ReactionBattle = ({
     void handleReactionInput(event.pointerType === "mouse" ? "click" : "tap");
   };
 
-  useEffect(() => {
+  // The shortcut must use the just-painted phase from the first signal.
+  // A passive effect can leave a frame with no listener or the prior one.
+  useLayoutEffect(() => {
     if (
       !session ||
       localResult ||
@@ -706,18 +709,19 @@ const ReactionBattle = ({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
-        event.repeat ||
+        event.defaultPrevented ||
+        event.isComposing ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
         !isReactionKey(event) ||
-        isEditableTarget(event.target)
+        ownsKeyboardInput(event.target)
       ) {
         return;
       }
 
       event.preventDefault();
-      void handleReactionInput("key");
+      if (!event.repeat) void handleReactionInput("key");
     };
 
     window.addEventListener("keydown", handleKeyDown);
@@ -874,7 +878,12 @@ const ReactionBattle = ({
           ? t("Click!")
           : t("Stay ready..."),
       loading: submitting,
-      onPointerDown: handleReactionPointerDown
+      onPointerDown: handleReactionPointerDown,
+      onClick: (event) => {
+        // Assistive activation can arrive without a pointerdown. A real
+        // pointer release must never submit a late or duplicate score.
+        if (event.detail === 0) void handleReactionInput("click");
+      }
     };
   })();
 
@@ -1162,6 +1171,9 @@ const ReactionBattle = ({
                     loading={actionState.loading}
                     onClick={actionState.onClick}
                     onPointerDown={actionState.onPointerDown}
+                    data-reaction-input={
+                      actionState.onPointerDown ? "" : undefined
+                    }
                   >
                     <span className="reaction-battle-action-label">
                       {actionState.label}
@@ -1268,13 +1280,13 @@ function isReactionKey(event: KeyboardEvent) {
   return event.code === "Space" || event.key === " " || event.key === "Enter";
 }
 
-function isEditableTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
+function ownsKeyboardInput(target: EventTarget | null) {
+  if (!(target instanceof Element) || target.closest("[data-reaction-input]"))
     return false;
-  }
-
   return Boolean(
-    target.closest("input, textarea, select, [contenteditable='true']")
+    target.closest(
+      'button, a[href], input, textarea, select, summary, [contenteditable], [role="button"], [role="menuitem"], [role="dialog"]'
+    )
   );
 }
 

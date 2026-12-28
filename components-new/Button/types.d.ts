@@ -5,6 +5,5 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
   loadingText?: string;
   children: React.ReactNode;
-  onClick?: VoidFunction;
   className?: string;
 }
