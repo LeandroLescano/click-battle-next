@@ -21,6 +21,7 @@ import type {
   HostLease,
   RoomLifecycleSnapshot
 } from "interfaces";
+import {HOST_LEASE_EXPIRY_MS} from "lib/game/hostPresence";
 import {emulatorConfig} from "resources/config";
 
 import {authenticate} from "./auth.utils";
@@ -215,21 +216,24 @@ class GenericPage {
       .set(hostLease);
   }
 
-  async expireHostLease(roomID: string, ageMs = 91_000) {
-    const adminDatabase = getTestAdminDatabase();
-    const leaseRef = adminDatabase.ref(`games/${roomID}/hostLease`);
-    const hostLease = (await leaseRef.once("value")).val() as HostLease | null;
-
-    if (!hostLease) {
+  async closeWithExpiredLease(roomID: string) {
+    const lease = await this.getHostLease(roomID);
+    if (!lease) {
       throw new Error(`Room ${roomID} does not have a host lease`);
     }
 
-    const lastRenewedAt = Date.now() - ageMs;
-    await adminDatabase.ref().update({
-      [`games/${roomID}/created`]: lastRenewedAt - 1_000,
-      [`games/${roomID}/hostLease/claimedAt`]: lastRenewedAt - 1_000,
-      [`games/${roomID}/hostLease/lastRenewedAt`]: lastRenewedAt
-    });
+    await this.closeAndWaitForDisconnect(roomID, lease.sessionId);
+    // Model expiry with no disconnect. A signal produced by closing the
+    // browser would give the host a fresh grace period, even on an old lease.
+    const lastRenewedAt = Date.now() - HOST_LEASE_EXPIRY_MS - 1_000;
+    await getTestAdminDatabase()
+      .ref()
+      .update({
+        [`games/${roomID}/created`]: lastRenewedAt - 1_000,
+        [`games/${roomID}/hostLease/claimedAt`]: lastRenewedAt - 1_000,
+        [`games/${roomID}/hostLease/lastRenewedAt`]: lastRenewedAt,
+        [`roomHostDisconnects/${roomID}/${lease.sessionId}`]: null
+      });
   }
 
   async renewHostLease(roomID: string, renewedAt = Date.now()) {

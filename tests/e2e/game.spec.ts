@@ -853,8 +853,8 @@ test.describe("Game", () => {
     const roomName = uniqueRoomName("ghost-room-stale");
     const roomID = await hostPage.createRoom({roomName});
 
-    await hostPage.page.close();
-    await hostPage.expireHostLease(roomID);
+    await userPage.goto("about:blank");
+    await hostPage.closeWithExpiredLease(roomID);
     await userPage.goto("/");
 
     await expect(
@@ -1069,8 +1069,8 @@ test.describe("Game", () => {
       expect(initialLease).not.toBeNull();
       expect(room?.ownerUser?.key).toBeTruthy();
 
-      await hostPage.page.close();
-      await hostPage.expireHostLease(roomID);
+      await userPage.goto("about:blank");
+      await hostPage.closeWithExpiredLease(roomID);
       await userPage.goto("/");
       await expect.poll(() => hostPage.getRoom(roomID)).toBeNull();
 
