@@ -41,12 +41,14 @@ export function useOpenRoom() {
       });
       return;
     }
-    // Measure lobby intent separately from the acknowledged room_joined event.
-    if (!parsed.isHost)
+    // A listing also has a name when one was generated automatically.
+    // Count a new selection, never the return to an existing seat.
+    if (!parsed.isHost && !parsed.localUser)
       trackEvent("enter_room", {
         action: "enter_room",
         gameMode: game.gameMode ?? "classic-speed",
-        withCustomName: !!game.roomName,
+        method: "list",
+        viaInvite: false,
         withPassword: !!game.settings.password,
         maxUsers: game.settings.maxUsers,
         isRegistered: !user.isAnonymous
