@@ -154,3 +154,46 @@ test("reaction expires on both clients even if the end confirmation is delayed",
     gamesPlayed: [{validReactions: 0, noReactions: 2}]
   });
 });
+
+for (const [role, delta] of [
+  ["host", -3000],
+  ["host", 3000],
+  ["guest", -3000],
+  ["guest", 3000]
+] as const) {
+  test(`reaction keeps both players in sync if the ${role} clock changes by ${delta} ms`, async ({
+    hostPage,
+    userPage
+  }) => {
+    const host = hostPage.page;
+    const guest = userPage.page;
+    const roomName = "Clock" + Date.now().toString().slice(-6);
+    const id = await hostPage.createRoom({gameMode: "reaction", roomName});
+    await userPage.openRoomByName(roomName);
+    const start = host.getByRole("button", {name: "Start reaction round"});
+    await expect(start).toBeEnabled();
+    await expect(guest.getByText("Players (2/2)")).toBeVisible({
+      timeout: 12500
+    });
+    // Only alter the wall clock on one client after the database connected.
+    await (role === "host" ? host : guest).evaluate((change) => {
+      const wall = Date.now.bind(Date);
+      Date.now = () => wall() + change;
+    }, delta);
+    await start.click();
+    await Promise.all(
+      [host, guest].map(async (player) => {
+        await expect(
+          player.getByRole("button", {name: "Click!", exact: true})
+        ).toBeVisible({timeout: 9400});
+        // Wait beyond the normal minimum reaction before answering.
+        await player.waitForTimeout(160);
+        await player.keyboard.press("Space");
+      })
+    );
+    await hostPage.expectRoomHistory(id, {
+      roundsPlayed: 1,
+      gamesPlayed: [{validReactions: 2}]
+    });
+  });
+}

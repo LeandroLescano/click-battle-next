@@ -47,10 +47,7 @@ import {
   haveAllPlayersReacted,
   nextReactionRoundId
 } from "lib/game/reactionBattle";
-import {
-  estimateServerNow,
-  useServerTimeOffset
-} from "lib/game/serverTimeOffset";
+import {useServerTimeOffset} from "lib/game/serverTimeOffset";
 import {metricCounter} from "observability/sentry";
 import {trackEvent} from "services/analytics";
 import {recordCompletedRound} from "services/rooms";
@@ -90,8 +87,11 @@ const ReactionBattle = ({
   roomStats
 }: ReactionBattleProps) => {
   const db = getDatabase();
-  const {offsetMs: serverTimeOffset, isReady: isServerTimeReady} =
-    useServerTimeOffset();
+  const {
+    offsetMs: serverTimeOffset,
+    isReady: isServerTimeReady,
+    localNow
+  } = useServerTimeOffset();
   const {t} = useTranslation();
   const {user, gameUser} = useAuth();
   const {game: currentGame, isHost, setGame} = useGame();
@@ -128,7 +128,7 @@ const ReactionBattle = ({
     session?.windowMs ?? getReactionWindowMs(currentGame.modeSettings);
   const {phase, nextAt} = reactionClock(
     session,
-    isServerTimeReady ? estimateServerNow(serverTimeOffset) : null
+    isServerTimeReady ? localNow() + serverTimeOffset : null
   );
   const isSignalConfirmed = phase === "open";
   const timedOut = phase === "closing" || phase === "expired";
@@ -334,7 +334,7 @@ const ReactionBattle = ({
     if (nextAt === null) return;
     let timer: number | undefined;
     const wake = () => {
-      const delay = nextAt - estimateServerNow(serverTimeOffset);
+      const delay = nextAt - (localNow() + serverTimeOffset);
       if (delay <= 0) refreshClock();
       else
         timer = window.setTimeout(
@@ -344,7 +344,7 @@ const ReactionBattle = ({
     };
     wake();
     return () => window.clearTimeout(timer);
-  }, [nextAt, serverTimeOffset]);
+  }, [nextAt, serverTimeOffset, localNow]);
 
   useLayoutEffect(() => {
     if (visibleRound.current !== activeRoundId) {
@@ -363,10 +363,10 @@ const ReactionBattle = ({
       !localResult &&
       signalShownAtRef.current === null
     ) {
-      signalShownAtRef.current = Date.now();
+      signalShownAtRef.current = localNow();
       signalShownAtPerformanceRef.current = performance.now();
     }
-  }, [activeRoundId, isSignalConfirmed, localResult]);
+  }, [activeRoundId, isSignalConfirmed, localResult, localNow]);
 
   useEffect(() => {
     if (localResult || !activeRoundId || isRoundFinished) {
@@ -505,7 +505,8 @@ const ReactionBattle = ({
         Math.random() * (MAX_REACTION_DELAY_MS - MIN_REACTION_DELAY_MS)
       );
     const signalAtMs =
-      estimateServerNow(serverTimeOffset) +
+      localNow() +
+      serverTimeOffset +
       DEFAULT_REACTION_SYNC_BUFFER_MS +
       signalDelayMs;
 
@@ -625,7 +626,7 @@ const ReactionBattle = ({
       )
         return;
 
-      const clickedAt = Date.now();
+      const clickedAt = localNow();
       const clickedAtPerformance = performance.now();
       // A suspended tab can receive input before its expiry timer runs.
       const currentPhase = reactionClock(
@@ -681,6 +682,7 @@ const ReactionBattle = ({
     [
       gameUser?.username,
       isServerTimeReady,
+      localNow,
       localPlayerKey,
       localResult,
       logReactionInput,

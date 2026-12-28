@@ -15,11 +15,21 @@ export const getServerTimeOffsetState = (
     ? {offsetMs: value, isReady: true}
     : {offsetMs: 0, isReady: false};
 
+// Anchor the wall clock when Firebase reports its offset. Once in a room,
+// a device time correction must not move Reaction's shared signal.
+const sampleClock = (value: unknown) => {
+  const state = getServerTimeOffsetState(value);
+  if (!state.isReady) return {...state, localNow: Date.now};
+  const local = Date.now();
+  const start = performance.now();
+  return {
+    ...state,
+    localNow: () => local + Math.floor(performance.now() - start)
+  };
+};
+
 export const useServerTimeOffset = () => {
-  const [state, setState] = useState<ServerTimeOffsetState>({
-    offsetMs: 0,
-    isReady: false
-  });
+  const [state, setState] = useState(() => sampleClock(null));
 
   useEffect(() => {
     const db = getDatabase();
@@ -27,8 +37,8 @@ export const useServerTimeOffset = () => {
 
     return onValue(
       offsetRef,
-      (snapshot) => setState(getServerTimeOffsetState(snapshot.val())),
-      () => setState({offsetMs: 0, isReady: false})
+      (snapshot) => setState(sampleClock(snapshot.val())),
+      () => setState(sampleClock(null))
     );
   }, []);
 
