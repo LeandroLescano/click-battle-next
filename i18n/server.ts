@@ -28,17 +28,19 @@ const cookieName = "i18next";
 
 export async function detectLanguage() {
   const cookies = await getCookies();
-  const headers = await getHeaders();
-
-  let language;
-  if (!language && cookies.has(cookieName)) {
-    language = acceptLanguage.get(cookies.get(cookieName)?.value);
-  }
-  if (!language) {
-    language = acceptLanguage.get(headers.get("Accept-Language"));
-  }
-  if (!language) {
-    language = fallbackLng;
+  // accept-language falls back to English on an unknown tag. A broken
+  // cookie must instead defer to the visitor's browser.
+  const stored = cookies.get(cookieName)?.value.toLowerCase();
+  let language = stored?.match(/^([a-z]{2})(?:-[a-z]{2}|-\d{3})?$/)?.[1];
+  if (!language || (!languages.includes(language) && language !== "pt")) {
+    // Exclude languages the browser explicitly rejects (quality zero).
+    const accepted = (await getHeaders())
+      .get("Accept-Language")
+      ?.toLowerCase()
+      .split(",")
+      .filter((range) => !/;\s*q\s*=\s*0(?:\.0*)?\s*$/.test(range))
+      .join(",");
+    language = acceptLanguage.get(accepted) || fallbackLng;
   }
   // Keep existing Portuguese cookies and the internal translation key.
   return language === "pt" ? "pr" : language;

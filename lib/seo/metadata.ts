@@ -12,25 +12,17 @@ import {
   SITE_ORIGIN,
   SITE_TWITTER
 } from "lib/seo/config";
+import {localizeRoute, openGraphLocale} from "lib/seo/localized";
 import {SEO_ROUTES, SeoRouteKey} from "lib/seo/routes";
 
 const DEFAULT_IMAGE = absoluteUrl(DEFAULT_SHARE_IMAGE);
-
-const OPEN_GRAPH_LOCALES: Record<string, string> = {
-  en: "en_US",
-  es: "es_AR",
-  pr: "pt_BR"
-};
-
-const resolveTitle = (title: string) =>
-  title === SITE_NAME ? title : `${title} | ${SITE_NAME}`;
 
 const getLocalizedSeo = async () => {
   const {t, i18n} = await getServerTranslations("translation");
   const language = i18n.resolvedLanguage ?? i18n.language ?? "en";
 
   return {
-    locale: OPEN_GRAPH_LOCALES[language] ?? OPEN_GRAPH_LOCALES.en,
+    locale: openGraphLocale(language),
     translate: (value: string) => t(value)
   };
 };
@@ -85,11 +77,7 @@ export const createRouteMetadata = async (
   const {locale, translate} = await getLocalizedSeo();
   const route = SEO_ROUTES[routeKey];
   const canonical = absoluteUrl(route.canonicalPath);
-  const routeTitle = translate(route.title);
-  const description = translate(route.description);
-  const title = route.fullTitle
-    ? translate(route.fullTitle)
-    : resolveTitle(routeTitle);
+  const {title, routeTitle, description} = localizeRoute(route, translate);
 
   return {
     title: route.fullTitle ? {absolute: title} : routeTitle,

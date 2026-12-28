@@ -2,6 +2,7 @@
 
 import {createInstance} from "i18next";
 import LanguageDetector from "i18next-browser-languagedetector";
+import {usePathname} from "next/navigation";
 import React, {useEffect, useState} from "react";
 import {I18nextProvider as Provider, initReactI18next} from "react-i18next";
 
@@ -9,6 +10,7 @@ import enTranslation from "./locales/en/translation.json";
 import esTranslation from "./locales/es/translation.json";
 import prTranslation from "./locales/pr/translation.json";
 import {getOptions} from "./settings";
+import {syncPageLanguage} from "./syncPageLanguage";
 
 const resources = {
   en: {translation: enTranslation},
@@ -43,6 +45,7 @@ interface I18nProviderProps {
 }
 
 export function I18nProvider({children, language}: I18nProviderProps) {
+  const path = usePathname();
   const [instance] = useState(() => createI18nInstance(language));
 
   useEffect(() => {
@@ -52,14 +55,15 @@ export function I18nProvider({children, language}: I18nProviderProps) {
   }, [instance, language]);
 
   useEffect(() => {
-    const syncLanguage = (selected: string) => {
-      document.documentElement.lang = selected === "pr" ? "pt" : selected;
-    };
+    const syncLanguage = (selected: string) =>
+      syncPageLanguage(path, selected, (value) => instance.t(value));
+    // Back and forward navigation may restore a page from the old locale.
+    syncLanguage(instance.resolvedLanguage ?? instance.language);
     instance.on("languageChanged", syncLanguage);
     return () => {
       instance.off("languageChanged", syncLanguage);
     };
-  }, [instance]);
+  }, [instance, path]);
 
   return <Provider i18n={instance}>{children}</Provider>;
 }
