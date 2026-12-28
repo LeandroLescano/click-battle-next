@@ -35,9 +35,9 @@ export const NotificationModal = ({
       icon: Prohibited
     },
     hacks: {
-      title: t("Misuse detected"),
+      title: t("Clicks too close together"),
       text: t(
-        "Please refrain from using unauthorized tools or hacks while playing."
+        "You left the room because the clicks came too quickly. You can play again."
       ),
       icon: Warning
     },

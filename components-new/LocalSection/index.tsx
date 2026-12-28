@@ -1,6 +1,5 @@
 import {AntiClickCheat, GameUser} from "@leandrolescano/click-battle-core";
 import {getDatabase, ref, update, increment} from "firebase/database";
-import {useRouter} from "next/navigation";
 import {useMemo, useRef, useState} from "react";
 import {Trans, useTranslation} from "react-i18next";
 
@@ -21,10 +20,17 @@ interface LocalSectionProps {
   remainingTime: number;
   idGame: string;
   localUser: GameUser;
+  leaving: boolean;
+  onRapidExit: VoidFunction;
 }
 
-function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
-  const router = useRouter();
+function LocalSection({
+  idGame,
+  localUser,
+  remainingTime,
+  leaving,
+  onRapidExit
+}: LocalSectionProps) {
   const db = getDatabase();
   const {user: gUser} = useAuth();
   const {t, i18n} = useTranslation();
@@ -34,7 +40,7 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
   const [disableUI, setDisableUI] = useState(false);
   const {game, isHost, pendingClicks} = useGame();
   // 1000ms / 20 clicks = 50ms
-  const antiCheat = useRef(new AntiClickCheat(50, 10));
+  const antiCheat = useRef<AntiClickCheat | null>(new AntiClickCheat(50, 10));
 
   const showCountdown = game.status === "countdown";
   const start = game.status === "playing";
@@ -43,10 +49,10 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
   const {canStart, startRound} = useClassicStart();
 
   const handleClick = () => {
-    if (!start || remainingTime <= 0 || disableUI) return;
+    const detector = antiCheat.current;
+    if (!start || leaving || remainingTime <= 0 || !detector) return;
     withSpan("handle_click", () => {
-      const {shouldKick, interval, suspicionCounter} =
-        antiCheat.current.registerClick();
+      const {shouldKick, interval, suspicionCounter} = detector.registerClick();
 
       breadcrumb("click", "user_clicked", {
         interval,
@@ -58,6 +64,9 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
       }
 
       if (shouldKick) {
+        // React may batch all the clicks in a burst before disabling the button.
+        antiCheat.current = null;
+        setDisableUI(true);
         metricCounter("fast_click_detected");
         breadcrumb("anti-cheat", "user_kicked_for_suspicion", {
           interval,
@@ -69,15 +78,14 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
           suspicionCounter
         });
 
-        setDisableUI(true);
-
         trackEvent("kicked_suspicion_hack", {
+          gameMode: "classic-speed",
           action: "kicked_suspicion_hack",
           clickInterval: interval,
           suspicionCounter
         });
 
-        return router.push("/?suspicionOfHack=true");
+        return onRapidExit();
       }
 
       return withSpan("firebase_update_click", async () => {
@@ -159,7 +167,7 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
           {(!isHost || start || showCountdown) && (
             <Button
               className="text-xl md:text-4xl w-full md:w-9/12 px-3.5 md:px-5 py-3 md:py-4"
-              disabled={!start || disableUI || remainingTime <= 0}
+              disabled={!start || leaving || disableUI || remainingTime <= 0}
               onClick={handleClick}
             >
               Click
@@ -168,7 +176,7 @@ function LocalSection({idGame, localUser, remainingTime}: LocalSectionProps) {
           {isHost && !start && !showCountdown && (
             <Button
               className="text-xl md:text-4xl w-full md:w-9/12 px-3.5 md:px-5 py-3 md:py-4"
-              disabled={!canStart}
+              disabled={leaving || !canStart}
               onClick={startRound}
             >
               {t("Start!")}

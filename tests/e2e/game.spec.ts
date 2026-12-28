@@ -1,5 +1,6 @@
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {startAndClickRapidly} from "./rapid-clicks";
 
 const uniqueRoomName = (prefix: string) =>
   `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -789,44 +790,50 @@ test.describe("Game", () => {
     ).not.toBeVisible();
   });
 
-  test("Should kick user if clicking too fast", async ({
-    hostPage,
-    userPage: {page: userPage}
-  }) => {
-    const roomName = uniqueRoomName("fast-click-room");
-    await hostPage.createRoom({roomName});
+  for (const role of ["guest", "host"] as const) {
+    test(
+      "rapid clicks trigger one exit for the " + role,
+      async ({hostPage, userPage}) => {
+        const host = hostPage.page;
+        const guest = userPage.page;
+        const player = role === "host" ? host : guest;
+        await observeAnalytics(player);
+        const roomName = uniqueRoomName("fast-click-room");
+        const id = await hostPage.createRoom({roomName});
+        await userPage.openRoomByName(roomName);
+        await expect(guest.getByText("Players (2/2)")).toBeVisible();
+        await startAndClickRapidly(host, player);
 
-    await userPage
-      .getByRole("button", {name: new RegExp(roomName, "i")})
-      .click();
-    await userPage.waitForURL(/\/game\//);
+        const notice = player.getByRole("dialog", {
+          name: "Clicks too close together"
+        });
+        await expect(notice).toBeVisible();
+        await expect(notice).toContainText("You can play again.");
+        await expect(player).toHaveURL(/\/$/);
+        const events = (await readAnalytics(player)).filter(
+          (event) => event.name === "kicked_suspicion_hack"
+        );
+        expect(events).toMatchObject([{params: {gameMode: "classic-speed"}}]);
+        expect(JSON.stringify(events)).not.toContain(id);
 
-    await hostPage.page.getByText("Start!").click();
-    await Promise.all(
-      [userPage, hostPage.page].map((page) =>
-        expect(
-          page.getByRole("button", {name: "Click", exact: true})
-        ).toBeEnabled({timeout: 10000})
-      )
-    );
-
-    const clickButton = userPage.getByRole("button", {name: "Click"});
-    await expect(clickButton).toBeVisible();
-    await clickButton.evaluate((button) => {
-      for (let i = 0; i < 20; i++) {
-        (button as HTMLButtonElement).click();
+        if (role === "host") {
+          await expect.poll(() => hostPage.getRoom(id)).toBeNull();
+          await expect(guest).toHaveURL(/\/$/);
+          await expect(
+            guest.getByText("Clicks too close together")
+          ).toHaveCount(0);
+        } else {
+          await expect(host.getByText("Players (1/2)")).toBeVisible();
+          const room = (await hostPage.getRoom(id))!;
+          expect(Object.keys(room.listUsers ?? {})).toEqual([
+            (await hostPage.getHostLease(id))!.ownerId
+          ]);
+        }
+        await notice.getByRole("button", {name: "Accept"}).click();
+        await expect(notice).toHaveCount(0);
       }
-    });
-
-    await userPage.waitForURL(
-      (url) => url.searchParams.has("suspicionOfHack"),
-      {
-        timeout: 5000
-      }
     );
-
-    await expect(userPage.getByText(/Misuse detected/i)).toBeVisible();
-  });
+  }
 
   test("Should update timer in settings and both users update timer in room", async ({
     hostPage,

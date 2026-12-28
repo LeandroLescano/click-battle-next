@@ -1,6 +1,7 @@
 import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {startAndClickRapidly} from "./rapid-clicks";
 import {inspectDatabaseMessages} from "./realtime-messages";
 
 // Simulate a cancelled subscription or a rejected write on this page only.
@@ -504,6 +505,59 @@ test("a refused host exit keeps the room open and records the exit only after re
       roundsPlayed: 0
     });
     expect(await hostPage.getRoom(id)).toBeNull();
+  } finally {
+    await hostPage.removeRoom(id);
+    await hostPage.removeDisconnectSignals(id);
+  }
+});
+
+test("a refused rapid exit can be retried without counting a second burst", async ({
+  hostPage,
+  userPage
+}) => {
+  const {page} = hostPage;
+  const roomName = "retry-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName});
+  const raw = (await hostPage.getRoom(id))!;
+  await hostPage.setRawRoomAsAdmin(id, {...raw, created: Date.now() - 65_000});
+  const denied = await denyRequest(
+    page,
+    "p",
+    new RegExp("^/games/" + id + "$")
+  );
+  await observeAnalytics(page);
+  await page.reload();
+  await page
+    .getByRole("button", {name: "Continue waiting"})
+    .click({timeout: 15000});
+  try {
+    await userPage.openRoomByName(roomName);
+    await expect(userPage.page.getByText("Players (2/2)")).toBeVisible();
+    await startAndClickRapidly(page, page);
+    await expect.poll(denied).toBe(true);
+    await expect(
+      page.getByText("Couldn’t leave the room. Try again.")
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", {name: "Click", exact: true})
+    ).toHaveCount(0);
+    expect(await hostPage.getRoomHistory(id)).toBeNull();
+    expect(await hostPage.getRoom(id)).toBeTruthy();
+    await page.getByRole("button", {name: "Try again", exact: true}).click();
+    await expect(
+      page.getByRole("dialog", {name: "Clicks too close together"})
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await hostPage.expectRoomHistory(id, {
+      closedReason: "host-left",
+      roundsPlayed: 0
+    });
+    expect(await hostPage.getRoom(id)).toBeNull();
+    expect(
+      (await readAnalytics(page)).filter(
+        (e) => e.name === "kicked_suspicion_hack"
+      )
+    ).toHaveLength(1);
   } finally {
     await hostPage.removeRoom(id);
     await hostPage.removeDisconnectSignals(id);

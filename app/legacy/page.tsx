@@ -51,9 +51,9 @@ const Home = () => {
     } else if (params.get("suspicionOfHack") === "true") {
       router.replace("/legacy");
       Swal.fire({
-        title: t("Fair play is important to us"),
+        title: t("Clicks too close together"),
         text: t(
-          "Please refrain from using unauthorized tools or hacks while playing."
+          "You left the room because the clicks came too quickly. You can play again."
         ),
         icon: "warning",
         confirmButtonText: "Ok",

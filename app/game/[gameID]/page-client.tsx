@@ -58,7 +58,11 @@ type ModeViewContext = {
 
 type ModeView = {
   renderContent: (
-    context: ModeViewContext & {remainingTime: number}
+    context: ModeViewContext & {
+      remainingTime: number;
+      leaving: boolean;
+      onRapidExit: VoidFunction;
+    }
   ) => ReactNode;
   shouldShowRoomTitle: (game: Game) => boolean;
   usesClassicTimer: boolean;
@@ -70,10 +74,19 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
     usesClassicTimer: true,
     shouldShowRoomTitle: (game) => game.status !== "ended",
     getShouldCelebrate: () => undefined,
-    renderContent: ({currentGame, localUser, remainingTime}) =>
+    renderContent: ({
+      currentGame,
+      localUser,
+      remainingTime,
+      leaving,
+      onRapidExit
+    }) =>
       currentGame.status !== "ended" ? (
         <div className="classic-arena flex min-w-0 flex-1 flex-col-reverse md:flex-row gap-4 md:gap-0 justify-end md:justify-start h-full min-h-0">
           <LocalSection
+            key={JSON.stringify([currentGame.key, localUser.key])}
+            leaving={leaving}
+            onRapidExit={onRapidExit}
             remainingTime={remainingTime}
             idGame={currentGame.key || ""}
             localUser={localUser}
@@ -147,6 +160,8 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
     roomStats,
     serverTimeOffset,
     leaving,
+    rapidExitFailed,
+    handleRapidExit,
     handleBackNavigation,
     handleInvite,
     error
@@ -167,11 +182,18 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
   const {countdown, remainingTime, roundError, retryRound, waitingForClicks} =
     useGameTimer({
       serverTimeOffset,
-      disabled: Boolean(error) || !modeView.usesClassicTimer,
+      disabled: Boolean(error) || leaving || !modeView.usesClassicTimer,
       roomStats
     });
 
   if (error) return <Recovery message={t("Couldn’t load this room.")} />;
+  if (rapidExitFailed)
+    return (
+      <Recovery
+        message={t("Couldn’t leave the room. Try again.")}
+        retry={handleRapidExit}
+      />
+    );
   if (authLoading || waitingForClicks || (isAuthenticated && !currentGame?.key))
     return <PendingRoom />;
   if (roundError)
@@ -233,6 +255,8 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
                 </h1>
               ) : null}
               {modeView.renderContent({
+                leaving,
+                onRapidExit: handleRapidExit,
                 remainingTime,
                 currentGame,
                 localUser,

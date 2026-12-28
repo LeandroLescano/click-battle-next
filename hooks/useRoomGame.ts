@@ -83,7 +83,10 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
   const presence = useRef<ReturnType<typeof watchRoomPresence> | null>(null);
   const staleHostRemovalTimeoutRef = useRef<number | null>(null);
   const serverTimeOffsetRef = useRef(0);
-  const [leaving, setLeaving] = useState(false);
+  const exitPending = useRef(false);
+  const [exitStatus, setExitStatus] = useState<"leaving" | "retry" | null>(
+    null
+  );
   const [error, setError] = useState<Error | null>(null);
 
   const {setNewUser} = useNewPlayerAlert(currentGame.listUsers, localUser);
@@ -110,6 +113,8 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
       router.replace(path)
     );
     presence.current = active;
+    exitPending.current = false;
+    setExitStatus(null);
     return () => {
       presence.current = null;
       active.stop();
@@ -180,6 +185,9 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
 
       withSpan("onValue_snapshot", () => {
         if (!raw) {
+          // A local exit receives the removal before the write resolves.
+          // Its caller owns the redirect and the reason shown in the lobby.
+          if (exitPending.current) return;
           dismissPasswordPrompt();
           presence.current?.stop();
           router.replace("/");
@@ -200,6 +208,8 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
           localUser: dbLocalUser,
           isHost: parsedIsHost
         } = parsed;
+        // Don't try to rejoin a seat we just removed.
+        if (exitPending.current && !dbLocalUser) return;
         const currentLeaseSessionId = getCurrentLeaseSessionId(raw);
         const lifecycle = assessRoomLifecycle(
           {
@@ -454,37 +464,43 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
     }
   };
 
-  const handleBackNavigation = useCallback(async () => {
-    if (leaving) return;
-    const active = presence.current;
-    if (!active || !gameID || latestGameRef.current.key !== gameID) {
-      router.replace("/");
-      return;
-    }
+  const leaveRoom = useCallback(
+    async (rapid: boolean) => {
+      if (exitPending.current) return;
+      const active = presence.current;
+      if (!active || !gameID || latestGameRef.current.key !== gameID) {
+        router.replace("/");
+        return;
+      }
 
-    setLeaving(true);
-    const stats = roomStats.current;
-    try {
-      const closed = await active.exitRoom();
-      // Firebase has already delivered the removal snapshot by the time the
-      // promise resolves. Save the captured room even if the view has unmounted.
-      if (closed && stats.id === gameID)
-        void addRoomStats({
-          ...stats,
-          closedReason: "host-left",
-          removed: new Date()
-        }).catch(console.error);
-      if (presence.current === active) router.replace("/");
-    } catch {
-      if (presence.current === active)
-        void Swal.fire({
-          icon: "error",
-          text: t("Couldn’t leave the room. Try again.")
-        });
-    } finally {
-      if (presence.current === active) setLeaving(false);
-    }
-  }, [gameID, leaving, router, t]);
+      exitPending.current = true;
+      setExitStatus("leaving");
+      const stats = roomStats.current;
+      try {
+        const closed = await active.exitRoom();
+        // Firebase has already delivered the removal snapshot by the time the
+        // promise resolves. Save the captured room even if the view has unmounted.
+        if (closed && stats.id === gameID)
+          void addRoomStats({
+            ...stats,
+            closedReason: "host-left",
+            removed: new Date()
+          }).catch(console.error);
+        if (presence.current === active)
+          router.replace(rapid ? "/?suspicionOfHack=true" : "/");
+      } catch {
+        if (presence.current !== active) return;
+        exitPending.current = false;
+        setExitStatus(rapid ? "retry" : null);
+        if (!rapid)
+          void Swal.fire({
+            icon: "error",
+            text: t("Couldn’t leave the room. Try again.")
+          });
+      }
+    },
+    [gameID, router, t]
+  );
 
   const handleInvite = () => {
     handleInviteUtil(isMobileDevice, t, currentGame?.settings.password);
@@ -496,8 +512,10 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
     isHost,
     roomStats,
     serverTimeOffset,
-    leaving,
-    handleBackNavigation,
+    leaving: exitStatus !== null,
+    rapidExitFailed: exitStatus === "retry",
+    handleRapidExit: () => leaveRoom(true),
+    handleBackNavigation: () => leaveRoom(false),
     handleInvite,
     error
   };

@@ -1,5 +1,6 @@
 import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
+import {startAndClickRapidly} from "./rapid-clicks";
 import {inspectDatabaseMessages} from "./realtime-messages";
 
 async function holdExit(page: Page, id: string) {
@@ -133,4 +134,37 @@ test("a short empty room does not inflate the list of saved rooms", async ({
   await expect(hostPage.page).toHaveURL(/\/$/);
   await expect.poll(() => hostPage.getRoom(id)).toBeNull();
   expect(await hostPage.getRoomHistory(id)).toBeNull();
+});
+
+test("a rapid exit cannot delete a room recovered by another host session", async ({
+  hostPage,
+  userPage
+}) => {
+  const {page} = hostPage;
+  const roomName = "burst-" + Date.now().toString(36);
+  const id = await hostPage.createRoom({roomName});
+  const before = (await hostPage.getRoom(id))!;
+  await hostPage.setRawRoomAsAdmin(id, {
+    ...before,
+    created: Date.now() - 65_000
+  });
+  const socket = await holdExit(page, id);
+  try {
+    await userPage.openRoomByName(roomName);
+    await expect(userPage.page.getByText("Players (2/2)")).toBeVisible();
+    await startAndClickRapidly(page, page);
+    await expect.poll(socket.count).toBe(1);
+    await hostPage.replaceHostLeaseSession(id, "recovered-session");
+    socket.resume();
+    await expect(page).toHaveURL(/\/$/);
+    await expect
+      .poll(async () => (await hostPage.getHostLease(id))?.sessionId)
+      .toBe("recovered-session");
+    await expect(userPage.page.getByText("Players (2/2)")).toBeVisible();
+    expect(await hostPage.getRoomHistory(id)).toBeNull();
+    expect(socket.count()).toBe(1);
+  } finally {
+    await hostPage.removeRoom(id);
+    await hostPage.removeDisconnectSignals(id);
+  }
 });

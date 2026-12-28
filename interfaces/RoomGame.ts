@@ -33,6 +33,8 @@ export interface UseRoomGameReturn {
   isHost: boolean;
   roomStats: React.MutableRefObject<RoomStats>;
   leaving: boolean;
+  rapidExitFailed: boolean;
+  handleRapidExit: () => void;
   handleBackNavigation: () => void;
   handleInvite: () => void;
 
