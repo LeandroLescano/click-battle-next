@@ -18,7 +18,7 @@ import {
   ArcElement
 } from "chart.js";
 import {usePathname, useRouter, useSearchParams} from "next/navigation";
-import React, {useMemo} from "react";
+import {cloneElement, type ReactElement, useId, useMemo, useState} from "react";
 import {Bar, Line, Doughnut} from "react-chartjs-2";
 
 import {
@@ -223,8 +223,8 @@ type ChartValues = {
 };
 
 function DataTable({data, title}: {data: ChartValues; title: string}) {
-  const [open, setOpen] = React.useState(false);
-  const id = React.useId();
+  const [open, setOpen] = useState(false);
+  const id = useId();
 
   return (
     <div className="mt-3">
@@ -290,7 +290,7 @@ function DataTable({data, title}: {data: ChartValues; title: string}) {
 }
 
 type ChartPanelProps = {
-  children: React.ReactElement<{data?: ChartValues; "aria-label"?: string}>;
+  children: ReactElement<{data?: ChartValues; "aria-label"?: string}>;
   className?: string;
   helper: string;
   icon?: MetricSymbol;
@@ -311,6 +311,9 @@ const attendancePanelClass =
   "space-y-2 rounded-lg border border-primary-300/60 bg-primary-100/80 p-4 dark:bg-primary-700/70";
 const chartPanelClass =
   "rounded-lg border border-primary-300/40 bg-primary-700/90 p-4 shadow-sm backdrop-blur-[1px] dark:border-primary-300/25 dark:bg-primary-700/80";
+
+const counted = (count: number, noun: string) =>
+  `${count} ${noun}${count === 1 ? "" : "s"}`;
 
 const formatMetric = (value: number) =>
   new Intl.NumberFormat("en", {maximumFractionDigits: 1}).format(value);
@@ -776,36 +779,21 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 value={summary.games}
               />
               <StatCard
-                helper={
-                  summary.playing +
-                  " of " +
-                  summary.rooms +
-                  " saved rooms finished a game"
-                }
+                helper={`${summary.playing} of ${counted(summary.rooms, "saved room")} finished a game`}
                 icon="game"
                 label="First game completed"
                 tone="green"
                 value={formatRate(summary.playRate)}
               />
               <StatCard
-                helper={
-                  summary.repeating +
-                  " of " +
-                  summary.playing +
-                  " playing rooms finished another game"
-                }
+                helper={`${summary.repeating} of ${counted(summary.playing, "room")} with a result had a rematch`}
                 icon="chart"
                 label="Rematch rate"
                 tone="blue"
                 value={formatRate(summary.repeatRate)}
               />
               <StatCard
-                helper={
-                  summary.exits +
-                  " exits measured, " +
-                  (summary.rooms - summary.exits) +
-                  " unconfirmed"
-                }
+                helper={`${counted(summary.exits, "exit")} measured, ${summary.rooms - summary.exits} unconfirmed`}
                 icon="closed"
                 label="Avg closed duration"
                 tone="violet"
@@ -816,12 +804,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 }
               />
               <StatCard
-                helper={
-                  summary.counted +
-                  " of " +
-                  summary.games +
-                  " games with recorded counts"
-                }
+                helper={`${summary.counted} of ${counted(summary.games, "game")} with recorded counts`}
                 icon="chart"
                 label="Players per game"
                 tone="violet"
@@ -832,12 +815,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 }
               />
               <StatCard
-                helper={
-                  reactionGamesWithFastest.length +
-                  " of " +
-                  reactionGames.length +
-                  " reaction games with times"
-                }
+                helper={`${reactionGamesWithFastest.length} of ${counted(reactionGames.length, "reaction game")} with times`}
                 icon="bolt"
                 label="Avg fastest reaction"
                 tone="blue"
@@ -871,8 +849,8 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 ) : (
                   <>
                     <p className="text-xl font-semibold">
-                      {summary.rooms - summary.playing} of {summary.rooms} saved
-                      rooms
+                      {summary.rooms - summary.playing} of{" "}
+                      {counted(summary.rooms, "saved room")}
                     </p>
                     <dl className="space-y-1 text-lg">
                       <div className="flex justify-between gap-3">
@@ -911,9 +889,12 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 <p className="text-xl font-semibold">
                   {summary.timed ? (
                     <>
-                      <strong>{formatRate(summary.matchedRate)}</strong> within
-                      two minutes ({summary.matched} of {summary.timed} timed
-                      rooms). Median wait{" "}
+                      <strong>
+                        {summary.matched} of{" "}
+                        {counted(summary.timed, "recorded arrival")} (
+                        {formatRate(summary.matchedRate)})
+                      </strong>{" "}
+                      within two minutes. Median wait{" "}
                       {formatMetric((summary.medianMs ?? 0) / 1000)} s.
                     </>
                   ) : (
@@ -921,10 +902,11 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                   )}
                 </p>
                 <p>
-                  Measured in {summary.timed} of {summary.rooms} saved rooms,
-                  from creation to the host seeing a second player. Excludes old
-                  rooms, waits interrupted by reload and rooms without a
-                  recorded arrival.
+                  {summary.rooms > 0 &&
+                    `Measured in ${summary.timed} of ${counted(summary.rooms, "saved room")}. ${counted(summary.rooms - summary.timed, "room")} excluded. `}
+                  The wait runs from creation until the host sees a second
+                  player. Only recorded arrivals count. Reloading before a
+                  player joins interrupts the measurement.
                 </p>
               </section>
             </div>
@@ -1038,7 +1020,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
               </ChartPanel>
 
               <ChartPanel
-                helper={`Limit recorded in ${summary.knownLimits} of ${summary.rooms} saved rooms.`}
+                helper={`Limit recorded in ${summary.knownLimits} of ${counted(summary.rooms, "saved room")}.`}
                 icon="closed"
                 title="Room capacity"
               >
@@ -1060,7 +1042,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                   </p>
                 </div>
                 <span className="rounded-md border border-primary-300/35 bg-primary-50/70 px-3 py-1.5 text-sm font-bold uppercase text-primary-500 dark:border-primary-200/35 dark:bg-primary-700/80 dark:text-primary-50">
-                  {rooms.length} rows
+                  {counted(rooms.length, "row")}
                 </span>
               </div>
 
@@ -1231,7 +1213,7 @@ function ChartPanel({
         <MetricIcon className="mt-1 text-primary-200/70" icon={icon} />
       </div>
       <div className={tall ? "h-[330px] min-h-0" : "h-[280px] min-h-0"}>
-        {data ? React.cloneElement(children, {"aria-label": title}) : children}
+        {data ? cloneElement(children, {"aria-label": title}) : children}
       </div>
       {data && <DataTable data={data} title={title} />}
     </article>

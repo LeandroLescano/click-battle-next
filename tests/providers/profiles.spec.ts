@@ -503,15 +503,18 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     });
     await expect(metrics).toContainText("66.7%");
     await expect(metrics).toContainText(
-      "1 of 2 playing rooms finished another game"
+      "1 of 2 rooms with a result had a rematch"
     );
     await expect(metrics).toContainText("50%");
     await expect(metrics).toContainText("2 exits measured, 1 unconfirmed");
     await expect(
       page.getByRole("region", {name: "Time to first opponent"})
     ).toContainText(
-      "50% within two minutes (1 of 2 timed rooms). Median wait 63 s."
+      "1 of 2 recorded arrivals (50%) within two minutes. Median wait 63 s."
     );
+    await expect(
+      page.getByText(/Measured in 2 of 3 saved rooms\. 1 room excluded\./)
+    ).toBeVisible();
     const unplayed = page.getByRole("region", {
       name: "Rooms without a completed game"
     });
@@ -629,9 +632,26 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
         .filter({hasText: "Attendance"})
         .getByText("Unconfirmed")
     ).toHaveCount(3);
+    const arrivals = page.getByRole("region", {name: "Time to first opponent"});
+    await expect(arrivals).toContainText(
+      "1 of 1 recorded arrival (100%) within two minutes. Median wait 0 s."
+    );
+    await expect(arrivals).toContainText(
+      "Measured in 1 of 3 saved rooms. 2 rooms excluded."
+    );
     await expect(unplayed).toContainText("3 of 3 saved rooms");
     await expect(unplayed.locator("dd")).toHaveText(["1", "1", "1"]);
     await page.getByRole("button", {name: "Previous period"}).click();
+    await expect(arrivals).toContainText(
+      "Measured in 1 of 1 saved room. 0 rooms excluded."
+    );
+    await expect(metrics).toContainText("1 of 1 saved room finished a game");
+    await expect(metrics).toContainText(
+      "0 of 1 room with a result had a rematch"
+    );
+    await expect(metrics).toContainText("1 exit measured, 0 unconfirmed");
+    await expect(metrics).toContainText("1 of 1 game with recorded counts");
+    await expect(page.getByText("1 row", {exact: true})).toBeVisible();
     await expect(unplayed).toContainText("Every saved room finished a game.");
     await expect(unplayed.locator("dd")).toHaveCount(0);
     await page.getByRole("button", {name: "28 days"}).click();

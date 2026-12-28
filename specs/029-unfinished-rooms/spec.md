@@ -9,3 +9,4 @@ El operador quiere distinguir una sala en la que solo se vio al anfitrión de un
 - No sustituir el límite configurado por el máximo de jugadores observados, ni al revés. La tabla tiene que distinguir datos faltantes y el gráfico tiene que indicar la cobertura de límites informados.
 - Validar el pico que llega del almacenamiento antes de conservarlo. Una salida anterior al inicio o ilegible no debe aparecer como una duración medida. Excluir registros sin fecha de creación utilizable en los resúmenes por fecha.
 - Una persona que navega con teclado o lector de pantalla tiene que identificar cada gráfico con datos y consultar sus valores por período. Una medición sin valor se distingue de un cero. La tabla sigue legible al cambiar el tema.
+- Indicar la cantidad de llegadas medidas y cuántas salas quedan fuera del porcentaje a dos minutos. Distinguir singular y plural en los indicadores.
