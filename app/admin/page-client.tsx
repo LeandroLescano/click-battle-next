@@ -32,6 +32,7 @@ import {
 import {summarizeRooms} from "lib/game/adminRoomStats";
 import {DEFAULT_GAME_MODE, getGameModeLabelKey} from "lib/game/gameModes";
 import {getRoomGameModeBreakdown} from "lib/game/roomGameModes";
+import {recordedCount} from "lib/game/roomHistory";
 
 import {handjetFont} from "../fonts";
 
@@ -231,6 +232,8 @@ const toneStyles: Record<StatCardProps["tone"], string> = {
     "from-violet-100 to-violet-200 text-violet-900 dark:from-violet-950 dark:to-violet-900 dark:text-violet-100"
 };
 
+const attendancePanelClass =
+  "space-y-2 rounded-lg border border-primary-300/60 bg-primary-100/80 p-4 dark:bg-primary-700/70";
 const chartPanelClass =
   "rounded-lg border border-primary-300/40 bg-primary-700/90 p-4 shadow-sm backdrop-blur-[1px] dark:border-primary-300/25 dark:bg-primary-700/80";
 
@@ -347,7 +350,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
 
     for (const game of classicGames) {
       clicks.push(game.timer > 0 ? game.maxClicks / game.timer : null);
-      numberOfUsers.push(game.numberOfUsers > 0 ? game.numberOfUsers : null);
+      numberOfUsers.push(recordedCount(game.numberOfUsers));
       timers.push(game.timer > 0 ? game.timer : null);
     }
 
@@ -443,26 +446,22 @@ const AdminClientPage = ({uid}: {uid: string}) => {
   }, [reactionGames]);
 
   const roomCapacityData = useMemo(() => {
-    const counts = rooms.reduce<Record<string, number>>((acc, room) => {
-      const capacity = room.maxUsersConfigured ?? room.maxUsersConnected;
-      const label = `${capacity} players`;
-      acc[label] = (acc[label] ?? 0) + 1;
-      return acc;
-    }, {});
-
+    const {capacities} = summary;
     return {
-      labels: Object.keys(counts),
+      labels: Object.keys(capacities).map((size) =>
+        size === "1" ? "1 player" : size + " players"
+      ),
       datasets: [
         {
           label: "Rooms",
-          data: Object.values(counts),
+          data: Object.values(capacities),
           backgroundColor: "rgba(200, 214, 250, 0.3)",
           borderColor: "rgba(200, 214, 250, 0.8)",
           borderWidth: 1
         }
       ]
     };
-  }, [rooms]);
+  }, [summary]);
 
   const gamesByModeData = useMemo(() => {
     const counts = rooms
@@ -560,9 +559,10 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 Room analytics
               </h1>
               <p className="mt-2 text-base text-primary-500/80 dark:text-primary-100/70 md:text-xl">
-                Rooms are grouped by the day they were created in your local
-                time. Rooms closed in the first 30 seconds without a game may be
-                missing. Durations require a recorded exit.
+                Only rooms with a recorded creation date are shown, grouped by
+                day in your local time. Rooms closed in the first 30 seconds
+                without a game may be missing. Durations require a recorded
+                exit.
               </p>
             </div>
 
@@ -760,32 +760,78 @@ const AdminClientPage = ({uid}: {uid: string}) => {
               />
             </section>
 
-            <section
-              aria-labelledby="wait-title"
-              className="space-y-2 rounded-lg border border-primary-300/60 bg-primary-100/80 p-4 dark:bg-primary-700/70"
-            >
-              <h2 id="wait-title" className="text-2xl font-bold">
-                Time to first opponent
-              </h2>
-              <p className="text-xl font-semibold">
-                {summary.timed ? (
-                  <>
-                    <strong>{formatRate(summary.matchedRate)}</strong> within
-                    two minutes ({summary.matched} of {summary.timed} timed
-                    rooms). Median wait{" "}
-                    {formatMetric((summary.medianMs ?? 0) / 1000)} s.
-                  </>
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section
+                aria-labelledby="unfinished-title"
+                className={attendancePanelClass}
+              >
+                <h2 id="unfinished-title" className="text-2xl font-bold">
+                  Rooms without a completed game
+                </h2>
+                {!summary.rooms ? (
+                  <p>No saved rooms in this period.</p>
+                ) : summary.rooms === summary.playing ? (
+                  <p>Every saved room finished a game.</p>
                 ) : (
-                  "No timed arrivals for this period."
+                  <>
+                    <p className="text-xl font-semibold">
+                      {summary.rooms - summary.playing} of {summary.rooms} saved
+                      rooms
+                    </p>
+                    <dl className="space-y-1 text-lg">
+                      <div className="flex justify-between gap-3">
+                        <dt>Only the host recorded</dt>
+                        <dd className="font-bold">
+                          {summary.unfinished.hostOnly}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt>Opponent recorded</dt>
+                        <dd className="font-bold">
+                          {summary.unfinished.withOpponent}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-3">
+                        <dt>Attendance unknown</dt>
+                        <dd className="font-bold">
+                          {summary.unfinished.unknown}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p>
+                      Based on peak players or a timed arrival. A game may have
+                      started without a saved result.
+                    </p>
+                  </>
                 )}
-              </p>
-              <p>
-                Measured in {summary.timed} of {summary.rooms} saved rooms, from
-                creation to the host seeing a second player. Excludes old rooms,
-                waits interrupted by reload and rooms without a recorded
-                arrival.
-              </p>
-            </section>
+              </section>
+              <section
+                aria-labelledby="wait-title"
+                className={attendancePanelClass}
+              >
+                <h2 id="wait-title" className="text-2xl font-bold">
+                  Time to first opponent
+                </h2>
+                <p className="text-xl font-semibold">
+                  {summary.timed ? (
+                    <>
+                      <strong>{formatRate(summary.matchedRate)}</strong> within
+                      two minutes ({summary.matched} of {summary.timed} timed
+                      rooms). Median wait{" "}
+                      {formatMetric((summary.medianMs ?? 0) / 1000)} s.
+                    </>
+                  ) : (
+                    "No timed arrivals for this period."
+                  )}
+                </p>
+                <p>
+                  Measured in {summary.timed} of {summary.rooms} saved rooms,
+                  from creation to the host seeing a second player. Excludes old
+                  rooms, waits interrupted by reload and rooms without a
+                  recorded arrival.
+                </p>
+              </section>
+            </div>
             <section className="grid gap-4 xl:grid-cols-2">
               <ChartPanel
                 icon="chart"
@@ -894,7 +940,7 @@ const AdminClientPage = ({uid}: {uid: string}) => {
               </ChartPanel>
 
               <ChartPanel
-                helper="Configured room capacity in closed sessions."
+                helper={`Limit recorded in ${summary.knownLimits} of ${summary.rooms} saved rooms.`}
                 icon="closed"
                 title="Room capacity"
               >
@@ -911,7 +957,8 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                 <div>
                   <h2 className="text-2xl font-bold md:text-4xl">Rooms</h2>
                   <p className="text-sm text-primary-500/80 dark:text-primary-100/85">
-                    Closed room sessions matching the selected filters.
+                    Saved rooms matching the selected filters. A dash means the
+                    value was not recorded.
                   </p>
                 </div>
                 <span className="rounded-md border border-primary-300/35 bg-primary-50/70 px-3 py-1.5 text-sm font-bold uppercase text-primary-500 dark:border-primary-200/35 dark:bg-primary-700/80 dark:text-primary-50">
@@ -991,10 +1038,10 @@ const AdminClientPage = ({uid}: {uid: string}) => {
                             </div>
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums">
-                            {room.maxUsersConnected}
+                            {recordedCount(room.maxUsersConnected) ?? "—"}
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums">
-                            {room.maxUsersConfigured ?? room.maxUsersConnected}
+                            {recordedCount(room.maxUsersConfigured) ?? "—"}
                           </td>
                           <td className="px-3 py-3 text-right tabular-nums">
                             {room.gamesPlayed.length}

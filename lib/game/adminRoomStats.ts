@@ -6,11 +6,13 @@ import {
   periodDates,
   type RoomPeriod
 } from "./adminDateRange.ts";
+import {recordedCount} from "./roomHistory.ts";
 
 type Sample = Pick<
   RoomStats,
   "created" | "removed" | "hasRecordedExit" | "gamesPlayed" | "firstRivalMs"
->;
+> &
+  Partial<Pick<RoomStats, "maxUsersConnected" | "maxUsersConfigured">>;
 const bucket = () => ({
   rooms: 0,
   games: 0,
@@ -25,15 +27,30 @@ export function summarizeRooms(rooms: Sample[], period: RoomPeriod | null) {
   const days = new Map(dates.map((key) => [key, bucket()]));
   const total = bucket();
   const waits: number[] = [];
+  const capacities: Record<number, number> = {};
+  let knownLimits = 0;
+  const unfinished = {hostOnly: 0, withOpponent: 0, unknown: 0};
   let exits = 0;
   let durationMs = 0;
   for (const room of rooms) {
-    if (
-      typeof room.firstRivalMs === "number" &&
-      Number.isSafeInteger(room.firstRivalMs) &&
-      room.firstRivalMs >= 0
-    )
-      waits.push(room.firstRivalMs);
+    const {firstRivalMs} = room;
+    const limit = recordedCount(room.maxUsersConfigured);
+    if (limit !== null) {
+      capacities[limit] = (capacities[limit] ?? 0) + 1;
+      knownLimits++;
+    }
+    const timed =
+      typeof firstRivalMs === "number" &&
+      Number.isSafeInteger(firstRivalMs) &&
+      firstRivalMs >= 0;
+    if (timed) waits.push(firstRivalMs);
+    if (room.gamesPlayed.length === 0) {
+      // A timed arrival is evidence even if an older peak is missing.
+      const peak = recordedCount(room.maxUsersConnected);
+      if (timed || (peak !== null && peak > 1)) unfinished.withOpponent++;
+      else if (peak === 1) unfinished.hostOnly++;
+      else unfinished.unknown++;
+    }
     const key = formatDateInput(room.created);
     const day = days.get(key) ?? bucket();
     days.set(key, day);
@@ -43,8 +60,9 @@ export function summarizeRooms(rooms: Sample[], period: RoomPeriod | null) {
     if (rounds >= 1) day.playing++;
     if (rounds >= 2) day.repeating++;
     for (const game of room.gamesPlayed) {
-      if (Number.isSafeInteger(game.numberOfUsers) && game.numberOfUsers > 0) {
-        day.players += game.numberOfUsers;
+      const players = recordedCount(game.numberOfUsers);
+      if (players !== null) {
+        day.players += players;
         day.counted++;
       }
     }
@@ -73,6 +91,9 @@ export function summarizeRooms(rooms: Sample[], period: RoomPeriod | null) {
     : null;
   const matched = waits.filter(withinTwoMinutes).length;
   return {
+    capacities,
+    knownLimits,
+    unfinished,
     timed: waits.length,
     matched,
     medianMs,

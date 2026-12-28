@@ -17,31 +17,17 @@ import {
   shouldRecordRoomExit
 } from "lib/game/compatRoomExit";
 import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
-import {getUnsavedRounds} from "lib/game/roomHistory";
+import {
+  getUnsavedRounds,
+  readRoomDate,
+  recordedCount,
+  recordedExit
+} from "lib/game/roomHistory";
 
 const PATH = "rooms";
 
 const getStatsGameMode = (mode: unknown) =>
   mode === "reaction" || mode === "classic-speed" ? mode : DEFAULT_GAME_MODE;
-
-const toStatsDate = (value: unknown, fallback = new Date()) => {
-  if (value instanceof Date) {
-    return value;
-  }
-
-  if (
-    value &&
-    typeof value === "object" &&
-    "toDate" in value &&
-    typeof value.toDate === "function"
-  ) {
-    return value.toDate();
-  }
-
-  const parsed = value ? new Date(value as string | number) : fallback;
-
-  return Number.isNaN(parsed.getTime()) ? fallback : parsed;
-};
 
 const getValidDates = (dates: Array<Date | undefined>) =>
   dates.filter(
@@ -73,10 +59,8 @@ const getStatsGamesPlayed = (
     )
     .map((game) => ({
       ...game,
-      finishedAt: game.finishedAt
-        ? toStatsDate(game.finishedAt)
-        : game.finishedAt,
-      startedAt: game.startedAt ? toStatsDate(game.startedAt) : game.startedAt,
+      finishedAt: readRoomDate(game.finishedAt),
+      startedAt: readRoomDate(game.startedAt),
       gameMode: getStatsGameMode(game.gameMode ?? roomGameMode),
       maxClicks: game.maxClicks ?? 0,
       numberOfUsers: game.numberOfUsers ?? 0,
@@ -114,7 +98,7 @@ const persistRoomStats = async (stats: RoomStats, closing: boolean) => {
     const lastGameFinishedAt = getLastDate(
       getValidDates(rounds.map((game) => game.finishedAt))
     );
-    const start = toStatsDate(existing?.created, created);
+    const start = readRoomDate(existing?.created) ?? created;
     if (closing && !shouldRecordRoomExit(start, removed, rounds.length)) return;
 
     transaction.set(
@@ -124,7 +108,7 @@ const persistRoomStats = async (stats: RoomStats, closing: boolean) => {
         ...firstRivalMeasurement(existing?.firstRivalMs, firstRivalMs),
         created: start,
         maxUsersConnected: Math.max(
-          existing?.maxUsersConnected ?? 0,
+          recordedCount(existing?.maxUsersConnected) ?? 0,
           room.maxUsersConnected
         ),
         hadAnyGame: rounds.length > 0,
@@ -180,30 +164,23 @@ export const getRoomStats = async (
     snapshot.docs.forEach((room) => {
       const roomData = room.data();
       const gameMode = getStatsGameMode(roomData.gameMode);
-      const created = toStatsDate(roomData.created);
+      const created = readRoomDate(roomData.created);
+      if (!created) return;
       const gamesPlayed = getStatsGamesPlayed(roomData.gamesPlayed, gameMode);
-      const removed = toStatsDate(roomData.removed, created);
+      const exit = recordedExit(created, roomData.removed);
+      const removed = exit ?? created;
       rooms.push({
         ...roomData,
         created,
-        durationSeconds:
-          roomData.durationSeconds ??
-          Math.max(
-            0,
-            Math.round((removed.getTime() - created.getTime()) / 1000)
-          ),
-        firstGameStartedAt: roomData.firstGameStartedAt
-          ? toStatsDate(roomData.firstGameStartedAt)
+        durationSeconds: exit
+          ? Math.round((exit.getTime() - created.getTime()) / 1000)
           : undefined,
+        firstGameStartedAt: readRoomDate(roomData.firstGameStartedAt),
         gamesPlayed,
         gameMode,
-        hasRecordedExit: roomData.removed != null,
+        hasRecordedExit: exit != null,
         hadAnyGame: gamesPlayed.length > 0,
-        lastGameFinishedAt: roomData.lastGameFinishedAt
-          ? toStatsDate(roomData.lastGameFinishedAt)
-          : undefined,
-        maxUsersConfigured:
-          roomData.maxUsersConfigured ?? roomData.maxUsersConnected,
+        lastGameFinishedAt: readRoomDate(roomData.lastGameFinishedAt),
         removed,
         roundsPlayed: gamesPlayed.length,
         id: room.id

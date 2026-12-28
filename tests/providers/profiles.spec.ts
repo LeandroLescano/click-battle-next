@@ -415,6 +415,33 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
       }))
     }
   }));
+  const extra = [
+    {maxUsersConnected: 1, maxUsersConfigured: 8, removed: "bad"},
+    {firstRivalMs: 0, removed: new Date(2036, 1, 27, 12)},
+    {maxUsersConfigured: 8}
+  ].map((attendance, index) => ({
+    ref: db.collection("rooms").doc(),
+    value: {
+      name: "Attendance " + index,
+      owner: "Local",
+      created: new Date(2036, 1, 27, 13),
+      withPassword: false,
+      gamesPlayed: [],
+      ...attendance
+    }
+  }));
+  const records = [
+    ...rows,
+    ...extra,
+    {
+      ref: db.collection("rooms").doc(),
+      value: {
+        ...rows[1].value,
+        created: new Date(2036, 1, 26, 13),
+        removed: new Date(2036, 1, 26, 13, 0, 30)
+      }
+    }
+  ];
   const range = "/admin?start=2036-02-29&end=2036-02-29";
   let uid: string | undefined;
   try {
@@ -433,7 +460,7 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     await page.getByRole("button", {name: "Log out"}).click();
     await provider(page, profile.email);
     await verifyProfile(page, profile);
-    await Promise.all(rows.map((r) => r.ref.set(r.value)));
+    await Promise.all(records.map((r) => r.ref.set(r.value)));
 
     await page.route("**/api/admin/session", (route) => route.abort(), {
       times: 1
@@ -485,6 +512,42 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     ).toContainText(
       "50% within two minutes (1 of 2 timed rooms). Median wait 63 s."
     );
+    const unplayed = page.getByRole("region", {
+      name: "Rooms without a completed game"
+    });
+    const fixture = page.getByRole("row").filter({hasText: "Fixture 0"});
+    await expect(fixture.getByRole("cell").nth(2)).toHaveText("3");
+    await expect(fixture.getByRole("cell").nth(3)).toHaveText("—");
+    await expect(
+      page.getByText("Limit recorded in 0 of 3 saved rooms.")
+    ).toBeVisible();
+    await expect(unplayed).toContainText("1 of 3 saved rooms");
+    await expect(unplayed.locator("dd")).toHaveText(["0", "1", "0"]);
+    const attendanceType = await unplayed.evaluate(async (panel) => {
+      await document.fonts.ready;
+      const family = (name: string) =>
+        name.split(",")[0].replace(/["']/g, "").trim();
+      const handjet = family(
+        getComputedStyle(document.documentElement).getPropertyValue(
+          "--font-handjet"
+        )
+      );
+      const parts = panel.querySelectorAll("h2,p,dt,dd");
+      return {
+        loaded:
+          !!handjet &&
+          Array.from(document.fonts).some(
+            (font) =>
+              font.status === "loaded" && family(font.family) === handjet
+          ),
+        mismatches: Array.from(parts)
+          .filter(
+            (node) => family(getComputedStyle(node).fontFamily) !== handjet
+          )
+          .map((node) => node.tagName)
+      };
+    });
+    expect(attendanceType).toEqual({loaded: true, mismatches: []});
     await expect(metrics).toContainText("0.5 min");
     await expect(
       page.getByRole("row").filter({hasText: "Fixture"})
@@ -507,6 +570,27 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     await expect(
       page.getByText("No timed arrivals for this period.")
     ).toBeVisible();
+    await expect(unplayed).toContainText("No saved rooms in this period.");
+    await expect(unplayed.locator("dd")).toHaveCount(0);
+    await page.getByRole("button", {name: "Previous period"}).click();
+    const missing = page.getByRole("row").filter({hasText: "Attendance 2"});
+    await expect(missing.getByRole("cell").nth(2)).toHaveText("—");
+    await expect(missing.getByRole("cell").nth(3)).toHaveText("8");
+    await expect(
+      page.getByText("Limit recorded in 2 of 3 saved rooms.")
+    ).toBeVisible();
+    await expect(metrics).toContainText("0 exits measured, 3 unconfirmed");
+    await expect(
+      page
+        .getByRole("row")
+        .filter({hasText: "Attendance"})
+        .getByText("Unconfirmed")
+    ).toHaveCount(3);
+    await expect(unplayed).toContainText("3 of 3 saved rooms");
+    await expect(unplayed.locator("dd")).toHaveText(["1", "1", "1"]);
+    await page.getByRole("button", {name: "Previous period"}).click();
+    await expect(unplayed).toContainText("Every saved room finished a game.");
+    await expect(unplayed.locator("dd")).toHaveCount(0);
     await page.getByRole("button", {name: "28 days"}).click();
     await expect(page).not.toHaveURL(/2036/);
     await page.goto("/admin?start=2036-02-30");
@@ -518,7 +602,7 @@ test("the analytics dashboard verifies permissions and shows bounded room cohort
     await expect(page.getByText("Room analytics")).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   } finally {
-    await Promise.all(rows.map((r) => r.ref.delete()));
+    await Promise.all(records.map((r) => r.ref.delete()));
     await profile.ref.delete();
     // Deleting a linked OAuth user leaves a dangling provider entry in the
     // local Auth emulator. Revoke the claim and let emulator shutdown drop the fixture.

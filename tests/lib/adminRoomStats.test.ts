@@ -11,6 +11,11 @@ import {
   periodDates
 } from "../../lib/game/adminDateRange.ts";
 import {summarizeRooms} from "../../lib/game/adminRoomStats.ts";
+import {
+  readRoomDate,
+  recordedCount,
+  recordedExit
+} from "../../lib/game/roomHistory.ts";
 
 const now = new Date(2024, 2, 2, 0, 4);
 const week = {start: "2024-02-25", end: "2024-03-02"};
@@ -161,5 +166,92 @@ test("the two-minute rate uses timed arrivals only, including a true zero and ex
   assert.equal(
     summarizeRooms([{...room(26, [2]), firstRivalMs: 0}], week).medianMs,
     0
+  );
+});
+
+test("rooms without a completed round are split by observed attendance only", () => {
+  const sample = room(27, []);
+  const data = summarizeRooms(
+    [
+      {...sample, maxUsersConnected: 1, maxUsersConfigured: 8},
+      {...sample, maxUsersConnected: 2},
+      {...sample, firstRivalMs: 0, maxUsersConnected: 1},
+      {...sample, firstRivalMs: 120001},
+      {...sample, maxUsersConfigured: 8},
+      {...sample, firstRivalMs: -1, maxUsersConnected: 1.5},
+      {...sample, firstRivalMs: NaN, maxUsersConnected: 0},
+      {...room(28, [2]), maxUsersConnected: 2},
+      room(29, [0, 3])
+    ],
+    week
+  );
+  assert.deepEqual(data.unfinished, {hostOnly: 1, withOpponent: 3, unknown: 3});
+  assert.equal(
+    Object.values(data.unfinished).reduce((sum, count) => sum + count, 0),
+    data.rooms - data.playing
+  );
+  assert.equal(data.timed, 2);
+  assert.equal(data.matchedRate, 0.5);
+  assert.equal(data.repeatRate, 0.5);
+});
+
+test("no saved rooms and all rooms played have distinct denominators", () => {
+  const empty = summarizeRooms([], null);
+  const played = summarizeRooms([room(26, [2])], week);
+  assert.deepEqual(empty.unfinished, {
+    hostOnly: 0,
+    withOpponent: 0,
+    unknown: 0
+  });
+  assert.deepEqual(played.unfinished, empty.unfinished);
+  assert.equal(empty.playRate, null);
+  assert.equal(played.playRate, 1);
+});
+
+test("only reported limits count towards room capacity, never player peaks", () => {
+  const sample = {...room(28, []), maxUsersConnected: 3};
+  const summary = summarizeRooms(
+    [
+      sample,
+      ...[8, 2, 8, 0, -1, 2.5, NaN, Infinity].map((maxUsersConfigured) => ({
+        ...sample,
+        maxUsersConfigured
+      }))
+    ],
+    week
+  );
+  assert.deepEqual(summary.capacities, {2: 1, 8: 2});
+  assert.equal(summary.knownLimits, 3);
+  assert.equal(summary.unfinished.withOpponent, 9);
+  assert.equal(recordedCount(0), null);
+  assert.equal(recordedCount(Number.MAX_SAFE_INTEGER + 1), null);
+  assert.equal(recordedCount(undefined), null);
+  assert.equal(recordedCount(1), 1);
+});
+
+test("stored dates must be usable and an exit cannot predate creation", () => {
+  const created = new Date("2026-12-21T03:00:00.000Z");
+  assert.deepEqual(readRoomDate(created), created);
+  assert.deepEqual(readRoomDate({toDate: () => created}), created);
+  assert.deepEqual(readRoomDate(created.toISOString()), created);
+  assert.deepEqual(readRoomDate(0), new Date(0));
+  for (const value of [
+    null,
+    undefined,
+    "bad",
+    true,
+    NaN,
+    [],
+    new Date(NaN),
+    {toDate: () => "bad"}
+  ]) {
+    assert.equal(readRoomDate(value), undefined);
+    assert.equal(recordedExit(created, value), undefined);
+  }
+  assert.equal(recordedExit(created, created.getTime() - 1), undefined);
+  assert.equal(recordedExit(created, created), created);
+  assert.deepEqual(
+    recordedExit(created, created.getTime() + 1),
+    new Date(created.getTime() + 1)
   );
 });
