@@ -1,7 +1,5 @@
 import {getDatabase, onValue, ref} from "firebase/database";
-import {useEffect, useState} from "react";
-
-export const estimateServerNow = (offsetMs: number) => Date.now() + offsetMs;
+import {createContext, useContext, useEffect, useState} from "react";
 
 export type ServerTimeOffsetState = {
   offsetMs: number;
@@ -15,23 +13,29 @@ export const getServerTimeOffsetState = (
     ? {offsetMs: value, isReady: true}
     : {offsetMs: 0, isReady: false};
 
-// Anchor the wall clock when Firebase reports its offset. Once in a room,
-// a device time correction must not move Reaction's shared signal.
+// Use one time base for the room list, Classic and Reaction. Re-anchor only
+// when Firebase delivers another sample, not when the OS corrects its clock.
 const sampleClock = (value: unknown) => {
   const state = getServerTimeOffsetState(value);
-  if (!state.isReady) return {...state, localNow: Date.now};
+  if (!state.isReady) return {...state, localNow: Date.now, serverNow: null};
   const local = Date.now();
   const start = performance.now();
-  return {
-    ...state,
-    localNow: () => local + Math.floor(performance.now() - start)
-  };
+  const localNow = () => local + Math.floor(performance.now() - start);
+  return {...state, localNow, serverNow: () => localNow() + state.offsetMs};
 };
 
-export const useServerTimeOffset = () => {
-  const [state, setState] = useState(() => sampleClock(null));
+const pending = sampleClock(null);
+export const ServerTimeContext = createContext(pending);
+export const useServerTimeOffset = () => useContext(ServerTimeContext);
+
+// Changing rooms must not pair a cached Firebase offset with a new wall
+// clock. Keep the first subscription for the rest of this player session.
+export const useFirebaseClock = (needed: boolean) => {
+  const [state, setState] = useState(pending);
+  const active = needed || state.isReady;
 
   useEffect(() => {
+    if (!active) return;
     const db = getDatabase();
     const offsetRef = ref(db, ".info/serverTimeOffset");
 
@@ -40,7 +44,7 @@ export const useServerTimeOffset = () => {
       (snapshot) => setState(sampleClock(snapshot.val())),
       () => setState(sampleClock(null))
     );
-  }, []);
+  }, [active]);
 
   return state;
 };

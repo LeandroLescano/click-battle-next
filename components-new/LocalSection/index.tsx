@@ -18,6 +18,7 @@ import {trackEvent} from "services/analytics";
 
 interface LocalSectionProps {
   remainingTime: number;
+  canClickNow: () => boolean;
   idGame: string;
   localUser: GameUser;
   leaving: boolean;
@@ -28,6 +29,7 @@ function LocalSection({
   idGame,
   localUser,
   remainingTime,
+  canClickNow,
   leaving,
   onRapidExit
 }: LocalSectionProps) {
@@ -50,7 +52,7 @@ function LocalSection({
 
   const handleClick = () => {
     const detector = antiCheat.current;
-    if (!start || leaving || remainingTime <= 0 || !detector) return;
+    if (leaving || remainingTime <= 0 || !detector || !canClickNow()) return;
     withSpan("handle_click", () => {
       const {shouldKick, interval, suspicionCounter} = detector.registerClick();
 

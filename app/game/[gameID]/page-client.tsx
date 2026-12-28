@@ -60,6 +60,7 @@ type ModeView = {
   renderContent: (
     context: ModeViewContext & {
       remainingTime: number;
+      canClickNow: () => boolean;
       leaving: boolean;
       onRapidExit: VoidFunction;
     }
@@ -78,6 +79,7 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
       currentGame,
       localUser,
       remainingTime,
+      canClickNow,
       leaving,
       onRapidExit
     }) =>
@@ -88,6 +90,7 @@ const modeViews: Partial<Record<GameMode, ModeView>> = {
             leaving={leaving}
             onRapidExit={onRapidExit}
             remainingTime={remainingTime}
+            canClickNow={canClickNow}
             idGame={currentGame.key || ""}
             localUser={localUser}
           />
@@ -158,7 +161,7 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
     localUser,
     isHost,
     roomStats,
-    serverTimeOffset,
+    serverNow,
     leaving,
     rapidExitFailed,
     handleRapidExit,
@@ -179,12 +182,19 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
     roomStats
   });
 
-  const {countdown, remainingTime, roundError, retryRound, waitingForClicks} =
-    useGameTimer({
-      serverTimeOffset,
-      disabled: Boolean(error) || leaving || !modeView.usesClassicTimer,
-      roomStats
-    });
+  const {
+    countdown,
+    remainingTime,
+    canClickNow,
+    timeUnavailable,
+    roundError,
+    retryRound,
+    waitingForClicks
+  } = useGameTimer({
+    serverNow,
+    disabled: Boolean(error) || leaving || !modeView.usesClassicTimer,
+    roomStats
+  });
 
   if (error) return <Recovery message={t("Couldn’t load this room.")} />;
   if (rapidExitFailed)
@@ -196,11 +206,11 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
     );
   if (authLoading || waitingForClicks || (isAuthenticated && !currentGame?.key))
     return <PendingRoom />;
-  if (roundError)
+  if (roundError || timeUnavailable)
     return (
       <Recovery
         message={t("Unable to update the round. Try again.")}
-        retry={retryRound}
+        retry={roundError ? retryRound : undefined}
       />
     );
 
@@ -258,6 +268,7 @@ const RoomGameClientPage = ({gameID}: {gameID: string}) => {
                 leaving,
                 onRapidExit: handleRapidExit,
                 remainingTime,
+                canClickNow,
                 currentGame,
                 localUser,
                 roomStats

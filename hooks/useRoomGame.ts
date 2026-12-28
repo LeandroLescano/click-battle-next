@@ -25,10 +25,7 @@ import {DEFAULT_GAME_MODE} from "lib/game/gameModes";
 import {assessRoomLifecycle} from "lib/game/hostPresence";
 import {readInvitationPassword} from "lib/game/invitation";
 import {watchRoomPresence} from "lib/game/roomPresence";
-import {
-  estimateServerNow,
-  useServerTimeOffset
-} from "lib/game/serverTimeOffset";
+import {useServerTimeOffset} from "lib/game/serverTimeOffset";
 import {breadcrumb, metricCounter, withSpan} from "observability/sentry";
 import {trackEvent} from "services/analytics";
 import {addRoomStats} from "services/rooms";
@@ -82,7 +79,7 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
   const readyRoomRef = useRef<string | null>(null);
   const presence = useRef<ReturnType<typeof watchRoomPresence> | null>(null);
   const staleHostRemovalTimeoutRef = useRef<number | null>(null);
-  const serverTimeOffsetRef = useRef(0);
+  const serverNowRef = useRef<() => number>(Date.now);
   const exitPending = useRef(false);
   const [exitStatus, setExitStatus] = useState<"leaving" | "retry" | null>(
     null
@@ -91,17 +88,13 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
 
   const {setNewUser} = useNewPlayerAlert(currentGame.listUsers, localUser);
   const isMobileDevice = useIsMobileDevice();
-  const {offsetMs: serverTimeOffset, isReady: isServerTimeReady} =
-    useServerTimeOffset();
+  const {serverNow} = useServerTimeOffset();
   const {t} = useTranslation();
 
   useEffect(() => {
-    // A numeric zero is a valid server offset, but it must not be used until
-    // the listener has delivered an actual offset snapshot.
-    if (isServerTimeReady) {
-      serverTimeOffsetRef.current = serverTimeOffset;
-    }
-  }, [isServerTimeReady, serverTimeOffset]);
+    // Long-lived room listeners keep using the latest synchronized sample.
+    if (serverNow) serverNowRef.current = serverNow;
+  }, [serverNow]);
 
   useEffect(() => {
     latestGameRef.current = currentGame;
@@ -151,7 +144,7 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
         Swal.close();
     };
 
-    const getServerNow = () => estimateServerNow(serverTimeOffsetRef.current);
+    const getServerNow = () => serverNowRef.current();
 
     const clearStaleHostRemoval = () => {
       if (staleHostRemovalTimeoutRef.current !== null) {
@@ -456,7 +449,7 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
           joiningRoomRef.current = null;
         });
     } else if (query.get("invite")) {
-      if (Date.now() > Number(query.get("invite"))) {
+      if (serverNowRef.current() > Number(query.get("invite"))) {
         router.push("/");
       }
     } else {
@@ -503,7 +496,12 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
   );
 
   const handleInvite = () => {
-    handleInviteUtil(isMobileDevice, t, currentGame?.settings.password);
+    handleInviteUtil(
+      isMobileDevice,
+      t,
+      currentGame?.settings.password,
+      serverNowRef.current()
+    );
   };
 
   return {
@@ -511,7 +509,7 @@ export const useRoomGame = (gameID: string): UseRoomGameReturn => {
     localUser,
     isHost,
     roomStats,
-    serverTimeOffset,
+    serverNow,
     leaving: exitStatus !== null,
     rapidExitFailed: exitStatus === "retry",
     handleRapidExit: () => leaveRoom(true),

@@ -7,6 +7,7 @@ import {useTranslation} from "react-i18next";
 import {Recovery} from "components-new/Recovery";
 import {UsernameModal} from "components-new/UsernameModal";
 import {parseRoomPathSegment} from "lib/game/invitation";
+import {ServerTimeContext, useFirebaseClock} from "lib/game/serverTimeOffset";
 import {firebaseConfig} from "resources/config";
 
 import {AuthProvider} from "./AuthContext";
@@ -17,13 +18,25 @@ export default function PlayerProviders({children}: {children: ReactNode}) {
     return <WithoutSession>{children}</WithoutSession>;
   return (
     <AuthProvider>
-      <GameProvider>
-        <>
-          {children}
-          <UsernameModal />
-        </>
-      </GameProvider>
+      <PlayerClock>
+        <GameProvider>
+          <>
+            {children}
+            <UsernameModal />
+          </>
+        </GameProvider>
+      </PlayerClock>
     </AuthProvider>
+  );
+}
+
+function PlayerClock({children}: {children: ReactNode}) {
+  const path = usePathname();
+  const clock = useFirebaseClock(path === "/" || path.startsWith("/game/"));
+  return (
+    <ServerTimeContext.Provider value={clock}>
+      {children}
+    </ServerTimeContext.Provider>
   );
 }
 

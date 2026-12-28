@@ -27,10 +27,7 @@ import {
   deleteRoomIfStillStale,
   partitionRoomSnapshots
 } from "lib/game/roomCleanup";
-import {
-  estimateServerNow,
-  useServerTimeOffset
-} from "lib/game/serverTimeOffset";
+import {useServerTimeOffset} from "lib/game/serverTimeOffset";
 import {trackEvent} from "services/analytics";
 
 type ListedGameSnapshot = Partial<Game> & {
@@ -57,8 +54,7 @@ const Home = () => {
   const {gameUser, user} = useAuth();
   const {resetGame} = useGame();
   const handleEnterGame = useOpenRoom();
-  const {offsetMs: serverTimeOffset, isReady: clockReady} =
-    useServerTimeOffset();
+  const {serverNow} = useServerTimeOffset();
   const {t} = useTranslation();
 
   useEffect(() => {
@@ -107,7 +103,7 @@ const Home = () => {
     }
 
     const refGames = ref(db, `games`);
-    const getServerNow = () => estimateServerNow(serverTimeOffset);
+    const getServerNow = serverNow ?? Date.now;
 
     const clearEvaluationTimeout = () => {
       if (evaluationTimeout !== null) {
@@ -126,7 +122,7 @@ const Home = () => {
     const flushStaleRoomCleanup = async () => {
       if (
         !mounted ||
-        !clockReady ||
+        !serverNow ||
         cleanupInFlight ||
         pendingCleanupRoomKeys.size === 0 ||
         !user
@@ -207,7 +203,7 @@ const Home = () => {
         return;
       }
 
-      const now = clockReady ? getServerNow() : NaN;
+      const now = serverNow ? serverNow() : NaN;
       const {nextEvaluationAt, staleRoomKeys, visibleEntries} =
         partitionRoomSnapshots(list, signals.values, now);
       const games: LobbyRoom[] = [];
@@ -279,7 +275,7 @@ const Home = () => {
       unsubscribeRooms();
       signals.close();
     };
-  }, [db, gameUser?.username, serverTimeOffset, clockReady, user, listAttempt]);
+  }, [db, gameUser?.username, serverNow, user, listAttempt]);
 
   return (
     <main>

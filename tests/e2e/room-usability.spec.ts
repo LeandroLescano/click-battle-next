@@ -67,6 +67,7 @@ test.describe("Room controls at fixed viewport sizes", () => {
       const {x, y, width: w, height: h} = (await button.boundingBox())!;
       await page.mouse.click(x + w / 2, y + h / 2);
       await expect(page).toHaveURL(/\/game\/[^/]+/, {timeout: 15000});
+      hostPage.trackCreatedRoom();
       await expect(page.getByTestId("room-invite-prompt")).toBeVisible({
         timeout: 15000
       });

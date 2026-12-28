@@ -28,7 +28,7 @@ export interface JoinAction {
 
 export interface UseRoomGameReturn {
   currentGame: Game;
-  serverTimeOffset: number;
+  serverNow: (() => number) | null;
   localUser: GameUser;
   isHost: boolean;
   roomStats: React.MutableRefObject<RoomStats>;

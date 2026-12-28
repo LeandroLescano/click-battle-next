@@ -56,6 +56,8 @@ test("a slow creation waits for the server exactly once and then opens the room"
   expect(await events()).toHaveLength(0);
   hold = false;
   queue.forEach((release) => release());
+  await expect(host).toHaveURL(/\/game\/[^/]+$/, {timeout: 15000});
+  hostPage.trackCreatedRoom();
   await expect(host.getByTestId("room-invite-prompt")).toBeVisible({
     timeout: 15000
   });
@@ -114,6 +116,8 @@ test("a disconnected host can retry with the same draft without leaving a queued
     0
   );
   await create.click();
+  await expect(host).toHaveURL(/\/game\/[^/]+$/, {timeout: 15000});
+  hostPage.trackCreatedRoom();
   await expect(host.getByTestId("room-invite-prompt")).toBeVisible({
     timeout: 15000
   });

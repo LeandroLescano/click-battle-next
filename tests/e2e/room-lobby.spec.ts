@@ -40,6 +40,7 @@ test.describe("Room lobby", () => {
       hostPage.page.waitForURL(/\/game\//),
       createButton.click()
     ]);
+    hostPage.trackCreatedRoom();
 
     const prompt = hostPage.page.getByTestId("room-invite-prompt");
     await expect(prompt).toBeVisible();

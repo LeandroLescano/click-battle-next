@@ -120,11 +120,7 @@ class GenericPage {
     await expect(createButton).toBeVisible();
     await Promise.all([this.page.waitForURL(/\/game\//), createButton.click()]);
 
-    const roomID = new URL(this.page.url()).pathname.split("/").pop();
-    if (!roomID || !/^[A-Za-z0-9_-]{20}$/.test(roomID)) {
-      throw Error("Expected a freshly allocated room key");
-    }
-    this.createdRooms.add(roomID);
+    const roomID = this.trackCreatedRoom();
 
     if (!options?.keepInvitePrompt) {
       // The URL changes before the first live snapshot arrives.
@@ -136,6 +132,16 @@ class GenericPage {
       await continueWaiting.click();
     }
 
+    return roomID;
+  }
+
+  // Call this after a successful creation when the test must operate
+  // the form itself (e.g. a real pointer or a delayed connection).
+  trackCreatedRoom() {
+    const path = new URL(this.page.url()).pathname;
+    const roomID = path.match(/^\/game\/([A-Za-z0-9_-]{20})$/)?.[1];
+    if (!roomID) throw Error("Expected a freshly allocated room key");
+    this.createdRooms.add(roomID);
     return roomID;
   }
 

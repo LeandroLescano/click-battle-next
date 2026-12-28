@@ -44,11 +44,11 @@ const toGameDate = (value: unknown) => {
 
 const useGameTimer = ({
   disabled = false,
-  serverTimeOffset = 0,
+  serverNow,
   roomStats
 }: {
   disabled?: boolean;
-  serverTimeOffset?: number;
+  serverNow: (() => number) | null;
   roomStats?: {current: RoomStats};
 }) => {
   const {user: gUser, gameUser, updateGameUser} = useAuth();
@@ -86,6 +86,25 @@ const useGameTimer = ({
   const roundKey = [key, startMs].join(":");
   const owner = isHost && !!gUser?.uid && game.ownerUser?.key === gUser.uid;
 
+  const needsTime =
+    !disabled &&
+    (status === "playing" || status === "countdown") &&
+    (!serverNow || startMs == null);
+  const [missingTime, setMissingTime] = useState<string | null>(null);
+  useEffect(() => {
+    if (!needsTime) return;
+    const timeout = setTimeout(() => setMissingTime(roundKey), 4000);
+    return () => clearTimeout(timeout);
+  }, [needsTime, roundKey]);
+
+  // On resume a queued pointer event can run before the next timer tick.
+  const canClickNow = () =>
+    !disabled &&
+    status === "playing" &&
+    !!serverNow &&
+    startMs != null &&
+    serverNow() < startMs + (COUNTDOWN + timer) * 1000;
+
   const [settled, setSettled] = useState<typeof pendingClicks>();
   const waitingForClicks =
     !disabled &&
@@ -122,6 +141,7 @@ const useGameTimer = ({
   useEffect(() => {
     if (
       disabled ||
+      !serverNow ||
       roundError ||
       startMs == null ||
       (status !== "countdown" && status !== "playing")
@@ -136,7 +156,7 @@ const useGameTimer = ({
     const tick = () => {
       if (completed) return;
       clearTimeout(timeout);
-      const ms = deadline - Date.now() - serverTimeOffset;
+      const ms = deadline - serverNow();
       const seconds = Math.max(0, Math.ceil(ms / 1000));
       if (countingDown) {
         setCountdown(Math.min(COUNTDOWN, seconds));
@@ -169,7 +189,7 @@ const useGameTimer = ({
     disabled,
     key,
     owner,
-    serverTimeOffset,
+    serverNow,
     startMs,
     status,
     timer,
@@ -180,6 +200,7 @@ const useGameTimer = ({
   useEffect(() => {
     if (
       disabled ||
+      !serverNow ||
       roundError ||
       !localUser.key ||
       localUser.key !== gUser?.uid ||
@@ -199,7 +220,7 @@ const useGameTimer = ({
         owner &&
         remainingTime === 0 &&
         finishingRef.current?.key !== finishKey &&
-        Date.now() + serverTimeOffset >= startMs + (COUNTDOWN + timer) * 1000
+        serverNow() >= startMs + (COUNTDOWN + timer) * 1000
       ) {
         const confirmed = advanceClassicStatus(db, game.key, "playing").then(
           ({committed}) => committed,
@@ -237,7 +258,7 @@ const useGameTimer = ({
     }
     if (attempt?.key !== finishKey) return;
     const stats = roomStats?.current;
-    const finishedAt = new Date();
+    const finishedAt = new Date(serverNow());
     void attempt.confirmed.then((committed) => {
       // Two tabs can observe the same finish. Only the one whose
       // transaction succeeded should credit the host or write history.
@@ -278,7 +299,7 @@ const useGameTimer = ({
     localUser,
     remainingTime,
     startMs,
-    serverTimeOffset,
+    serverNow,
     status,
     timer,
     roomStats,
@@ -311,7 +332,15 @@ const useGameTimer = ({
     updateGameUser({maxScores, points: (gameUser.points ?? 0) + earned});
   };
 
-  return {remainingTime, countdown, roundError, retryRound, waitingForClicks};
+  return {
+    remainingTime: needsTime ? 0 : remainingTime,
+    canClickNow,
+    timeUnavailable: needsTime && missingTime === roundKey,
+    countdown,
+    roundError,
+    retryRound,
+    waitingForClicks
+  };
 };
 
 export default useGameTimer;

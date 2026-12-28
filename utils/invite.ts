@@ -7,9 +7,10 @@ import {trackEvent} from "services/analytics";
 export const handleInvite = async (
   isMobile: boolean,
   t: TFunction,
-  password?: string | null
+  password?: string | null,
+  now?: number
 ) => {
-  const link = createInvitationUrl(window.location, password);
+  const link = createInvitationUrl(window.location, password, now);
 
   const data: ShareData = {
     title: "Click Battle",
