@@ -1,6 +1,7 @@
 import {prepareSocketTest} from "./auth.utils";
 import {test, expect} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {inspectDatabaseMessages} from "./realtime-messages";
 
 test("a slow creation waits for the server exactly once and then opens the room", async ({
   hostPage
@@ -16,27 +17,24 @@ test("a slow creation waits for the server exactly once and then opens the room"
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",
     (client) => {
       const server = client.connectToServer();
-      client.onMessage((frame) => {
-        if (typeof frame === "string" && frame.startsWith("{")) {
-          const packet = JSON.parse(frame) as {
-            t?: string;
-            d?: {a?: string; b?: {p?: string; d?: {ownerUser?: unknown}}};
-          };
-          const path = packet.d?.b?.p ?? "";
-          if (
-            packet.t === "d" &&
-            packet.d?.a === "p" &&
-            !!packet.d.b?.d?.ownerUser &&
-            /^\/games\/[^/]+$/.test(path)
-          ) {
-            writes.push(path);
-            if (hold) {
-              queue.push(() => server.send(frame));
-              return;
-            }
+      inspectDatabaseMessages(client, server, (packet, forward) => {
+        const path = packet.d?.b?.p ?? "";
+        if (
+          packet.t === "d" &&
+          packet.d?.a === "p" &&
+          typeof packet.d.b?.d === "object" &&
+          packet.d.b.d !== null &&
+          "ownerUser" in packet.d.b.d &&
+          !!packet.d.b.d.ownerUser &&
+          /^\/games\/[^/]+$/.test(path)
+        ) {
+          writes.push(path);
+          if (hold) {
+            queue.push(forward);
+            return;
           }
         }
-        server.send(frame);
+        forward();
       });
     }
   );

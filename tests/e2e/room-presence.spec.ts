@@ -1,6 +1,7 @@
 import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {inspectDatabaseMessages} from "./realtime-messages";
 
 // Route only the local emulator. Forward every packet and close both ends
 // of one real connection to exercise the SDK's automatic reconnection.
@@ -19,25 +20,17 @@ async function monitor(page: Page) {
       close = async () => {
         await Promise.all([client.close(), server.close()]);
       };
-      client.onMessage((frame) => {
-        if (typeof frame === "string" && frame.startsWith("{")) {
-          const {d} = JSON.parse(frame) as {
-            d?: {a?: string; b?: {p?: string; d?: unknown}};
-          };
-          const path = d?.b?.p || "";
-          if (
-            d?.a === "o" &&
-            /\/roomHostDisconnects\/|\/listUsers\//.test(path)
-          )
-            registrations++;
-          if (
-            d?.a === "p" &&
-            d.b?.d === null &&
-            path.startsWith("/roomHostDisconnects/")
-          )
-            clears++;
-        }
-        server.send(frame);
+      inspectDatabaseMessages(client, server, ({d}, forward) => {
+        const path = d?.b?.p || "";
+        if (d?.a === "o" && /\/roomHostDisconnects\/|\/listUsers\//.test(path))
+          registrations++;
+        if (
+          d?.a === "p" &&
+          d.b?.d === null &&
+          path.startsWith("/roomHostDisconnects/")
+        )
+          clears++;
+        forward();
       });
     }
   );

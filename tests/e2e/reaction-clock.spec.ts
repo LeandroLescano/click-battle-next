@@ -1,6 +1,7 @@
 import {prepareSocketTest} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {inspectDatabaseMessages} from "./realtime-messages";
 
 // Delay only one type of packet in the local Realtime Database emulator.
 // The app, both clients, transactions and security rules run unchanged.
@@ -15,12 +16,8 @@ async function delayPacket(page: Page, kind: "signal" | "result" | "end") {
       const server = client.connectToServer();
       const source = kind === "signal" ? server : client;
       const destination = kind === "signal" ? client : server;
-      source.onMessage((frame) => {
-        if (paused && typeof frame === "string" && frame.startsWith("{")) {
-          const packet = JSON.parse(frame) as {
-            t?: string;
-            d?: {a?: string; b?: {p?: string; d?: unknown}};
-          };
+      inspectDatabaseMessages(source, destination, (packet, forward) => {
+        if (paused) {
           const path = packet.d?.b?.p ?? "";
           const payload = packet.d?.b?.d;
           const match =
@@ -29,11 +26,11 @@ async function delayPacket(page: Page, kind: "signal" | "result" | "end") {
               : path.endsWith("/status") &&
                 payload === (kind === "end" ? "ended" : "signal");
           if (packet.t === "d" && path.includes("/reactionRounds/") && match) {
-            pending.push(() => destination.send(frame));
+            pending.push(forward);
             return;
           }
         }
-        destination.send(frame);
+        forward();
       });
     }
   );

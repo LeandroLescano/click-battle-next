@@ -1,5 +1,6 @@
 import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
+import {inspectDatabaseMessages} from "./realtime-messages";
 
 async function holdExit(page: Page, id: string) {
   let release: (() => void) | undefined;
@@ -10,22 +11,17 @@ async function holdExit(page: Page, id: string) {
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",
     (client) => {
       const server = client.connectToServer();
-      client.onMessage((frame) => {
-        if (typeof frame === "string" && frame.startsWith("{")) {
-          const {d} = JSON.parse(frame) as {
-            d?: {a?: string; r?: number; b?: {p?: string; d?: unknown}};
-          };
-          if (
-            d?.a === "p" &&
-            d.b?.p === "/games/" + id &&
-            d.b?.d === null &&
-            ++count === 1
-          ) {
-            release = () => server.send(frame);
-            return;
-          }
+      inspectDatabaseMessages(client, server, ({d}, forward) => {
+        if (
+          d?.a === "p" &&
+          d.b?.p === "/games/" + id &&
+          d.b?.d === null &&
+          ++count === 1
+        ) {
+          release = forward;
+          return;
         }
-        server.send(frame);
+        forward();
       });
     }
   );

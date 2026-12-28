@@ -76,6 +76,7 @@ const getTestAdminDatabase = () => getAdminDatabase(getTestAdminApp());
 
 class GenericPage {
   page: Page;
+  private readonly createdRooms = new Set<string>();
 
   constructor(page: Page) {
     this.page = page;
@@ -118,7 +119,11 @@ class GenericPage {
     await expect(createButton).toBeVisible();
     await Promise.all([this.page.waitForURL(/\/game\//), createButton.click()]);
 
-    const roomID = this.page.url().split("/").pop();
+    const roomID = new URL(this.page.url()).pathname.split("/").pop();
+    if (!roomID || !/^[A-Za-z0-9_-]{20}$/.test(roomID)) {
+      throw Error("Expected a freshly allocated room key");
+    }
+    this.createdRooms.add(roomID);
 
     if (!options?.keepInvitePrompt) {
       // The URL changes before the first live snapshot arrives.
@@ -130,7 +135,27 @@ class GenericPage {
       await continueWaiting.click();
     }
 
-    return roomID || "";
+    return roomID;
+  }
+
+  // A test that closes its host can leave a disconnect signal after the
+  // room disappears. Only clean up push keys allocated by this fixture.
+  async clearCreatedRooms() {
+    if (!this.createdRooms.size) return;
+    const db = getTestAdminDatabase();
+    if (
+      !TEST_PROJECT_ID.startsWith("demo-") ||
+      process.env.FIREBASE_DATABASE_EMULATOR_HOST !== "127.0.0.1:9000"
+    ) {
+      throw Error("Room teardown requires the local database emulator");
+    }
+    const removals: Record<string, null> = {};
+    for (const key of this.createdRooms) {
+      removals["games/" + key] = null;
+      removals["roomHostDisconnects/" + key] = null;
+    }
+    await db.ref().update(removals);
+    this.createdRooms.clear();
   }
 
   async openRoomByName(roomName: string) {
@@ -352,15 +377,23 @@ export const test = base.extend<MyFixtures>({
   hostPage: async ({browser, baseURL}, use) => {
     const context = await browser.newContext();
     const hostPage = new HostPage(await context.newPage());
-    await authenticate(hostPage.page, "host", baseURL);
-    await use(hostPage);
-    await context.close();
+    try {
+      await authenticate(hostPage.page, "host", baseURL);
+      await use(hostPage);
+    } finally {
+      await context.close();
+      await hostPage.clearCreatedRooms();
+    }
   },
   userPage: async ({browser, baseURL}, use) => {
     const context = await browser.newContext();
     const userPage = new UserPage(await context.newPage());
-    await authenticate(userPage.page, "user", baseURL);
-    await use(userPage);
-    await context.close();
+    try {
+      await authenticate(userPage.page, "user", baseURL);
+      await use(userPage);
+    } finally {
+      await context.close();
+      await userPage.clearCreatedRooms();
+    }
   }
 });

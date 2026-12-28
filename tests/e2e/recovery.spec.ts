@@ -1,6 +1,7 @@
 import {prepareSocketTest, restrictToLocalEmulators} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {inspectDatabaseMessages} from "./realtime-messages";
 
 // Simulate a cancelled subscription or a rejected write on this page only.
 // Never replace the shared emulator's rules or affect another player.
@@ -18,16 +19,8 @@ async function denyRequest(
       ["127.0.0.1", "localhost"].includes(url.hostname) && url.port === "9000",
     (client) => {
       const server = client.connectToServer();
-      client.onMessage((frame) => {
-        if (
-          (stillBlocked ? stillBlocked(count) : count === 0) &&
-          typeof frame === "string" &&
-          frame.startsWith("{")
-        ) {
-          const packet = JSON.parse(frame) as {
-            t?: string;
-            d?: {a?: string; r?: number; b?: {p?: string; d?: unknown}};
-          };
+      inspectDatabaseMessages(client, server, (packet, forward) => {
+        if (stillBlocked ? stillBlocked(count) : count === 0) {
           const request = packet.d;
           if (
             packet.t === "d" &&
@@ -52,7 +45,7 @@ async function denyRequest(
             return;
           }
         }
-        server.send(frame);
+        forward();
       });
     }
   );
@@ -108,23 +101,19 @@ test("a slow initial room connection recovers without a reload or a second join"
       ["localhost", "127.0.0.1"].includes(url.hostname) && url.port === "9000",
     (client) => {
       const server = client.connectToServer();
-      client.onMessage((frame) => {
-        if (pause && typeof frame === "string" && frame.startsWith("{")) {
-          const packet = JSON.parse(frame) as {
-            t?: string;
-            d?: {a?: string; b?: {p?: string}};
-          };
+      inspectDatabaseMessages(client, server, (packet, forward) => {
+        if (pause) {
           const path = packet.d?.b?.p;
           if (
             packet.t === "d" &&
             packet.d?.a === "q" &&
             (path === "/games/" + id || path === "/games/" + id + "/")
           ) {
-            later.push(() => server.send(frame));
+            later.push(forward);
             return;
           }
         }
-        server.send(frame);
+        forward();
       });
     }
   );

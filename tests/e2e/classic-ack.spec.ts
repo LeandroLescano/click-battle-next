@@ -1,6 +1,7 @@
 import {prepareSocketTest} from "./auth.utils";
 import {expect, test, type Page} from "./fixtures";
 import {observeAnalytics, readAnalytics} from "./observe-analytics";
+import {inspectDatabaseMessages} from "./realtime-messages";
 
 // Hold only one write to the local database. This lets both browsers and
 // the admin reader inspect exactly what is visible before acknowledgement.
@@ -14,43 +15,33 @@ async function delayChange(page: Page, status: "playing" | "ended" | "click") {
     (client) => {
       const server = client.connectToServer();
       let request: number | undefined;
-      client.onMessage((frame) => {
-        if (!send && typeof frame === "string" && frame.startsWith("{")) {
-          const {d} = JSON.parse(frame) as {
-            d?: {
-              a?: string;
-              r?: number;
-              b?: {p?: string; d?: string | {clicks?: unknown}};
-            };
-          };
+      inspectDatabaseMessages(client, server, ({d}, forward) => {
+        if (!send) {
           const path = d?.b?.p ?? "";
           const match =
             status === "click"
               ? d?.a === "m" &&
                 typeof d.b?.d === "object" &&
-                d.b.d?.clicks !== undefined &&
+                d.b.d !== null &&
+                "clicks" in d.b.d &&
+                d.b.d.clicks !== undefined &&
                 /^\/games\/[^/]+\/listUsers\/[^/]+$/.test(path)
               : d?.a === "p" &&
                 d.b?.d === status &&
                 /^\/games\/[^/]+\/status$/.test(path);
           if (match && d) {
             request = d.r;
-            send = () => server.send(frame);
+            send = forward;
             return;
           }
         }
-        server.send(frame);
+        forward();
       });
-      server.onMessage((frame) => {
-        if (
-          request !== undefined &&
-          typeof frame === "string" &&
-          frame.startsWith("{")
-        ) {
-          const {d} = JSON.parse(frame) as {d?: {r?: number; b?: {s?: string}}};
+      inspectDatabaseMessages(server, client, ({d}, forward) => {
+        if (request !== undefined) {
           if (d?.r === request) ack = d.b?.s;
         }
-        client.send(frame);
+        forward();
       });
     }
   );
