@@ -47,14 +47,22 @@ export function GuestHome() {
       <section className="guest-stage">
         <div className="guest-brand">
           <h1 className="font-tiny5">Click Battle!</h1>
-          <Image
-            alt=""
-            src="/logo/logo.svg"
-            unoptimized
-            width={280}
-            height={283}
-            priority
-          />
+          <picture>
+            {/* A distinct URL lets WebKit refresh the SVG on a theme change. */}
+            <source
+              media="(prefers-color-scheme: dark)"
+              srcSet="/logo/logo.svg?dark#impact"
+            />
+            <Image
+              alt=""
+              src="/logo/logo.svg"
+              unoptimized
+              width={280}
+              height={283}
+              loading="eager"
+              fetchPriority="high"
+            />
+          </picture>
           <p>
             {t(
               "Create a room, share its link and play Speed Battle or Reaction Battle with friends."

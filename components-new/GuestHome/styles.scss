@@ -75,10 +75,13 @@
     text-shadow: 0.05em 0.06em 0 var(--color-primary-250);
     letter-spacing: -0.04em;
   }
-  > img {
+  > picture {
     width: min(68%, 32vh, 18rem);
-    height: auto;
     filter: drop-shadow(0 6px 0 var(--color-primary-200));
+    img {
+      width: 100%;
+      height: auto;
+    }
   }
   p {
     @apply text-primary-500 dark:text-primary-100;
@@ -112,9 +115,8 @@
   }
 }
 @media (prefers-color-scheme: dark) {
-  .guest-brand > img {
-    filter: drop-shadow(0 -3px 0 var(--color-primary-200))
-      drop-shadow(0 4px 0 var(--color-primary-200));
+  .guest-brand > picture {
+    filter: drop-shadow(0 6px 5px rgb(0 0 0 / 40%));
   }
   .guest-home :where(a, button, input):focus-visible {
     outline-color: var(--color-primary-100);
@@ -138,7 +140,7 @@
       justify-self: start;
       font-size: clamp(2.05rem, 9.2vw, 3.1rem);
     }
-    > img {
+    > picture {
       width: 100%;
       grid-row: 1 / span 2;
       grid-column: 2;
@@ -200,7 +202,7 @@
       font-size: clamp(2rem, 5.2vw, 3.75rem);
       justify-self: center;
     }
-    > img {
+    > picture {
       width: 32%;
       grid-column: auto;
       grid-row: auto;
@@ -304,7 +306,7 @@
   .guest-brand {
     grid-template-columns: minmax(0, 1fr) 22%;
     gap: 0.35rem;
-    > img {
+    > picture {
       grid-row: 1;
       grid-column: 2;
     }
