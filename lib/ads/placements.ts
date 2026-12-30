@@ -27,6 +27,15 @@ export const canServeAds = ({host, deployment, publisher, enabled}: AdPolicy) =>
   enabled !== "false" &&
   /^ca-pub-\d{16}$/.test(publisher);
 
+export const canShowSampleAd = (
+  hostname: string,
+  deployment: string | undefined
+) =>
+  deployment === "preview" &&
+  (hostname.endsWith(".vercel.app") ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1");
+
 export const adsEnabledForHost = (host: string | null) =>
   process.env.NODE_ENV === "production" &&
   canServeAds({
@@ -48,7 +57,7 @@ export const AD_PLACEMENTS = {
     slot: "9606023479",
     layoutKey: "-gv-9+1i-2s+2u",
     minWidth: 250,
-    height: 120
+    height: 180
   },
   homeRoomsMobile: {
     id: "home_rooms_mobile",

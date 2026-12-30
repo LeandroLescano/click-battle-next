@@ -352,7 +352,7 @@ const Home = () => {
                   </Link>
                 </p>
               )}
-              <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] justify-start gap-3 p-1.5 md:w-fit md:grid-cols-2 md:gap-6 md:p-2">
+              <div className="games-container grid w-full grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] justify-start gap-3 p-1.5 md:max-w-[34.5rem] md:grid-cols-2 md:gap-6 md:p-2">
                 {listGames?.map(({game, full}, i) => (
                   <CardGame
                     key={game.key}

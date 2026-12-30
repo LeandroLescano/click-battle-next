@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {canServeAds, getAvailableAdWidth} from "../../lib/ads/placements.ts";
+import {
+  AD_PLACEMENTS,
+  canServeAds,
+  canShowSampleAd,
+  getAvailableAdWidth
+} from "../../lib/ads/placements.ts";
 
 const production = {
   host: "www.click-battle.com.ar",
@@ -50,4 +55,36 @@ test("an oversized ad cannot make an undersized container look eligible", () => 
   assert.equal(getAvailableAdWidth(0, 149), 0);
   assert.equal(getAvailableAdWidth(256, 0), 0);
   assert.equal(getAvailableAdWidth(256, 256), 256);
+});
+
+test("sample ads are isolated from the live host and real placements", () => {
+  for (const host of [
+    "click-battle-example.vercel.app",
+    "localhost",
+    "127.0.0.1"
+  ]) {
+    assert.equal(canShowSampleAd(host, "preview"), true);
+    assert.equal(
+      canServeAds({...production, host, deployment: "preview"}),
+      false
+    );
+    for (const deployment of ["production", "development", "local", undefined])
+      assert.equal(canShowSampleAd(host, deployment), false);
+  }
+  for (const host of [
+    production.host,
+    "dev.click-battle.com.ar",
+    "preview.vercel.app.example.org"
+  ])
+    assert.equal(canShowSampleAd(host, "preview"), false);
+});
+
+test("only the desktop lobby reserves the taller fluid format", () => {
+  const {homeRoomsDesktop, homeRoomsMobile, rankingBottomDesktop} =
+    AD_PLACEMENTS;
+  assert.equal(homeRoomsDesktop.height, 180);
+  assert.equal(homeRoomsDesktop.format, "fluid");
+  assert.equal(rankingBottomDesktop.height, 120);
+  assert.equal(homeRoomsMobile.width, 149);
+  assert.equal(homeRoomsMobile.height, 63);
 });

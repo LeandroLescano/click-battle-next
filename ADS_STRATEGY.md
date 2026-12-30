@@ -19,11 +19,17 @@ El script que se cargó en inicio puede seguir activo al entrar a una sala sin r
 
 ## Tamaño, estabilidad y diagnóstico
 
-- En inicio se elige un formato al montar el bloque. A partir de 805 px se usa el fluido con al menos 250 px disponibles. En pantallas más chicas se usa el fijo de 149 × 63 px. El ranking reutiliza la unidad fluida.
+- El lobby reserva una fila debajo de todas las salas. A partir de 805 px el bloque fluido abarca dos columnas, con hasta 532 px de ancho útil y 180 px de alto inicial. Necesita al menos 250 px disponibles. En pantallas más chicas se usa el fijo de 149 × 63 px. El ranking conserva la unidad fluida de 120 px de alto inicial.
 - El bloque lleva la etiqueta `Advertisements`. La lista puede ganar o perder salas sin volver a solicitar el bloque. Al rotar la pantalla se conserva el pedido. Si falta ancho se espera hasta que haya espacio. Un estado `unfilled` oculta la tarjeta vacía. Se respetan los bloqueos cosméticos.
 - No agregues recargas periódicas, incentivos ni bloques junto a los controles. Revisá las [políticas de colocación](https://support.google.com/adsense/answer/1346295?hl=es).
 - `ad_slot_lifecycle` distingue ubicación (`adPlacement`), formato (`adFormat`) y etapa (`adEvent`). En GA4 se registran `hidden_by_size`, `push`, `push_error`, `filled` y `unfilled` una vez por etapa y montaje. El montaje (`rendered`) queda en el diagnóstico de Sentry. Contabilizá impresiones e ingresos con AdSense. Un `push` sólo indica que se encoló un pedido.
 - Al comparar períodos separá cambios de implementación y variaciones de cobertura. Revisá primero el Centro de políticas, las solicitudes, las que devuelven anuncios y las impresiones por sitio, día y unidad. Evitá generar tráfico de prueba con publicidad real.
+
+## Muestras en preview
+
+Las compilaciones con `VERCEL_ENV=preview` en `*.vercel.app`, `localhost` y `127.0.0.1` muestran una pieza ilustrativa rotulada en el idioma del jugador. Se puede cambiar el ancho de la ventana para ver las distintas ubicaciones. La pieza no acepta clics, no carga AdSense y no envía eventos de publicidad. El tamaño final de un anuncio fluido real depende del contenido que entregue el proveedor.
+
+Para probar las muestras con los emuladores locales, iniciá Next y Playwright con `VERCEL_ENV=preview` y ejecutá `rtk npx playwright test tests/e2e/ad-preview.spec.ts`. Las pruebas usan la preparación de usuarios del proyecto.
 
 ## Verificación local
 

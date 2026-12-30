@@ -5,6 +5,7 @@ import {
   AD_LABEL,
   AD_PLACEMENTS,
   adsEnabledForHost,
+  canShowSampleAd,
   AdPlacement,
   ADSENSE_PUBLISHER_ID
 } from "lib/ads/placements";
@@ -12,6 +13,7 @@ import {waitForAdSlot} from "lib/ads/slot";
 
 import {canDisplayAds} from "./adVisibility";
 import GoogleAdUnit from "./GoogleAdUnit";
+import {SampleAd} from "./SampleAd";
 
 type AdCardProps = {
   desktop: AdPlacement;
@@ -26,24 +28,42 @@ export const AdCard = ({
   desktopMinWidth = 805,
   className
 }: AdCardProps) => {
-  const [placement, setPlacement] = useState<AdPlacement | null>(null);
+  const [slot, setSlot] = useState<{
+    placement: AdPlacement;
+    sample: boolean;
+  } | null>(null);
 
-  // Select once per mount. Room updates, query strings and resizing should
-  // neither refresh a live ad nor change the attributes of a filled slot.
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
+    // The sample can resize freely. It never mounts a provider or its tracking.
+    if (
+      canShowSampleAd(
+        window.location.hostname,
+        process.env.NEXT_PUBLIC_DEPLOYMENT_ENV
+      )
+    ) {
+      const resize = () => {
+        const placement = wide.matches ? desktop : mobile;
+        setSlot(placement ? {placement, sample: true} : null);
+      };
+      resize();
+      wide.addEventListener("change", resize);
+      return () => wide.removeEventListener("change", resize);
+    }
+
+    // A live slot is chosen once. Resizing and room updates must not reload it.
     if (
       !adsEnabledForHost(window.location.host) ||
-      typeof window.matchMedia !== "function" ||
       typeof ResizeObserver !== "function" ||
       typeof MutationObserver !== "function"
     )
       return;
-    const wide = window.matchMedia("(min-width: " + desktopMinWidth + "px)");
     const task = waitForAdSlot(() => {
       const selected = wide.matches ? desktop : mobile;
       if (!selected) return false;
       wide.removeEventListener?.("change", task.schedule);
-      if (canDisplayAds()) setPlacement(selected);
+      if (canDisplayAds()) setSlot({placement: selected, sample: false});
       return true;
     });
     wide.addEventListener?.("change", task.schedule);
@@ -53,7 +73,14 @@ export const AdCard = ({
     };
   }, [desktop, mobile, desktopMinWidth]);
 
-  if (!placement) return null;
+  if (!slot) return null;
+  const {placement, sample} = slot;
+  if (sample)
+    return (
+      <Card className={className}>
+        <SampleAd placement={placement} />
+      </Card>
+    );
 
   return (
     <Card className={className}>
@@ -92,6 +119,6 @@ export const CardGameAd = () => (
   <AdCard
     desktop={AD_PLACEMENTS.homeRoomsDesktop}
     mobile={AD_PLACEMENTS.homeRoomsMobile}
-    className="relative flex min-h-[96px] w-full items-center justify-center overflow-hidden border-primary-300/70 bg-primary-100 p-0 pt-4 md:min-h-[124px] md:w-64"
+    className="relative col-span-full flex min-h-[96px] w-full max-w-[22rem] items-center justify-center justify-self-center overflow-hidden border-primary-300/70 bg-primary-100 p-0 pt-4 md:max-w-none"
   />
 );
