@@ -59,16 +59,24 @@ test("reaction time starts when the confirmed signal becomes actionable", async 
   await hostPage.page
     .getByRole("button", {name: "Start reaction round"})
     .click();
+  const target = guest.getByRole("button", {name: "Stay ready..."});
+  await expect(target).toBeEnabled();
+  await target.hover();
+  await expect(target).toHaveCSS("cursor", "pointer");
   await delayed.wait();
-  await expect(
-    guest.getByRole("button", {name: "Stay ready..."})
-  ).toBeDisabled();
+  await expect(target).toBeDisabled();
+  // Confirming the signal must not give away its timing via a cursor flash.
+  expect(await target.evaluate((el) => getComputedStyle(el).cursor)).toBe(
+    "pointer"
+  );
   await guest.keyboard.press("Space");
   // Keep the guest delay independent of host input latency.
   await guest.waitForTimeout(300);
   const beforeConfirmation = await guest.evaluate(() => Date.now());
   delayed.resume();
-  await expect(guest.getByRole("button", {name: "Click!"})).toBeEnabled();
+  const signal = guest.getByRole("button", {name: "Click!"});
+  await expect(signal).toBeEnabled();
+  await expect(signal).toHaveCSS("cursor", "pointer");
   await guest.waitForTimeout(120);
   await guest.keyboard.press("Space");
   await expect(guest.getByText(/Your reaction was .* - key/i)).toBeVisible({

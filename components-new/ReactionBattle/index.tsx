@@ -1183,6 +1183,7 @@ const ReactionBattle = ({
                     data-reaction-input={
                       actionState.onPointerDown ? "" : undefined
                     }
+                    data-confirming={phase === "confirming" ? "" : undefined}
                   >
                     <span className="reaction-battle-action-label">
                       {actionState.label}

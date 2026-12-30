@@ -81,6 +81,15 @@
   text-wrap: balance;
 }
 
+.reaction-battle-hit-zone .button:disabled {
+  cursor: default;
+}
+
+// Waiting for the server must not tip off the signal through a cursor change.
+.reaction-battle-hit-zone .button[data-reaction-input][data-confirming] {
+  cursor: pointer;
+}
+
 .reaction-battle-action-label {
   position: relative;
   z-index: 1;
